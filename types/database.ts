@@ -21,6 +21,16 @@ export type NotificationChannel = "push" | "email";
 
 export type GroupRole = "owner" | "member";
 
+export type UserPlan = "free" | "pro";
+
+export type ProPlanCode = "pro_month" | "pro_year";
+
+export type ProOrderStatus =
+  | "pending"
+  | "confirmed_by_user"
+  | "approved"
+  | "rejected";
+
 export interface Database {
   public: {
     Tables: {
@@ -43,6 +53,8 @@ export interface Database {
           email_notifications: boolean;
           push_notifications: boolean;
           reminder_hour: number;
+          plan: string;
+          pro_expires_at: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -64,6 +76,8 @@ export interface Database {
           email_notifications?: boolean;
           push_notifications?: boolean;
           reminder_hour?: number;
+          plan?: string;
+          pro_expires_at?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -85,6 +99,8 @@ export interface Database {
           email_notifications?: boolean;
           push_notifications?: boolean;
           reminder_hour?: number;
+          plan?: string;
+          pro_expires_at?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -392,6 +408,48 @@ export interface Database {
             referencedColumns: ["id"];
           },
         ];
+      };
+      pro_orders: {
+        Row: {
+          id: string;
+          user_id: string;
+          plan_code: string;
+          amount: number;
+          transfer_code: string;
+          status: string;
+          user_note: string | null;
+          admin_note: string | null;
+          approved_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          plan_code: string;
+          amount: number;
+          transfer_code: string;
+          status?: string;
+          user_note?: string | null;
+          admin_note?: string | null;
+          approved_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          plan_code?: string;
+          amount?: number;
+          transfer_code?: string;
+          status?: string;
+          user_note?: string | null;
+          admin_note?: string | null;
+          approved_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
       };
     };
     Views: Record<string, never>;

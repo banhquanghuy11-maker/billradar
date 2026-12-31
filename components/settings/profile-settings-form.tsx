@@ -42,6 +42,8 @@ import { buildIcsCalendar, triggerIcsDownload } from "@/src/lib/ics";
 import { getBankShortName, VIETNAM_BANKS } from "@/src/lib/presets";
 import { CalendarSyncGuideDialog } from "@/components/calendar/calendar-sync-guide-dialog";
 import type { RecurringItemDTO } from "@/components/items/types";
+import { ProCrownBadge } from "@/components/pro/pro-badge";
+import { usePro } from "@/components/pro/pro-context";
 import { ThemeModeSelector } from "@/components/theme/theme-toggle";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -94,6 +96,7 @@ export function ProfileSettingsForm({
   isAdmin?: boolean;
 }) {
   const router = useRouter();
+  const { isPro, openUpgradeModal } = usePro();
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
@@ -433,6 +436,10 @@ export function ProfileSettingsForm({
   }
 
   async function handleExportIcs() {
+    if (!isPro) {
+      openUpgradeModal("calendar_sync");
+      return;
+    }
     setExporting("ics");
     setErrorMessage(null);
     setSuccessMessage(null);
@@ -469,12 +476,20 @@ export function ProfileSettingsForm({
   }
 
   async function handleExport(format: "csv" | "json") {
+    if (format === "csv" && !isPro) {
+      openUpgradeModal("recap_csv");
+      return;
+    }
     setExporting(format);
     setErrorMessage(null);
     try {
       const res = await fetch(`/api/export?format=${format}`);
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
+        if (res.status === 403 && data.code === "PRO_REQUIRED") {
+          openUpgradeModal("recap_csv");
+          return;
+        }
         setErrorMessage(data.error || "Không thể xuất dữ liệu.");
         return;
       }
@@ -917,6 +932,7 @@ export function ProfileSettingsForm({
                 <FileSpreadsheet className="size-4 text-emerald-600" />
               )}
               Xuất dữ liệu CSV
+              {!isPro && <ProCrownBadge size="xs" />}
             </Button>
 
             <Button
@@ -945,6 +961,7 @@ export function ProfileSettingsForm({
                 <CalendarPlus className="size-4 text-pink-600" />
               )}
               Xuất toàn bộ lịch (.ics)
+              {!isPro && <ProCrownBadge size="xs" />}
             </Button>
           </div>
 

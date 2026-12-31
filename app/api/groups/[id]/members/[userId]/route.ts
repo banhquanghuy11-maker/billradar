@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { buildGroupDTO } from "@/lib/groups/server";
+import { buildGroupDTO, formatGroupDbError } from "@/lib/groups/server";
+import { uuidSchema } from "@/src/lib/validators";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,6 +13,15 @@ export async function DELETE(
 ) {
   try {
     const { id: groupId, userId: targetUserId } = await context.params;
+    if (
+      !uuidSchema.safeParse(groupId).success ||
+      !uuidSchema.safeParse(targetUserId).success
+    ) {
+      return NextResponse.json(
+        { error: "ID nhóm hoặc thành viên không hợp lệ." },
+        { status: 400 }
+      );
+    }
 
     const supabase = await createClient();
     const {
@@ -37,12 +47,19 @@ export async function DELETE(
     }
 
     const admin = createAdminClient();
-    const { data: callerMembership } = await admin
+    const { data: callerMembership, error: callerErr } = await admin
       .from("group_members")
       .select("role")
       .eq("group_id", groupId)
       .eq("user_id", user.id)
       .maybeSingle();
+
+    if (callerErr) {
+      return NextResponse.json(
+        { error: formatGroupDbError("Không thể kiểm tra quyền nhóm", callerErr) },
+        { status: 500 }
+      );
+    }
 
     if (!callerMembership) {
       return NextResponse.json(

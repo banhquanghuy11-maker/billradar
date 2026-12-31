@@ -6,6 +6,10 @@ import {
   enrichRecurringItems,
   isUserInGroup,
 } from "@/lib/groups/server";
+import {
+  buildProRequiredResponse,
+  getServerUserProStatus,
+} from "@/lib/pro/server";
 import { parseISODate } from "@/src/lib/billing-date";
 import {
   formatZodError,
@@ -225,6 +229,19 @@ export async function PATCH(request: Request, context: RouteContext) {
       updatePayload.group_id = input.group_id;
     }
     if (input.sinking_saved_amount !== undefined) {
+      if (input.sinking_saved_amount > 0) {
+        const proStatus = await getServerUserProStatus(
+          admin,
+          user.id,
+          user.email
+        );
+        if (!proStatus.isPro) {
+          return buildProRequiredResponse(
+            "Quỹ gom dài kỳ (Sinking Fund) là đặc quyền của TingVí Pro (chỉ từ 5.000đ).",
+            "sinking_quick_add"
+          );
+        }
+      }
       updatePayload.sinking_saved_amount = Math.max(
         0,
         Math.round(input.sinking_saved_amount)

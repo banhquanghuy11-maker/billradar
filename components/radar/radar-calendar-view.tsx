@@ -33,6 +33,8 @@ import { AddToCalendarMenu } from "@/components/calendar/add-to-calendar-menu";
 import { CalendarSyncGuideDialog } from "@/components/calendar/calendar-sync-guide-dialog";
 import { GroupIconGlyph } from "@/components/groups/group-icon";
 import type { RecurringItemDTO } from "@/components/items/types";
+import { ProCrownBadge } from "@/components/pro/pro-badge";
+import { usePro } from "@/components/pro/pro-context";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -80,6 +82,7 @@ export function RadarCalendarView({
   onOpenQR,
   onToast,
 }: RadarCalendarViewProps) {
+  const { isPro, openUpgradeModal } = usePro();
   const todayIso = React.useMemo(() => getTodayInHoChiMinh(), []);
   const todayParts = React.useMemo(() => parseISODate(todayIso), [todayIso]);
 
@@ -176,6 +179,10 @@ export function RadarCalendarView({
   }
 
   function handleExportAllIcs() {
+    if (!isPro) {
+      openUpgradeModal("calendar_sync");
+      return;
+    }
     const activeItems = items.filter((it) => it.status === "active");
     if (activeItems.length === 0) {
       onToast?.("Chưa có khoản chi đang hoạt động nào để xuất file lịch (.ics).");
@@ -397,6 +404,7 @@ export function RadarCalendarView({
             >
               <Download className="size-3.5 text-emerald-600" />
               Xuất toàn bộ lịch (.ics)
+              {!isPro && <ProCrownBadge size="xs" />}
             </Button>
             <Button
               type="button"

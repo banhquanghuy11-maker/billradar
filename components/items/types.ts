@@ -62,6 +62,9 @@ export interface ProfileDTO {
   email_notifications: boolean;
   push_notifications: boolean;
   reminder_hour?: number;
+  plan?: string;
+  pro_expires_at?: string | null;
+  is_pro?: boolean;
   created_at: string;
   updated_at: string;
 }

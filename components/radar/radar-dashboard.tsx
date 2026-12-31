@@ -7,7 +7,9 @@ import {
   ArrowRight,
   CalendarClock,
   CalendarDays,
+  CalendarSync,
   CheckCircle2,
+  ChevronRight,
   List,
   Plus,
   Radar,
@@ -34,6 +36,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { CalendarSyncSheet } from "@/components/calendar/calendar-sync-sheet";
 import { BillCard } from "@/components/items/bill-card";
 import { ItemDetailDialog } from "@/components/items/item-detail-dialog";
 import { ItemFormDialog } from "@/components/items/item-form-dialog";
@@ -41,6 +44,8 @@ import { PayItemDialog } from "@/components/items/pay-item-dialog";
 import { QuickAddBar } from "@/components/items/quick-add-bar";
 import type { ProfileDTO, RecurringItemDTO } from "@/components/items/types";
 import { VietQRModal } from "@/components/items/vietqr-modal";
+import { ProCrownBadge } from "@/components/pro/pro-badge";
+import { usePro } from "@/components/pro/pro-context";
 import {
   getGroupIdFromSpace,
   makeGroupSpaceFilter,
@@ -120,6 +125,7 @@ function getHealthTheme(mood: WalletMood) {
 }
 
 export function RadarDashboard() {
+  const { isPro, openUpgradeModal } = usePro();
   const [analytics, setAnalytics] = React.useState<AnalyticsDTO | null>(null);
   const [items, setItems] = React.useState<RecurringItemDTO[]>([]);
   const [groups, setGroups] = React.useState<GroupDTO[]>([]);
@@ -146,6 +152,7 @@ export function RadarDashboard() {
     null
   );
   const [qrItem, setQrItem] = React.useState<RecurringItemDTO | null>(null);
+  const [calendarSyncOpen, setCalendarSyncOpen] = React.useState(false);
 
   const fetchAll = React.useCallback(async () => {
     setErrorMessage(null);
@@ -720,6 +727,47 @@ export function RadarDashboard() {
         </Card>
       )}
 
+      {/* NÚT NỔI ƯU TIÊN NGAY DƯỚI THẺ SỨC KHỎE VÍ: ĐỒNG BỘ LỊCH ĐIỆN THOẠI */}
+      {!loading && (
+        <button
+          type="button"
+          onClick={() => {
+            if (isPro) {
+              setCalendarSyncOpen(true);
+            } else {
+              openUpgradeModal("calendar_sync");
+            }
+          }}
+          className="group flex w-full items-center justify-between gap-3 rounded-3xl border-2 border-sky-300 border-b-4 border-b-sky-500 bg-gradient-to-r from-sky-50 via-white to-emerald-50/90 px-4 py-3.5 text-left shadow-sm transition-all hover:border-sky-400 hover:shadow-md active:translate-y-0.5 active:border-b-2 cursor-pointer dark:border-sky-800 dark:border-b-sky-900 dark:from-sky-950/45 dark:via-card dark:to-emerald-950/35"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-500 via-teal-500 to-emerald-500 text-white shadow-sm ring-2 ring-sky-200 dark:ring-sky-800">
+              <CalendarSync className="size-6" />
+            </span>
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-sm sm:text-base font-black text-foreground">
+                  Đồng bộ Lịch điện thoại
+                </span>
+                <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-black text-sky-700 dark:bg-sky-950/70 dark:text-sky-300">
+                  iPhone &amp; Android
+                </span>
+                {!isPro && <ProCrownBadge size="xs" />}
+              </div>
+              <p className="truncate text-xs font-semibold text-muted-foreground">
+                {isPro
+                  ? "Xuất file .ics hoặc mở nhanh Google Calendar 1 chạm — nhắc kể cả khi không mở web"
+                  : "Đưa toàn bộ lịch hóa đơn vào Apple & Google Calendar — mở khóa TingVí Pro chỉ từ 5.000đ"}
+              </p>
+            </div>
+          </div>
+
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-sky-500 text-white shadow-xs transition-transform group-hover:translate-x-0.5">
+            <ChevronRight className="size-5" />
+          </span>
+        </button>
+      )}
+
       {/* CHẾ ĐỘ XEM LỊCH THÁNG HOẶC DANH SÁCH RADAR (ĐỒNG BỘ THEO KHÔNG GIAN ĐANG CHỌN) */}
       {viewMode === "calendar" ? (
         loading ? (
@@ -963,6 +1011,15 @@ export function RadarDashboard() {
           showToast("Đã ghi nhận thanh toán và tịnh tiến lịch sang kỳ mới!");
           void fetchAll();
         }}
+      />
+
+      {/* Ngăn kéo Đồng bộ Lịch điện thoại (dành cho TingVí Pro / Admin) */}
+      <CalendarSyncSheet
+        open={calendarSyncOpen}
+        onOpenChange={setCalendarSyncOpen}
+        items={scopedItems}
+        reminderHour={profile?.reminder_hour ?? 8}
+        onToast={showToast}
       />
 
       {/* Thẻ chia tiền VietQR */}

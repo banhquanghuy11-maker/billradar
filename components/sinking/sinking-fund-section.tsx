@@ -21,6 +21,8 @@ import {
 import { resolveServiceVisual } from "@/src/lib/service-icons";
 import { GroupIconGlyph } from "@/components/groups/group-icon";
 import type { RecurringItemDTO } from "@/components/items/types";
+import { ProCrownBadge } from "@/components/pro/pro-badge";
+import { usePro } from "@/components/pro/pro-context";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -54,6 +56,7 @@ export function SinkingFundSection({
   onOpenAddLongTerm,
   onToast,
 }: SinkingFundSectionProps) {
+  const { isPro, openUpgradeModal } = usePro();
   const [hintCollapsed, setHintCollapsed] = React.useState(false);
   const [savingItemId, setSavingItemId] = React.useState<string | null>(null);
   const [editingItem, setEditingItem] = React.useState<RecurringItemDTO | null>(
@@ -87,6 +90,10 @@ export function SinkingFundSection({
     nextSavedAmount: number,
     successMsg: string
   ) {
+    if (!isPro) {
+      openUpgradeModal("sinking_quick_add");
+      return false;
+    }
     setErrorMessage(null);
     setSavingItemId(item.id);
     try {
@@ -98,6 +105,10 @@ export function SinkingFundSection({
         }),
       });
       const data = await res.json().catch(() => ({}));
+      if (res.status === 403 && data.code === "PRO_REQUIRED") {
+        openUpgradeModal("sinking_quick_add");
+        return false;
+      }
       if (!res.ok || !data.item) {
         setErrorMessage(
           data.error || "Không thể cập nhật số tiền đã gom. Vui lòng thử lại."
@@ -117,6 +128,10 @@ export function SinkingFundSection({
   }
 
   function openEditDialog(item: RecurringItemDTO) {
+    if (!isPro) {
+      openUpgradeModal("sinking_quick_add");
+      return;
+    }
     setEditingItem(item);
     setCustomAmount(String(Math.round(item.sinking_saved_amount ?? 0)));
     setErrorMessage(null);
@@ -156,8 +171,9 @@ export function SinkingFundSection({
                 <PiggyBank className="size-4.5" />
               </span>
               <div className="min-w-0">
-                <p className="text-xs sm:text-sm font-black text-foreground">
-                  Quỹ gom dài kỳ (Sinking Fund)
+                <p className="flex flex-wrap items-center gap-1.5 text-xs sm:text-sm font-black text-foreground">
+                  <span>Quỹ gom dài kỳ (Sinking Fund)</span>
+                  {!isPro && <ProCrownBadge size="xs" />}
                 </p>
                 {hintCollapsed && (
                   <p className="truncate text-[11px] font-semibold text-muted-foreground">
@@ -221,6 +237,7 @@ export function SinkingFundSection({
                 <PiggyBank className="size-4.5" />
               </span>
               <span>Quỹ gom dài kỳ ({eligibleEntries.length})</span>
+              {!isPro && <ProCrownBadge size="xs" />}
             </CardTitle>
 
             {totalMonthlyRecommended > 0 && (

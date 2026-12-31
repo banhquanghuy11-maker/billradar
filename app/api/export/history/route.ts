@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  buildProRequiredResponse,
+  getServerUserProStatus,
+} from "@/lib/pro/server";
 import { getTodayInHoChiMinh } from "@/src/lib/billing-date";
 import {
   buildPaymentHistoryCsv,
@@ -8,6 +13,7 @@ import {
   type PaymentHistoryRecord,
 } from "@/src/lib/spending-history";
 
+export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 function parseRange(raw: string | null): HistoryExportRange {
@@ -28,17 +34,26 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Chưa đăng nhập." }, { status: 401 });
     }
 
+    const admin = createAdminClient();
+    const proStatus = await getServerUserProStatus(admin, user.id, user.email);
+    if (!proStatus.isPro) {
+      return buildProRequiredResponse(
+        "Xuất báo cáo CSV lịch sử chi tiêu là đặc quyền của TingVí Pro (chỉ từ 5.000đ).",
+        "recap_csv"
+      );
+    }
+
     const { searchParams } = new URL(request.url);
     const range = parseRange(searchParams.get("range"));
     const today = getTodayInHoChiMinh();
 
     const [logsRes, itemsRes] = await Promise.all([
-      supabase
+      admin
         .from("payment_logs")
         .select("*")
         .eq("user_id", user.id)
         .order("paid_at", { ascending: false }),
-      supabase
+      admin
         .from("recurring_items")
         .select("id, name, category, item_type, split_count, is_variable_amount")
         .eq("user_id", user.id),

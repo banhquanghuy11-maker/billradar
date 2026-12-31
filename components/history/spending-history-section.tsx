@@ -47,6 +47,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ProCrownBadge } from "@/components/pro/pro-badge";
+import { usePro } from "@/components/pro/pro-context";
 import { RecapDialog } from "@/components/recap/recap-dialog";
 import { ChartCardSkeleton } from "@/components/shared/tingvi-skeletons";
 
@@ -137,6 +139,7 @@ function CustomBarTooltip({
 }
 
 export function SpendingHistorySection() {
+  const { isPro, openUpgradeModal } = usePro();
   const [data, setData] = React.useState<HistoryApiResponse | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
@@ -179,6 +182,10 @@ export function SpendingHistorySection() {
   }, [fetchHistory]);
 
   async function handleExportCsv() {
+    if (!isPro) {
+      openUpgradeModal("recap_csv");
+      return;
+    }
     setExporting(true);
     setExportNotice(null);
     setErrorMessage(null);
@@ -188,6 +195,10 @@ export function SpendingHistorySection() {
       });
       if (!res.ok) {
         const errJson = await res.json().catch(() => ({}));
+        if (res.status === 403 && errJson.code === "PRO_REQUIRED") {
+          openUpgradeModal("recap_csv");
+          return;
+        }
         setErrorMessage(errJson.error || "Không thể xuất file CSV.");
         return;
       }
@@ -265,11 +276,18 @@ export function SpendingHistorySection() {
             type="button"
             variant="accent"
             size="default"
-            onClick={() => setRecapOpen(true)}
+            onClick={() => {
+              if (!isPro) {
+                openUpgradeModal("recap_csv");
+                return;
+              }
+              setRecapOpen(true);
+            }}
             className="shrink-0 w-full sm:w-auto"
           >
             <Sparkles className="size-4" />
             Xem TingVí Recap
+            {!isPro && <ProCrownBadge size="xs" />}
           </Button>
         </CardContent>
       </Card>
@@ -540,6 +558,7 @@ export function SpendingHistorySection() {
               <Download className="size-4" />
             )}
             Xuất file CSV
+            {!isPro && <ProCrownBadge size="xs" />}
           </Button>
         </CardContent>
       </Card>

@@ -38,6 +38,8 @@ import {
 import { buildIcsCalendar, triggerIcsDownload } from "@/src/lib/ics";
 import { AddToCalendarMenu } from "@/components/calendar/add-to-calendar-menu";
 import { CalendarSyncGuideDialog } from "@/components/calendar/calendar-sync-guide-dialog";
+import { ProCrownBadge } from "@/components/pro/pro-badge";
+import { usePro } from "@/components/pro/pro-context";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -85,6 +87,7 @@ function getDotColor(item: RecurringItemDTO, occurrenceDate: string): string {
 }
 
 export function CalendarView() {
+  const { isPro, openUpgradeModal } = usePro();
   const todayISO = React.useMemo(() => getTodayInHoChiMinh(), []);
   const todayParts = React.useMemo(() => parseISODate(todayISO), [todayISO]);
 
@@ -200,6 +203,10 @@ export function CalendarView() {
   }
 
   function handleExportAllIcs() {
+    if (!isPro) {
+      openUpgradeModal("calendar_sync");
+      return;
+    }
     const activeItems = items.filter((it) => it.status === "active");
     if (activeItems.length === 0) {
       showToast("Chưa có khoản chi đang hoạt động nào để xuất file lịch (.ics).");
@@ -415,6 +422,7 @@ export function CalendarView() {
               >
                 <Download className="size-3.5 text-emerald-600" />
                 Xuất toàn bộ lịch (.ics)
+                {!isPro && <ProCrownBadge size="xs" />}
               </Button>
               <Button
                 type="button"

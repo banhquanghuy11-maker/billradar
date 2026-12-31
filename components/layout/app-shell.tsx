@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   CalendarDays,
   ChevronDown,
+  Crown,
   HelpCircle,
   Loader2,
   LogOut,
@@ -24,6 +25,8 @@ import { useThemeMode } from "@/hooks/use-theme";
 import { createClient } from "@/lib/supabase/client";
 import { TingViLogo, TingViMascot } from "@/components/brand/tingvi-mascot";
 import { FeedbackDialog } from "@/components/feedback/feedback-dialog";
+import { ProCrownBadge } from "@/components/pro/pro-badge";
+import { ProProvider, usePro } from "@/components/pro/pro-context";
 import { UserAvatar } from "@/components/profile/user-avatar";
 import { ThemeQuickToggle } from "@/components/theme/theme-toggle";
 import {
@@ -77,13 +80,30 @@ interface AppShellProps {
     googleAvatarUrl?: string | null;
     streakCount?: number;
     isAdmin?: boolean;
+    isPro?: boolean;
+    plan?: "free" | "pro";
+    proExpiresAt?: string | null;
   };
   children: React.ReactNode;
 }
 
 export function AppShell({ user, children }: AppShellProps) {
+  return (
+    <ProProvider
+      initialIsPro={Boolean(user.isPro)}
+      initialIsAdmin={Boolean(user.isAdmin)}
+      initialPlan={user.plan ?? (user.isPro ? "pro" : "free")}
+      initialProExpiresAt={user.proExpiresAt ?? null}
+    >
+      <AppShellInner user={user}>{children}</AppShellInner>
+    </ProProvider>
+  );
+}
+
+function AppShellInner({ user, children }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const { isPro, openUpgradeModal } = usePro();
   const [signingOut, setSigningOut] = React.useState(false);
   const { mounted: themeMounted, resolvedDark, toggleLightDark } =
     useThemeMode();
@@ -203,6 +223,28 @@ export function AppShell({ user, children }: AppShellProps) {
     }
   }
 
+  const proCrownButton = (
+    <button
+      type="button"
+      onClick={() => openUpgradeModal(null)}
+      aria-label={isPro ? "Xem gói TingVí Pro của bạn" : "Nâng cấp TingVí Pro"}
+      className={cn(
+        "inline-flex min-h-11 items-center justify-center gap-1 rounded-full border-2 border-b-4 px-2.5 sm:px-3 text-xs font-black transition-all active:translate-y-0.5 active:border-b-2 cursor-pointer",
+        isPro
+          ? "border-amber-400 border-b-amber-500 bg-gradient-to-r from-amber-300 via-yellow-300 to-orange-300 text-amber-950"
+          : "border-amber-400 border-b-amber-600 bg-gradient-to-r from-amber-400 via-orange-400 to-pink-500 text-white shadow-xs hover:brightness-105"
+      )}
+    >
+      <Crown
+        className={cn(
+          "size-4 shrink-0",
+          isPro ? "fill-amber-950/20" : "fill-yellow-200/40"
+        )}
+      />
+      <span className="whitespace-nowrap">{isPro ? "PRO" : "Lên Pro"}</span>
+    </button>
+  );
+
   const helpTriggerButton = (
     <button
       type="button"
@@ -260,9 +302,12 @@ export function AppShell({ user, children }: AppShellProps) {
               streakCount={user.streakCount ?? 0}
             />
             <div className="min-w-0">
-              <p className="truncate text-sm font-extrabold text-foreground">
-                {displayName}
-              </p>
+              <div className="flex items-center gap-1.5">
+                <p className="truncate text-sm font-extrabold text-foreground">
+                  {displayName}
+                </p>
+                {isPro && <ProCrownBadge size="xs" />}
+              </div>
               <p className="truncate text-xs font-medium text-muted-foreground">
                 {user.email}
               </p>
@@ -270,6 +315,13 @@ export function AppShell({ user, children }: AppShellProps) {
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem
+          onClick={() => openUpgradeModal(null)}
+          className="rounded-xl py-2 font-extrabold text-amber-700 dark:text-amber-300"
+        >
+          <Crown className="size-4 text-amber-500" />
+          {isPro ? "Gói TingVí Pro của bạn" : "Nâng cấp TingVí Pro (từ 5k)"}
+        </DropdownMenuItem>
         <DropdownMenuItem
           onClick={() => router.push("/profile")}
           className="rounded-xl py-2 font-bold"
@@ -412,8 +464,9 @@ export function AppShell({ user, children }: AppShellProps) {
             </div>
           </div>
 
-          {/* Nút Đổi Sáng/Tối + Hướng dẫn (?) cạnh thẻ tài khoản */}
+          {/* Nút Vương miện Pro + Đổi Sáng/Tối + Hướng dẫn (?) cạnh thẻ tài khoản */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {proCrownButton}
             <ThemeQuickToggle />
             {helpTriggerButton}
             {userAccountDropdown}

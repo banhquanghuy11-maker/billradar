@@ -4,16 +4,22 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   buildGroupDTO,
+  formatGroupDbError,
   generateUniqueInviteCode,
   normalizeGroupRole,
   resolvePublicMemberProfiles,
 } from "@/lib/groups/server";
+import {
+  buildProRequiredResponse,
+  getServerUserProStatus,
+} from "@/lib/pro/server";
 import {
   GROUP_ICON_KEYS,
   MAX_GROUP_MEMBERS,
   type GroupDTO,
   type GroupMemberDTO,
 } from "@/src/lib/groups";
+import { FREE_MAX_OWNED_GROUPS } from "@/src/lib/subscription";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -51,6 +57,7 @@ export async function GET() {
     }
 
     const admin = createAdminClient();
+    const proStatus = await getServerUserProStatus(admin, user.id, user.email);
 
     // 1. Lấy các nhóm mà user hiện tại đang là thành viên
     const { data: myMemberships, error: myMemError } = await admin
@@ -59,15 +66,26 @@ export async function GET() {
       .eq("user_id", user.id);
 
     if (myMemError) {
+      console.error("[GET /api/groups] group_members error:", myMemError);
       return NextResponse.json(
-        { error: `Không thể tải danh sách nhóm: ${myMemError.message}` },
+        {
+          error: formatGroupDbError("Không thể tải danh sách nhóm", myMemError),
+        },
         { status: 500 }
       );
     }
 
     if (!myMemberships || myMemberships.length === 0) {
-      return NextResponse.json({ groups: [] });
+      return NextResponse.json({
+        groups: [],
+        owned_groups_count: 0,
+        is_pro: proStatus.isPro,
+      });
     }
+
+    const ownedGroupsCount = myMemberships.filter(
+      (m) => normalizeGroupRole(m.role) === "owner"
+    ).length;
 
     const groupIds = myMemberships.map((m) => m.group_id);
     const myRoleMap = new Map(
@@ -89,12 +107,11 @@ export async function GET() {
     ]);
 
     if (groupsRes.error || allMembersRes.error) {
+      const dbErr = groupsRes.error ?? allMembersRes.error;
+      console.error("[GET /api/groups] detail error:", dbErr);
       return NextResponse.json(
         {
-          error:
-            groupsRes.error?.message ||
-            allMembersRes.error?.message ||
-            "Không thể tải chi tiết nhóm.",
+          error: formatGroupDbError("Không thể tải chi tiết nhóm", dbErr),
         },
         { status: 500 }
       );
@@ -117,6 +134,7 @@ export async function GET() {
         role: normalizeGroupRole(m.role),
         joined_at: m.joined_at,
         is_me: m.user_id === user.id,
+        is_pro: Boolean(info?.is_pro),
       });
       membersByGroup.set(m.group_id, list);
     }
@@ -143,7 +161,11 @@ export async function GET() {
       };
     });
 
-    return NextResponse.json({ groups });
+    return NextResponse.json({
+      groups,
+      owned_groups_count: ownedGroupsCount,
+      is_pro: proStatus.isPro,
+    });
   } catch (err) {
     console.error("[GET /api/groups] Error:", err);
     return NextResponse.json(
@@ -195,6 +217,51 @@ export async function POST(request: Request) {
     }
 
     const admin = createAdminClient();
+
+    // Kiểm tra quyền TingVí Pro: Free tạo tối đa 1 Nhóm chung (gia nhập nhóm bạn bè luôn miễn phí)
+    const proStatus = await getServerUserProStatus(admin, user.id, user.email);
+    if (!proStatus.isPro) {
+      const { count: ownedCount, error: countError } = await admin
+        .from("group_members")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", user.id)
+        .eq("role", "owner");
+
+      if (countError) {
+        console.error("[POST /api/groups] Count owned groups error:", countError);
+        return NextResponse.json(
+          {
+            error: formatGroupDbError(
+              "Không thể kiểm tra giới hạn nhóm hiện tại",
+              countError
+            ),
+          },
+          { status: 500 }
+        );
+      }
+
+      if ((ownedCount ?? 0) >= FREE_MAX_OWNED_GROUPS) {
+        return buildProRequiredResponse(
+          `Gói Miễn phí tạo tối đa ${FREE_MAX_OWNED_GROUPS} Nhóm chung. Nâng cấp TingVí Pro chỉ từ 5.000đ để tạo không giới hạn nhóm!`,
+          "unlimited_groups"
+        );
+      }
+    }
+
+    // Đảm bảo tài khoản có sẵn bản ghi profiles trước khi tạo nhóm
+    const fallbackName =
+      typeof user.user_metadata?.full_name === "string"
+        ? user.user_metadata.full_name
+        : typeof user.user_metadata?.name === "string"
+          ? user.user_metadata.name
+          : null;
+    await admin
+      .from("profiles")
+      .upsert(
+        { id: user.id, full_name: fallbackName },
+        { onConflict: "id", ignoreDuplicates: true }
+      );
+
     const inviteCode = await generateUniqueInviteCode(admin);
 
     const { data: createdGroup, error: createError } = await admin
@@ -213,7 +280,7 @@ export async function POST(request: Request) {
       console.error("[POST /api/groups] Insert group error:", createError);
       return NextResponse.json(
         {
-          error: createError?.message || "Không thể tạo nhóm mới.",
+          error: formatGroupDbError("Không thể tạo nhóm mới", createError),
         },
         { status: 500 }
       );
@@ -231,7 +298,10 @@ export async function POST(request: Request) {
       console.error("[POST /api/groups] Insert owner error:", memberError);
       return NextResponse.json(
         {
-          error: memberError.message || "Không thể gán quyền trưởng nhóm.",
+          error: formatGroupDbError(
+            "Không thể gán quyền trưởng nhóm",
+            memberError
+          ),
         },
         { status: 500 }
       );

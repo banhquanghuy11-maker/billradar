@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchAccessibleRecurringItems, normalizeGroupRole } from "@/lib/groups/server";
 import { computeGamification } from "@/src/lib/gamification";
+import { isUserPro } from "@/src/lib/subscription";
 import { formatZodError, updateProfileSchema } from "@/src/lib/validators";
 import type { Database } from "@/types/database";
 
@@ -179,6 +180,14 @@ export async function GET() {
       user.email?.split("@")[0] ||
       "Bạn";
 
+    const isPro = isUserPro(
+      {
+        plan: profileRow.plan,
+        pro_expires_at: profileRow.pro_expires_at,
+      },
+      user.email
+    );
+
     return NextResponse.json({
       profile: {
         ...profileRow,
@@ -191,6 +200,9 @@ export async function GET() {
             : 8,
         cover_theme: profileRow.cover_theme || "emerald",
         share_bank_in_groups: Boolean(profileRow.share_bank_in_groups),
+        plan: isPro ? "pro" : "free",
+        pro_expires_at: profileRow.pro_expires_at ?? null,
+        is_pro: isPro,
       },
       google_avatar_url: googleAvatarUrl,
       joined_at: user.created_at || profileRow.created_at,

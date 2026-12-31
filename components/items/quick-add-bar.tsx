@@ -17,6 +17,8 @@ import {
   type QuickParsedItem,
 } from "@/src/lib/quick-parse";
 import { BILLING_CYCLE_LABELS } from "@/components/items/types";
+import { ProCrownBadge } from "@/components/pro/pro-badge";
+import { usePro } from "@/components/pro/pro-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -44,6 +46,7 @@ export function QuickAddBar({
   buttonLabel = "Điền form",
   className,
 }: QuickAddBarProps) {
+  const { isPro, openUpgradeModal } = usePro();
   const [text, setText] = React.useState("");
   const [placeholderIndex, setPlaceholderIndex] = React.useState(0);
 
@@ -62,6 +65,10 @@ export function QuickAddBar({
 
   function applyCurrent() {
     if (!parsed) return;
+    if (!isPro) {
+      openUpgradeModal("sinking_quick_add");
+      return;
+    }
     onApply(parsed);
     setText("");
   }
@@ -108,11 +115,18 @@ export function QuickAddBar({
         <Button
           type="button"
           size={compact ? "sm" : "default"}
-          disabled={!parsed}
-          onClick={applyCurrent}
+          disabled={!parsed && isPro}
+          onClick={() => {
+            if (!isPro && !parsed) {
+              openUpgradeModal("sinking_quick_add");
+              return;
+            }
+            applyCurrent();
+          }}
           className="shrink-0"
         >
           <span>{buttonLabel}</span>
+          {!isPro && <ProCrownBadge size="xs" />}
           <ArrowRight className="size-4" />
         </Button>
       </div>

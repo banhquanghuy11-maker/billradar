@@ -26,7 +26,10 @@ import {
   type CoverThemeKey,
 } from "@/src/lib/avatar-presets";
 import type { GamificationSummary } from "@/src/lib/gamification";
+import { formatProExpiryDateVn } from "@/src/lib/subscription";
 import { GroupIconBadge } from "@/components/groups/group-icon";
+import { ProCrownBadge } from "@/components/pro/pro-badge";
+import { usePro } from "@/components/pro/pro-context";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -61,6 +64,9 @@ interface ProfilePageResponse {
     bank_bin: string | null;
     bank_account_no: string | null;
     bank_account_name: string | null;
+    plan?: string;
+    pro_expires_at?: string | null;
+    is_pro?: boolean;
     created_at: string;
   };
   google_avatar_url: string | null;
@@ -93,6 +99,7 @@ function formatJoinedMonthYear(iso: string): string {
 }
 
 export function ProfileView() {
+  const { isPro, isAdmin, proExpiresAt, openUpgradeModal } = usePro();
   const [data, setData] = React.useState<ProfilePageResponse | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
@@ -258,6 +265,8 @@ export function ProfileView() {
   }
 
   const { profile, gamification, groups, google_avatar_url, joined_at } = data;
+  const effectiveIsPro = isPro || Boolean(profile.is_pro);
+  const effectiveExpiresAt = proExpiresAt ?? profile.pro_expires_at ?? null;
   const displayName = profile.resolved_display_name;
   const coverMeta = getCoverThemeMeta(profile.cover_theme);
   const previewCoverMeta = getCoverThemeMeta(editCoverTheme);
@@ -342,10 +351,17 @@ export function ProfileView() {
                 type="button"
                 variant="accent"
                 size="sm"
-                onClick={() => setRecapOpen(true)}
+                onClick={() => {
+                  if (!effectiveIsPro) {
+                    openUpgradeModal("recap_csv");
+                    return;
+                  }
+                  setRecapOpen(true);
+                }}
               >
                 <Sparkles className="size-3.5" />
                 Xem TingVí Recap
+                {!effectiveIsPro && <ProCrownBadge size="xs" />}
               </Button>
               <Button
                 type="button"
@@ -364,12 +380,31 @@ export function ProfileView() {
             </div>
           </div>
 
-          {/* Tên hiển thị, Bio & Ngày tham gia */}
+          {/* Tên hiển thị, Huy hiệu PRO, Bio & Ngày tham gia */}
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">
                 {displayName}
               </h1>
+              {effectiveIsPro ? (
+                <button
+                  type="button"
+                  onClick={() => openUpgradeModal("pro_badge")}
+                  className="inline-flex items-center gap-1 cursor-pointer"
+                  title="Xem thông tin gói TingVí Pro"
+                >
+                  <ProCrownBadge size="sm" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => openUpgradeModal("pro_badge")}
+                  className="inline-flex items-center gap-1 rounded-full border-2 border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-black text-amber-800 hover:bg-amber-100 cursor-pointer dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                >
+                  <Crown className="size-3 text-amber-500" />
+                  Lên Pro từ 5k
+                </button>
+              )}
               {profile.share_bank_in_groups && (
                 <Badge className="rounded-full bg-pink-100 text-pink-700 border border-pink-200 hover:bg-pink-100 text-[11px] font-extrabold gap-1 dark:bg-pink-950/60 dark:text-pink-300 dark:border-pink-800">
                   <QrCode className="size-3" />
@@ -388,10 +423,20 @@ export function ProfileView() {
               </p>
             )}
 
-            <p className="inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground">
-              <Calendar className="size-3.5 text-primary" />
-              <span>Tham gia TingVí từ {formatJoinedMonthYear(joined_at)}</span>
-            </p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-bold text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5">
+                <Calendar className="size-3.5 text-primary" />
+                Tham gia TingVí từ {formatJoinedMonthYear(joined_at)}
+              </span>
+              {effectiveIsPro && (
+                <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300">
+                  <Crown className="size-3.5 text-amber-500" />
+                  {isAdmin
+                    ? "TingVí Pro (Quản trị viên)"
+                    : `TingVí Pro đến ${formatProExpiryDateVn(effectiveExpiresAt)}`}
+                </span>
+              )}
+            </div>
           </div>
         </CardContent>
       </Card>

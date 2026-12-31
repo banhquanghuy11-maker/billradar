@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchAccessibleRecurringItems } from "@/lib/groups/server";
+import {
+  buildProRequiredResponse,
+  getServerUserProStatus,
+} from "@/lib/pro/server";
 import { calculateMyShare, getTodayInHoChiMinh } from "@/src/lib/billing-date";
 import { computeGamification } from "@/src/lib/gamification";
 import {
@@ -31,6 +35,14 @@ export async function GET(request: Request) {
     const requestedMonth = searchParams.get("month")?.trim() || null;
 
     const admin = createAdminClient();
+    const proStatus = await getServerUserProStatus(admin, user.id, user.email);
+    if (!proStatus.isPro) {
+      return buildProRequiredResponse(
+        "Thẻ tổng kết cuối tháng TingVí Recap là đặc quyền của TingVí Pro (chỉ từ 5.000đ).",
+        "recap_csv"
+      );
+    }
+
     const [profileRes, paymentsRes, accessibleItems, membershipsRes] =
       await Promise.all([
         admin

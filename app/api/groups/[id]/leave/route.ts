@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { dissolveGroupSafely } from "@/lib/groups/server";
+import { dissolveGroupSafely, formatGroupDbError } from "@/lib/groups/server";
+import { uuidSchema } from "@/src/lib/validators";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,6 +13,12 @@ export async function POST(
 ) {
   try {
     const { id: groupId } = await context.params;
+    if (!uuidSchema.safeParse(groupId).success) {
+      return NextResponse.json(
+        { error: "ID nhóm không hợp lệ." },
+        { status: 400 }
+      );
+    }
 
     const supabase = await createClient();
     const {
@@ -35,7 +42,12 @@ export async function POST(
 
     if (membersError) {
       return NextResponse.json(
-        { error: `Không thể kiểm tra thành viên nhóm: ${membersError.message}` },
+        {
+          error: formatGroupDbError(
+            "Không thể kiểm tra thành viên nhóm",
+            membersError
+          ),
+        },
         { status: 500 }
       );
     }

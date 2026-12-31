@@ -5,9 +5,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import {
   buildGroupDTO,
   dissolveGroupSafely,
+  formatGroupDbError,
   generateUniqueInviteCode,
 } from "@/lib/groups/server";
 import { GROUP_ICON_KEYS } from "@/src/lib/groups";
+import { uuidSchema } from "@/src/lib/validators";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,6 +42,12 @@ export async function PATCH(
 ) {
   try {
     const { id: groupId } = await context.params;
+    if (!uuidSchema.safeParse(groupId).success) {
+      return NextResponse.json(
+        { error: "ID nhóm không hợp lệ." },
+        { status: 400 }
+      );
+    }
 
     const supabase = await createClient();
     const {
@@ -76,12 +84,21 @@ export async function PATCH(
     }
 
     const admin = createAdminClient();
-    const { data: membership } = await admin
+    const { data: membership, error: memError } = await admin
       .from("group_members")
       .select("role")
       .eq("group_id", groupId)
       .eq("user_id", user.id)
       .maybeSingle();
+
+    if (memError) {
+      return NextResponse.json(
+        {
+          error: formatGroupDbError("Không thể kiểm tra quyền nhóm", memError),
+        },
+        { status: 500 }
+      );
+    }
 
     if (!membership) {
       return NextResponse.json(
@@ -127,7 +144,7 @@ export async function PATCH(
 
     if (updateError) {
       return NextResponse.json(
-        { error: `Không thể cập nhật nhóm: ${updateError.message}` },
+        { error: formatGroupDbError("Không thể cập nhật nhóm", updateError) },
         { status: 500 }
       );
     }
@@ -154,6 +171,12 @@ export async function DELETE(
 ) {
   try {
     const { id: groupId } = await context.params;
+    if (!uuidSchema.safeParse(groupId).success) {
+      return NextResponse.json(
+        { error: "ID nhóm không hợp lệ." },
+        { status: 400 }
+      );
+    }
 
     const supabase = await createClient();
     const {
@@ -169,12 +192,21 @@ export async function DELETE(
     }
 
     const admin = createAdminClient();
-    const { data: membership } = await admin
+    const { data: membership, error: memError } = await admin
       .from("group_members")
       .select("role")
       .eq("group_id", groupId)
       .eq("user_id", user.id)
       .maybeSingle();
+
+    if (memError) {
+      return NextResponse.json(
+        {
+          error: formatGroupDbError("Không thể kiểm tra quyền nhóm", memError),
+        },
+        { status: 500 }
+      );
+    }
 
     if (!membership) {
       return NextResponse.json(

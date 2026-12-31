@@ -308,3 +308,218 @@ export async function sendFeedbackEmail(
     };
   }
 }
+
+export interface ProOrderAdminEmailParams {
+  orderId: string;
+  planName: string;
+  amount: number;
+  transferCode: string;
+  buyerName?: string | null;
+  buyerEmail: string;
+  createdAt?: Date;
+}
+
+/**
+ * Gửi email thông báo cho Admin khi có người dùng bấm "Tôi đã chuyển khoản" nâng cấp TingVí Pro.
+ */
+export async function sendProOrderAdminNotificationEmail(
+  params: ProOrderAdminEmailParams
+): Promise<{ ok: true; id?: string } | { ok: false; message: string }> {
+  const credentials = getGmailCredentials();
+  if (!credentials) {
+    return {
+      ok: false,
+      message: "Chưa cấu hình đầy đủ GMAIL_USER và GMAIL_APP_PASSWORD.",
+    };
+  }
+
+  const adminEmails = parseAdminEmails();
+  const recipient = adminEmails[0] || credentials.user;
+  const from = `TingVí <${credentials.user}>`;
+  const appUrl = getEmailAppUrl();
+  const adminOrdersUrl = `${appUrl}/admin?tab=pro`;
+
+  const amountText = formatVND(params.amount);
+  const subject = `[TingVí Pro] Đơn mới ${amountText} - ${params.transferCode}`;
+
+  const timeVn = new Intl.DateTimeFormat("vi-VN", {
+    timeZone: DEFAULT_TIMEZONE,
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(params.createdAt ?? new Date());
+
+  const buyerDisplay = params.buyerName?.trim()
+    ? `${params.buyerName.trim()} (${params.buyerEmail})`
+    : params.buyerEmail;
+
+  const html = `
+  <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 540px; margin: 0 auto; padding: 20px; color: #111827;">
+    <div style="background: linear-gradient(135deg, #10b981, #ec4899); color: #ffffff; padding: 18px 20px; border-radius: 14px 14px 0 0;">
+      <strong style="font-size: 18px;">TingVí Pro — Có đơn nâng cấp mới!</strong>
+      <div style="font-size: 12px; opacity: 0.94; margin-top: 2px;">Người dùng vừa xác nhận đã chuyển khoản VietQR</div>
+    </div>
+    <div style="border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 12px 12px; padding: 20px; background: #ffffff;">
+      <table style="width: 100%; border-collapse: collapse; margin-bottom: 18px; font-size: 14px; background: #f9fafb; border-radius: 10px;">
+        <tr>
+          <td style="padding: 9px 12px; color: #6b7280;">Người mua</td>
+          <td style="padding: 9px 12px; text-align: right; font-weight: 700;">${escapeHtml(buyerDisplay)}</td>
+        </tr>
+        <tr>
+          <td style="padding: 9px 12px; color: #6b7280;">Gói nâng cấp</td>
+          <td style="padding: 9px 12px; text-align: right; font-weight: 700;">${escapeHtml(params.planName)}</td>
+        </tr>
+        <tr>
+          <td style="padding: 9px 12px; color: #6b7280;">Số tiền</td>
+          <td style="padding: 9px 12px; text-align: right; font-weight: 800; color: #059669; font-size: 16px;">${escapeHtml(amountText)}</td>
+        </tr>
+        <tr>
+          <td style="padding: 9px 12px; color: #6b7280;">Nội dung CK</td>
+          <td style="padding: 9px 12px; text-align: right; font-family: monospace; font-weight: 800; color: #be185d;">${escapeHtml(params.transferCode)}</td>
+        </tr>
+        <tr>
+          <td style="padding: 9px 12px; color: #6b7280;">Thời gian (VN)</td>
+          <td style="padding: 9px 12px; text-align: right;">${escapeHtml(timeVn)}</td>
+        </tr>
+      </table>
+
+      <p style="margin: 0 0 16px; font-size: 13px; color: #4b5563; line-height: 1.5;">
+        Kiểm tra biến động số dư Vietcombank đúng mã <strong>${escapeHtml(params.transferCode)}</strong> rồi bấm duyệt 1 chạm trên Trang Quản trị để kích hoạt TingVí Pro ngay cho người dùng.
+      </p>
+
+      <a href="${escapeHtml(adminOrdersUrl)}" style="display: inline-block; background: #10b981; color: #ffffff; text-decoration: none; padding: 11px 18px; border-radius: 10px; font-weight: 700; font-size: 14px;">
+        Mở Trang Quản trị duyệt đơn
+      </a>
+    </div>
+  </div>`;
+
+  try {
+    const transporter = nodemailer.createTransport({
+      service: "gmail",
+      auth: {
+        user: credentials.user,
+        pass: credentials.pass,
+      },
+    });
+
+    const info = await transporter.sendMail({
+      from,
+      to: recipient,
+      replyTo: params.buyerEmail,
+      subject,
+      html,
+    });
+
+    return { ok: true, id: info.messageId };
+  } catch (err) {
+    console.error("[email] Gửi email thông báo đơn Pro cho Admin thất bại:", err);
+    return {
+      ok: false,
+      message:
+        err instanceof Error
+          ? err.message
+          : "Không thể gửi email thông báo cho Admin.",
+    };
+  }
+}
+
+export interface ProApprovedUserEmailParams {
+  to: string;
+  fullName?: string | null;
+  planName: string;
+  expiresAtLabel: string;
+  transferCode: string;
+}
+
+/**
+ * Gửi email chúc mừng tới người mua khi Admin duyệt đơn kích hoạt TingVí Pro thành công.
+ */
+export async function sendProApprovedUserEmail(
+  params: ProApprovedUserEmailParams
+): Promise<{ ok: true; id?: string } | { ok: false; message: string }> {
+  const credentials = getGmailCredentials();
+  if (!credentials) {
+    return {
+      ok: false,
+      message: "Chưa cấu hình đầy đủ GMAIL_USER và GMAIL_APP_PASSWORD.",
+    };
+  }
+
+  const from = `TingVí <${credentials.user}>`;
+  const appUrl = getEmailAppUrl();
+  const greeting = params.fullName?.trim()
+    ? `Chào ${escapeHtml(params.fullName.trim())},`
+    : "Chào bạn,";
+
+  const subject = "[TingVí] Chúc mừng! Tài khoản TingVí Pro của bạn đã được kích hoạt";
+
+  const html = `
+  <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 540px; margin: 0 auto; padding: 20px; color: #111827;">
+    <div style="background: linear-gradient(135deg, #f59e0b, #ec4899); color: #ffffff; padding: 18px 20px; border-radius: 14px 14px 0 0;">
+      <strong style="font-size: 19px;">Chào mừng đến với TingVí Pro!</strong>
+      <div style="font-size: 12px; opacity: 0.95; margin-top: 3px;">Nhắc kịp hạn, ví luôn an toàn</div>
+    </div>
+    <div style="border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 12px 12px; padding: 20px; background: #ffffff;">
+      <p style="margin: 0 0 12px;">${greeting}</p>
+      <p style="margin: 0 0 16px; line-height: 1.55;">
+        Cảm ơn bạn đã ủng hộ <strong>TingVí</strong>! Đơn thanh toán <strong>${escapeHtml(params.transferCode)}</strong> đã được xác nhận và toàn bộ đặc quyền <strong>${escapeHtml(params.planName)}</strong> đã sẵn sàng trên tài khoản của bạn.
+      </p>
+
+      <table style="width: 100%; border-collapse: collapse; margin-bottom: 16px; font-size: 14px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px;">
+        <tr>
+          <td style="padding: 9px 12px; color: #92400e;">Gói đã kích hoạt</td>
+          <td style="padding: 9px 12px; text-align: right; font-weight: 800; color: #b45309;">${escapeHtml(params.planName)}</td>
+        </tr>
+        <tr>
+          <td style="padding: 9px 12px; color: #92400e;">Hiệu lực đến</td>
+          <td style="padding: 9px 12px; text-align: right; font-weight: 800; color: #059669;">${escapeHtml(params.expiresAtLabel)}</td>
+        </tr>
+      </table>
+
+      <div style="margin: 0 0 18px; font-size: 13px; color: #374151; line-height: 1.6;">
+        <strong>5 đặc quyền đã mở khóa cho bạn:</strong>
+        <ul style="margin: 8px 0 0; padding-left: 18px;">
+          <li>Đồng bộ lịch hóa đơn vào Lịch điện thoại (.ics &amp; Google Calendar 1 chạm)</li>
+          <li>Thẻ tổng kết cuối tháng TingVí Recap (tải ảnh PNG 9:16) &amp; Xuất báo cáo CSV</li>
+          <li>Quỹ gom dài kỳ (Sinking Fund) &amp; Nhập nhanh 1 dòng thông minh</li>
+          <li>Tạo không giới hạn Nhóm chung</li>
+          <li>Huy hiệu Vương miện PRO nổi bật trên Hồ sơ &amp; Nhóm chung</li>
+        </ul>
+      </div>
+
+      <a href="${escapeHtml(appUrl)}" style="display: inline-block; background: #10b981; color: #ffffff; text-decoration: none; padding: 11px 18px; border-radius: 10px; font-weight: 700; font-size: 14px;">
+        Mở TingVí trải nghiệm Pro ngay
+      </a>
+    </div>
+  </div>`;
+
+  try {
+    const transporter = nodemailer.createTransport({
+      service: "gmail",
+      auth: {
+        user: credentials.user,
+        pass: credentials.pass,
+      },
+    });
+
+    const info = await transporter.sendMail({
+      from,
+      to: params.to,
+      subject,
+      html,
+    });
+
+    return { ok: true, id: info.messageId };
+  } catch (err) {
+    console.error("[email] Gửi email kích hoạt Pro cho người dùng thất bại:", err);
+    return {
+      ok: false,
+      message:
+        err instanceof Error
+          ? err.message
+          : "Không thể gửi email xác nhận Pro.",
+    };
+  }
+}

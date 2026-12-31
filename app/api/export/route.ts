@@ -1,11 +1,17 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  buildProRequiredResponse,
+  getServerUserProStatus,
+} from "@/lib/pro/server";
 import {
   calculateAmountToCollect,
   calculateMyShare,
   getTodayInHoChiMinh,
 } from "@/src/lib/billing-date";
 
+export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 function csvEscape(value: string | number | boolean | null | undefined): string {
@@ -32,6 +38,17 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const format = searchParams.get("format") === "csv" ? "csv" : "json";
     const today = getTodayInHoChiMinh();
+
+    if (format === "csv") {
+      const admin = createAdminClient();
+      const proStatus = await getServerUserProStatus(admin, user.id, user.email);
+      if (!proStatus.isPro) {
+        return buildProRequiredResponse(
+          "Xuất báo cáo CSV là đặc quyền của TingVí Pro (chỉ từ 5.000đ).",
+          "recap_csv"
+        );
+      }
+    }
 
     const [profileRes, itemsRes, logsRes] = await Promise.all([
       supabase

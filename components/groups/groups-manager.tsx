@@ -13,7 +13,10 @@ import {
   Users,
 } from "lucide-react";
 import type { GroupDTO } from "@/src/lib/groups";
+import { FREE_MAX_OWNED_GROUPS } from "@/src/lib/subscription";
 import { TingViEmptyIllustration } from "@/components/brand/tingvi-illustrations";
+import { ProCrownBadge } from "@/components/pro/pro-badge";
+import { usePro } from "@/components/pro/pro-context";
 import { BillCardListSkeleton } from "@/components/shared/tingvi-skeletons";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -25,6 +28,7 @@ import { GroupIconBadge, GroupMemberAvatar } from "./group-icon";
 import { JoinCodeDialog } from "./join-code-dialog";
 
 export function GroupsManager() {
+  const { isPro, openUpgradeModal } = usePro();
   const [groups, setGroups] = React.useState<GroupDTO[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
@@ -96,6 +100,22 @@ export function GroupsManager() {
     }
   }
 
+  const ownedGroupsCount = React.useMemo(
+    () => groups.filter((g) => g.my_role === "owner").length,
+    [groups]
+  );
+
+  const reachedFreeGroupLimit =
+    !isPro && ownedGroupsCount >= FREE_MAX_OWNED_GROUPS;
+
+  function handleClickCreateGroup() {
+    if (reachedFreeGroupLimit) {
+      openUpgradeModal("unlimited_groups");
+      return;
+    }
+    setCreateOpen(true);
+  }
+
   const selectedGroup = React.useMemo(
     () => groups.find((g) => g.id === selectedGroupId) ?? null,
     [groups, selectedGroupId]
@@ -118,11 +138,12 @@ export function GroupsManager() {
         <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
           <Button
             type="button"
-            onClick={() => setCreateOpen(true)}
+            onClick={handleClickCreateGroup}
             className="w-full sm:w-auto"
           >
             <Plus className="size-4" />
             <span>Tạo nhóm mới</span>
+            {reachedFreeGroupLimit && <ProCrownBadge size="xs" />}
           </Button>
           <Button
             type="button"
@@ -282,6 +303,10 @@ export function GroupsManager() {
       <CreateGroupDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
+        onProRequired={() => {
+          setCreateOpen(false);
+          openUpgradeModal("unlimited_groups");
+        }}
         onCreated={(created) => {
           setGroups((prev) => [created, ...prev]);
           setSelectedGroupId(created.id);

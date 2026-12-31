@@ -8,7 +8,9 @@ import {
   ArrowLeft,
   Bell,
   BellRing,
+  Check,
   CheckCircle2,
+  Crown,
   Database,
   KeyRound,
   LayoutDashboard,
@@ -26,7 +28,12 @@ import {
 } from "lucide-react";
 import { cn } from "cn";
 import { formatVND } from "@/src/lib/billing-date";
+import {
+  PRO_ORDER_STATUS_LABELS,
+} from "@/src/lib/subscription";
+import type { ProOrderStatus } from "@/types/database";
 import { TingViMascot } from "@/components/brand/tingvi-mascot";
+import { ProCrownBadge } from "@/components/pro/pro-badge";
 import { UserAvatar } from "@/components/profile/user-avatar";
 import { ThemeQuickToggle } from "@/components/theme/theme-toggle";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -54,6 +61,25 @@ interface AdminUserRow {
   monthly_budget_limit: number | null;
   push_devices_count: number;
   has_vietqr: boolean;
+  is_pro?: boolean;
+  pro_expires_at?: string | null;
+}
+
+interface AdminProOrderRow {
+  id: string;
+  user_id: string;
+  user_name: string | null;
+  user_email: string;
+  plan_code: string;
+  plan_name: string;
+  amount: number;
+  transfer_code: string;
+  status: ProOrderStatus;
+  user_note: string | null;
+  admin_note: string | null;
+  approved_at: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 interface AdminLogRow {
@@ -81,6 +107,10 @@ interface AdminOverviewDTO {
     };
     active_groups_total?: number;
     group_members_total?: number;
+    pro_members_count?: number;
+    pro_revenue_total?: number;
+    pro_pending_orders_count?: number;
+    pro_confirmed_waiting_count?: number;
     push_enabled_users: number;
     push_adoption_percent: number;
     total_push_devices: number;
@@ -89,6 +119,7 @@ interface AdminOverviewDTO {
     notifications_7d_failed: number;
   };
   users: AdminUserRow[];
+  pro_orders?: AdminProOrderRow[];
   system_status: {
     supabase_db: boolean;
     vapid_push: boolean;
@@ -114,8 +145,9 @@ interface CronTriggerResult {
   failed: number;
 }
 
-type MobileSection = "overview" | "users" | "system";
+type MobileSection = "overview" | "pro" | "users" | "system";
 type LogFilter = "all" | "push" | "email" | "failed";
+type ProOrderFilter = "waiting" | "all" | "approved" | "rejected";
 
 function formatVnDate(iso: string): string {
   try {
@@ -175,6 +207,21 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
     React.useState<MobileSection>("overview");
   const [userSearch, setUserSearch] = React.useState("");
   const [logFilter, setLogFilter] = React.useState<LogFilter>("all");
+  const [proOrderFilter, setProOrderFilter] =
+    React.useState<ProOrderFilter>("waiting");
+  const [processingOrderId, setProcessingOrderId] = React.useState<
+    string | null
+  >(null);
+  const [rejectingOrderId, setRejectingOrderId] = React.useState<string | null>(
+    null
+  );
+  const [rejectReason, setRejectReason] = React.useState(
+    "Chưa thấy tiền vào tài khoản Vietcombank"
+  );
+  const [proActionNotice, setProActionNotice] = React.useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
 
   const [runningCron, setRunningCron] = React.useState(false);
   const [cronResult, setCronResult] = React.useState<CronTriggerResult | null>(
@@ -206,6 +253,82 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
   React.useEffect(() => {
     void fetchOverview();
   }, [fetchOverview]);
+
+  // Hỗ trợ mở thẳng tab Đơn Pro khi Admin bấm link từ email thông báo (/admin?tab=pro)
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("tab") === "pro") {
+      setMobileSection("pro");
+      setProOrderFilter("waiting");
+    }
+  }, []);
+
+  async function handleApproveOrder(order: AdminProOrderRow) {
+    setProcessingOrderId(order.id);
+    setProActionNotice(null);
+    try {
+      const res = await fetch(`/api/admin/pro-orders/${order.id}/approve`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setProActionNotice({
+          type: "error",
+          text: json.error || "Không thể duyệt đơn Pro.",
+        });
+        return;
+      }
+      setProActionNotice({
+        type: "success",
+        text:
+          json.message ||
+          `Đã duyệt đơn ${order.transfer_code} và kích hoạt TingVí Pro!`,
+      });
+      await fetchOverview(true);
+    } catch {
+      setProActionNotice({
+        type: "error",
+        text: "Lỗi kết nối máy chủ khi duyệt đơn Pro.",
+      });
+    } finally {
+      setProcessingOrderId(null);
+    }
+  }
+
+  async function handleRejectOrder(order: AdminProOrderRow) {
+    setProcessingOrderId(order.id);
+    setProActionNotice(null);
+    try {
+      const res = await fetch(`/api/admin/pro-orders/${order.id}/reject`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: rejectReason.trim() }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setProActionNotice({
+          type: "error",
+          text: json.error || "Không thể từ chối đơn Pro.",
+        });
+        return;
+      }
+      setRejectingOrderId(null);
+      setProActionNotice({
+        type: "success",
+        text: json.message || `Đã từ chối đơn ${order.transfer_code}.`,
+      });
+      await fetchOverview(true);
+    } catch {
+      setProActionNotice({
+        type: "error",
+        text: "Lỗi kết nối máy chủ khi từ chối đơn Pro.",
+      });
+    } finally {
+      setProcessingOrderId(null);
+    }
+  }
 
   async function handleTriggerCron() {
     setRunningCron(true);
@@ -256,6 +379,24 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
     }
     return logs;
   }, [data, logFilter]);
+
+  const filteredProOrders = React.useMemo(() => {
+    const orders = data?.pro_orders ?? [];
+    if (proOrderFilter === "waiting") {
+      return orders.filter(
+        (o) => o.status === "confirmed_by_user" || o.status === "pending"
+      );
+    }
+    if (proOrderFilter === "approved") {
+      return orders.filter((o) => o.status === "approved");
+    }
+    if (proOrderFilter === "rejected") {
+      return orders.filter((o) => o.status === "rejected");
+    }
+    return orders;
+  }, [data, proOrderFilter]);
+
+  const pendingOrdersBadgeCount = data?.kpis.pro_pending_orders_count ?? 0;
 
   const configItems = [
     {
@@ -341,13 +482,25 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
         >
           {(
             [
-              { value: "overview", label: "Tổng quan", icon: LayoutDashboard },
+              {
+                value: "overview",
+                label: "Tổng quan",
+                icon: LayoutDashboard,
+                badge: 0,
+              },
+              {
+                value: "pro",
+                label: "Đơn Pro",
+                icon: Crown,
+                badge: pendingOrdersBadgeCount,
+              },
               {
                 value: "users",
-                label: `Người dùng (${data?.users.length ?? 0})`,
+                label: `User (${data?.users.length ?? 0})`,
                 icon: Users,
+                badge: 0,
               },
-              { value: "system", label: "Cron & Log", icon: ServerCog },
+              { value: "system", label: "Cron & Log", icon: ServerCog, badge: 0 },
             ] as const
           ).map((tab) => {
             const active = mobileSection === tab.value;
@@ -360,14 +513,28 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
                 aria-selected={active}
                 onClick={() => setMobileSection(tab.value)}
                 className={cn(
-                  "inline-flex min-h-11 flex-1 shrink-0 items-center justify-center gap-1.5 rounded-xl border-2 border-b-4 px-3 py-2 text-xs font-extrabold whitespace-nowrap transition-all active:translate-y-0.5 active:border-b-2 cursor-pointer",
+                  "inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border-2 border-b-4 px-3 py-2 text-xs font-extrabold whitespace-nowrap transition-all active:translate-y-0.5 active:border-b-2 cursor-pointer",
                   active
-                    ? "border-emerald-600 border-b-emerald-700 bg-emerald-500 text-white"
+                    ? tab.value === "pro"
+                      ? "border-amber-600 border-b-amber-700 bg-amber-500 text-white"
+                      : "border-emerald-600 border-b-emerald-700 bg-emerald-500 text-white"
                     : "border-transparent border-b-transparent text-muted-foreground hover:text-foreground"
                 )}
               >
                 <Icon className="size-4 shrink-0" />
                 <span>{tab.label}</span>
+                {tab.badge > 0 && (
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 py-0.5 text-[10px] font-black leading-none",
+                      active
+                        ? "bg-white/25 text-white"
+                        : "bg-rose-500 text-white"
+                    )}
+                  >
+                    {tab.badge}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -404,7 +571,7 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {/* KPI 1: Tổng người dùng */}
             <Card className="border-emerald-200 bg-gradient-to-br from-emerald-50/70 via-white to-white dark:border-emerald-900/60 dark:from-emerald-950/25 dark:via-card">
               <CardHeader className="pb-2">
@@ -528,7 +695,284 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
                 )}
               </CardHeader>
             </Card>
+
+            {/* KPI 6: Tổng doanh thu Pro & Số thành viên Pro */}
+            <Card className="border-amber-300 bg-gradient-to-br from-amber-50/90 via-white to-pink-50/60 dark:border-amber-800/80 dark:from-amber-950/35 dark:via-card dark:to-pink-950/20">
+              <CardHeader className="pb-2">
+                <CardDescription className="flex items-center gap-1.5 text-xs font-extrabold text-amber-800 dark:text-amber-300">
+                  <Crown className="size-4 text-amber-500" />
+                  Doanh thu &amp; Thành viên Pro
+                </CardDescription>
+                <CardTitle className="text-2xl sm:text-3xl font-black text-amber-600 dark:text-amber-400 tabular-nums whitespace-nowrap">
+                  {loading ? (
+                    <Skeleton className="h-9 w-28" />
+                  ) : (
+                    formatVND(data?.kpis.pro_revenue_total ?? 0)
+                  )}
+                </CardTitle>
+                {!loading && data && (
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs font-extrabold tabular-nums">
+                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-900 dark:bg-amber-950/70 dark:text-amber-200">
+                      {data.kpis.pro_members_count ?? 0} thành viên Pro
+                    </span>
+                    {pendingOrdersBadgeCount > 0 && (
+                      <span className="rounded-full bg-rose-500 px-2 py-0.5 text-white">
+                        {pendingOrdersBadgeCount} đơn chờ duyệt
+                      </span>
+                    )}
+                  </div>
+                )}
+              </CardHeader>
+            </Card>
           </div>
+        </section>
+
+        {/* =============================================================== */}
+        {/* KHU VỰC DUYỆT ĐƠN NÂNG CẤP TINGVÍ PRO (1 CHẠM)                  */}
+        {/* =============================================================== */}
+        <section
+          id="admin-pro-orders"
+          className={cn(
+            "space-y-3",
+            mobileSection !== "pro" && "hidden md:block"
+          )}
+        >
+          <Card className="border-2 border-amber-200/90 dark:border-amber-900/60">
+            <CardHeader className="pb-3">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <CardTitle className="flex flex-wrap items-center gap-2 text-lg font-black">
+                    <Crown className="size-5 text-amber-500" />
+                    <span>Đơn nâng cấp TingVí Pro</span>
+                    {pendingOrdersBadgeCount > 0 && (
+                      <Badge className="rounded-full bg-rose-500 text-white hover:bg-rose-500 text-xs font-black">
+                        {pendingOrdersBadgeCount} chờ duyệt
+                      </Badge>
+                    )}
+                  </CardTitle>
+                  <CardDescription className="text-xs font-semibold">
+                    Đối soát mã chuyển khoản Vietcombank rồi bấm duyệt 1 chạm để kích hoạt Pro &amp; gửi email chúc mừng tự động.
+                  </CardDescription>
+                </div>
+
+                {/* Bộ lọc đơn Pro */}
+                <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                  {(
+                    [
+                      { value: "waiting", label: `Chờ duyệt (${pendingOrdersBadgeCount})` },
+                      { value: "all", label: `Tất cả (${data?.pro_orders?.length ?? 0})` },
+                      { value: "approved", label: "Đã duyệt" },
+                      { value: "rejected", label: "Từ chối" },
+                    ] as const
+                  ).map((chip) => (
+                    <button
+                      key={chip.value}
+                      type="button"
+                      onClick={() => setProOrderFilter(chip.value)}
+                      className={cn(
+                        "min-h-9 shrink-0 rounded-full border-2 px-3 py-1 text-xs font-extrabold whitespace-nowrap transition-colors cursor-pointer",
+                        proOrderFilter === chip.value
+                          ? chip.value === "waiting"
+                            ? "border-amber-600 bg-amber-500 text-white"
+                            : "border-emerald-600 bg-emerald-500 text-white"
+                          : "border-border bg-card text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      {chip.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </CardHeader>
+
+            <CardContent className="space-y-3">
+              {proActionNotice && (
+                <Alert
+                  variant={
+                    proActionNotice.type === "error" ? "destructive" : "default"
+                  }
+                  className={cn(
+                    "rounded-2xl border-2",
+                    proActionNotice.type === "success" &&
+                      "border-emerald-200 bg-emerald-50 text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100"
+                  )}
+                >
+                  {proActionNotice.type === "success" ? (
+                    <CheckCircle2 className="size-4 text-emerald-600" />
+                  ) : (
+                    <AlertCircle className="size-4" />
+                  )}
+                  <AlertDescription className="text-xs font-bold">
+                    {proActionNotice.text}
+                  </AlertDescription>
+                </Alert>
+              )}
+
+              {loading ? (
+                <div className="space-y-2.5">
+                  <Skeleton className="h-20 w-full rounded-2xl" />
+                  <Skeleton className="h-20 w-full rounded-2xl" />
+                </div>
+              ) : filteredProOrders.length === 0 ? (
+                <p className="rounded-2xl border-2 border-dashed py-10 text-center text-sm font-semibold text-muted-foreground">
+                  {proOrderFilter === "waiting"
+                    ? "Không có đơn nâng cấp Pro nào đang chờ duyệt."
+                    : "Chưa có đơn nâng cấp Pro nào khớp bộ lọc hiện tại."}
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {filteredProOrders.map((order) => {
+                    const isWaiting =
+                      order.status === "confirmed_by_user" ||
+                      order.status === "pending";
+                    const isConfirmedByUser =
+                      order.status === "confirmed_by_user";
+                    const isBusy = processingOrderId === order.id;
+                    const isRejectingThis = rejectingOrderId === order.id;
+
+                    return (
+                      <div
+                        key={order.id}
+                        className={cn(
+                          "rounded-2xl border-2 p-3.5 space-y-3",
+                          isConfirmedByUser
+                            ? "border-amber-300 bg-amber-50/60 dark:border-amber-800 dark:bg-amber-950/25"
+                            : order.status === "approved"
+                              ? "border-emerald-200 bg-emerald-50/35 dark:border-emerald-900/60 dark:bg-emerald-950/15"
+                              : order.status === "rejected"
+                                ? "border-rose-200 bg-rose-50/35 dark:border-rose-900/60 dark:bg-rose-950/15"
+                                : "border-border bg-muted/20"
+                        )}
+                      >
+                        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-mono text-sm font-black text-pink-600 dark:text-pink-400">
+                                {order.transfer_code}
+                              </span>
+                              <Badge
+                                className={cn(
+                                  "rounded-full text-[10px] font-black",
+                                  isConfirmedByUser
+                                    ? "bg-amber-500 text-white hover:bg-amber-500"
+                                    : order.status === "approved"
+                                      ? "bg-emerald-500 text-white hover:bg-emerald-500"
+                                      : order.status === "rejected"
+                                        ? "bg-rose-500 text-white hover:bg-rose-500"
+                                        : "bg-slate-200 text-slate-800 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200"
+                                )}
+                              >
+                                {PRO_ORDER_STATUS_LABELS[order.status]}
+                              </Badge>
+                              <Badge
+                                variant="outline"
+                                className="rounded-full text-[10px] font-extrabold"
+                              >
+                                {order.plan_name}
+                              </Badge>
+                            </div>
+
+                            <p className="text-xs font-bold text-foreground truncate">
+                              {order.user_name || "Người dùng TingVí"}{" "}
+                              <span className="font-medium text-muted-foreground">
+                                ({order.user_email})
+                              </span>
+                            </p>
+                            <p className="text-[11px] font-semibold text-muted-foreground tabular-nums">
+                              Tạo lúc {formatVnDateTime(order.created_at)}
+                              {order.approved_at
+                                ? ` • Duyệt lúc ${formatVnDateTime(order.approved_at)}`
+                                : ""}
+                            </p>
+                            {order.admin_note && (
+                              <p className="text-[11px] font-bold text-rose-600 dark:text-rose-400">
+                                Ghi chú Admin: {order.admin_note}
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 sm:flex-col sm:items-end shrink-0">
+                            <p className="text-lg font-black text-emerald-600 dark:text-emerald-400 tabular-nums whitespace-nowrap">
+                              {formatVND(order.amount)}
+                            </p>
+
+                            {isWaiting && !isRejectingThis && (
+                              <div className="flex items-center gap-1.5">
+                                <Button
+                                  type="button"
+                                  size="xs"
+                                  disabled={isBusy}
+                                  onClick={() => void handleApproveOrder(order)}
+                                >
+                                  {isBusy ? (
+                                    <Loader2 className="size-3.5 animate-spin" />
+                                  ) : (
+                                    <Check className="size-3.5" />
+                                  )}
+                                  Duyệt &amp; Kích hoạt
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="xs"
+                                  variant="destructive"
+                                  disabled={isBusy}
+                                  onClick={() => {
+                                    setRejectingOrderId(order.id);
+                                    setRejectReason(
+                                      "Chưa thấy tiền vào tài khoản Vietcombank"
+                                    );
+                                  }}
+                                >
+                                  <XCircle className="size-3.5" />
+                                  Từ chối
+                                </Button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Ô nhập lý do từ chối nhanh */}
+                        {isRejectingThis && (
+                          <div className="flex flex-col gap-2 rounded-xl border-2 border-rose-200 bg-card p-2.5 sm:flex-row sm:items-center dark:border-rose-900">
+                            <Input
+                              value={rejectReason}
+                              onChange={(e) => setRejectReason(e.target.value)}
+                              placeholder="Lý do từ chối (vd: Chưa thấy tiền vào tài khoản)"
+                              className="h-9 text-xs"
+                              disabled={isBusy}
+                            />
+                            <div className="flex gap-1.5 shrink-0">
+                              <Button
+                                type="button"
+                                size="xs"
+                                variant="outline"
+                                disabled={isBusy}
+                                onClick={() => setRejectingOrderId(null)}
+                              >
+                                Hủy
+                              </Button>
+                              <Button
+                                type="button"
+                                size="xs"
+                                variant="destructive"
+                                disabled={isBusy}
+                                onClick={() => void handleRejectOrder(order)}
+                              >
+                                {isBusy && (
+                                  <Loader2 className="size-3 animate-spin" />
+                                )}
+                                Xác nhận từ chối
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </section>
 
         {/* =============================================================== */}
@@ -605,9 +1049,12 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
                                   email={u.email}
                                 />
                                 <div className="min-w-0">
-                                  <p className="truncate font-extrabold text-foreground text-sm">
-                                    {u.full_name || "Chưa đặt tên"}
-                                  </p>
+                                  <div className="flex items-center gap-1.5">
+                                    <p className="truncate font-extrabold text-foreground text-sm">
+                                      {u.full_name || "Chưa đặt tên"}
+                                    </p>
+                                    {u.is_pro && <ProCrownBadge size="xs" />}
+                                  </div>
                                   <p className="truncate text-[11px] font-medium text-muted-foreground">
                                     {u.email}
                                   </p>
@@ -681,9 +1128,12 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
                             email={u.email}
                           />
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-extrabold text-foreground">
-                              {u.full_name || "Chưa đặt tên"}
-                            </p>
+                            <div className="flex items-center gap-1.5">
+                              <p className="truncate text-sm font-extrabold text-foreground">
+                                {u.full_name || "Chưa đặt tên"}
+                              </p>
+                              {u.is_pro && <ProCrownBadge size="xs" />}
+                            </div>
                             <p className="truncate text-xs font-medium text-muted-foreground">
                               {u.email}
                             </p>

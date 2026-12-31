@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { formatGroupDbError } from "@/lib/groups/server";
 import {
   checkUserAndIpRateLimit,
   RATE_LIMIT_MESSAGE_VI,
@@ -83,7 +84,7 @@ export async function POST(request: Request) {
 
     if (groupError) {
       return NextResponse.json(
-        { error: `Không thể tra cứu mã mời: ${groupError.message}` },
+        { error: formatGroupDbError("Không thể tra cứu mã mời", groupError) },
         { status: 500 }
       );
     }
@@ -105,7 +106,12 @@ export async function POST(request: Request) {
 
     if (membersError) {
       return NextResponse.json(
-        { error: `Không thể kiểm tra thành viên nhóm: ${membersError.message}` },
+        {
+          error: formatGroupDbError(
+            "Không thể kiểm tra thành viên nhóm",
+            membersError
+          ),
+        },
         { status: 500 }
       );
     }

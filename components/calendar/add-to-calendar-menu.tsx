@@ -13,6 +13,8 @@ import {
   triggerIcsDownload,
 } from "@/src/lib/ics";
 import type { RecurringItemDTO } from "@/components/items/types";
+import { ProCrownBadge } from "@/components/pro/pro-badge";
+import { usePro } from "@/components/pro/pro-context";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -37,6 +39,7 @@ interface AddToCalendarMenuProps {
  * - Tải file lịch (.ics)
  * - Mở nhanh Google Calendar (1 chạm cho Android / Desktop)
  * - Xem hướng dẫn đồng bộ iPhone / Android
+ * (Bọc Pro Gate mượt mà cho người dùng Free)
  */
 export function AddToCalendarMenu({
   item,
@@ -46,7 +49,23 @@ export function AddToCalendarMenu({
   label = "Thêm vào lịch",
   onToast,
 }: AddToCalendarMenuProps) {
+  const { isPro, openUpgradeModal } = usePro();
   const [guideOpen, setGuideOpen] = React.useState(false);
+
+  if (!isPro) {
+    return (
+      <Button
+        type="button"
+        size={size}
+        variant="outline"
+        onClick={() => openUpgradeModal("calendar_sync")}
+      >
+        <CalendarPlus className="size-3.5 text-primary" />
+        <span>{label}</span>
+        <ProCrownBadge size="xs" />
+      </Button>
+    );
+  }
 
   function handleDownloadIcs() {
     const dueDate = overrideDueDate ?? item.next_due_date;

@@ -13,6 +13,7 @@ import {
   type GroupDTO,
   type GroupMemberDTO,
 } from "@/src/lib/groups";
+import { isUserPro } from "@/src/lib/subscription";
 import type { RecurringItemDTO } from "@/components/items/types";
 
 type AdminSupabaseClient = ReturnType<typeof createAdminClient>;
@@ -20,6 +21,27 @@ type AdminSupabaseClient = ReturnType<typeof createAdminClient>;
 export interface PublicMemberProfile {
   full_name: string;
   avatar_url: string | null;
+  is_pro: boolean;
+}
+
+/**
+ * Chuẩn hóa thông báo lỗi DB cho API Nhóm chung — tránh rò lỗi kỹ thuật thô
+ * và chỉ rõ nguyên nhân nếu gặp permission denied (42501).
+ */
+export function formatGroupDbError(
+  fallback: string,
+  error: { code?: string; message?: string } | null | undefined
+): string {
+  if (!error?.message) return fallback;
+  const msg = error.message.toLowerCase();
+  if (
+    error.code === "42501" ||
+    msg.includes("permission denied") ||
+    msg.includes("row-level security")
+  ) {
+    return `${fallback}: Hệ thống cơ sở dữ liệu chưa cấp đủ quyền truy cập bảng Nhóm chung. Vui lòng kiểm tra SUPABASE_SERVICE_ROLE_KEY và quyền GRANT trên Supabase.`;
+  }
+  return `${fallback}: ${error.message}`;
 }
 
 /**
@@ -37,7 +59,7 @@ export async function generateUniqueInviteCode(
       .maybeSingle();
 
     if (error) {
-      throw new Error(`Không thể kiểm tra mã mời: ${error.message}`);
+      throw new Error(formatGroupDbError("Không thể kiểm tra mã mời", error));
     }
     if (!data) {
       return candidate;
@@ -60,7 +82,7 @@ export async function resolvePublicMemberProfiles(
 
   const { data: profileRows } = await admin
     .from("profiles")
-    .select("id, display_name, full_name, avatar_url")
+    .select("id, display_name, full_name, avatar_url, plan, pro_expires_at")
     .in("id", uniqueIds);
 
   const profileMap = new Map(
@@ -69,6 +91,8 @@ export async function resolvePublicMemberProfiles(
       {
         name: p.display_name?.trim() || p.full_name?.trim() || null,
         avatar_url: p.avatar_url?.trim() || null,
+        plan: p.plan,
+        pro_expires_at: p.pro_expires_at,
       },
     ])
   );
@@ -107,16 +131,29 @@ export async function resolvePublicMemberProfiles(
           emailHandle ||
           "Thành viên TingVí";
 
+        const isPro = isUserPro(
+          {
+            plan: dbProfile?.plan,
+            pro_expires_at: dbProfile?.pro_expires_at,
+          },
+          u?.email
+        );
+
         return {
           uid,
           full_name: fullName,
           avatar_url: dbProfile?.avatar_url || googleAvatarUrl,
+          is_pro: isPro,
         };
       } catch {
         return {
           uid,
           full_name: dbProfile?.name || "Thành viên TingVí",
           avatar_url: dbProfile?.avatar_url || null,
+          is_pro: isUserPro({
+            plan: dbProfile?.plan,
+            pro_expires_at: dbProfile?.pro_expires_at,
+          }),
         };
       }
     })
@@ -126,6 +163,7 @@ export async function resolvePublicMemberProfiles(
     map.set(row.uid, {
       full_name: row.full_name,
       avatar_url: row.avatar_url,
+      is_pro: row.is_pro,
     });
   }
 
@@ -180,6 +218,7 @@ export async function buildGroupDTO(
         role: normalizeGroupRole(m.role),
         joined_at: m.joined_at,
         is_me: m.user_id === currentUserId,
+        is_pro: Boolean(info?.is_pro),
       };
     })
     .sort((a, b) => {

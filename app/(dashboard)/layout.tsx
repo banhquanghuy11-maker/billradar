@@ -1,8 +1,10 @@
 import * as React from "react";
 import { redirect } from "next/navigation";
 import { isAdminEmail } from "@/lib/auth/admin";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { computeGamification } from "@/src/lib/gamification";
+import { isUserPro } from "@/src/lib/subscription";
 import { AppShell } from "@/components/layout/app-shell";
 
 export default async function DashboardLayout({
@@ -37,19 +39,29 @@ export default async function DashboardLayout({
 
   let avatarUrl: string | null = googleAvatarUrl;
   let streakCount = 0;
+  let plan: "free" | "pro" = "free";
+  let proExpiresAt: string | null = null;
+  const isAdmin = isAdminEmail(user.email);
 
   try {
+    let reader: ReturnType<typeof createAdminClient> | typeof supabase = supabase;
+    try {
+      reader = createAdminClient();
+    } catch {
+      reader = supabase;
+    }
+
     const [profileRes, paymentsRes, itemsRes] = await Promise.all([
-      supabase
+      reader
         .from("profiles")
-        .select("display_name, full_name, avatar_url")
+        .select("display_name, full_name, avatar_url, plan, pro_expires_at")
         .eq("id", user.id)
         .maybeSingle(),
-      supabase
+      reader
         .from("payment_logs")
         .select("paid_at, due_date_snapshot")
         .eq("user_id", user.id),
-      supabase
+      reader
         .from("recurring_items")
         .select("item_type, status, next_due_date")
         .eq("user_id", user.id),
@@ -66,6 +78,11 @@ export default async function DashboardLayout({
       avatarUrl = profile.avatar_url.trim();
     }
 
+    if (profile?.plan === "pro") {
+      plan = "pro";
+    }
+    proExpiresAt = profile?.pro_expires_at ?? null;
+
     streakCount = computeGamification({
       payments: paymentsRes.data ?? [],
       items: itemsRes.data ?? [],
@@ -76,7 +93,7 @@ export default async function DashboardLayout({
     // Dự phòng nếu chưa có bảng/cột
   }
 
-  const isAdmin = isAdminEmail(user.email);
+  const isPro = isUserPro({ plan, pro_expires_at: proExpiresAt }, user.email);
 
   return (
     <AppShell
@@ -88,6 +105,9 @@ export default async function DashboardLayout({
         googleAvatarUrl,
         streakCount,
         isAdmin,
+        isPro,
+        plan: isPro ? "pro" : "free",
+        proExpiresAt,
       }}
     >
       {children}

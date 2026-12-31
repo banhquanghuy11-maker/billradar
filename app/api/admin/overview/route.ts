@@ -4,6 +4,11 @@ import { requireAdmin } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isEmailConfigured } from "@/lib/notifications/email";
 import { isWebPushConfigured } from "@/lib/notifications/push";
+import {
+  getProPlan,
+  isUserPro,
+  normalizeProOrderStatus,
+} from "@/src/lib/subscription";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -60,12 +65,13 @@ export async function GET() {
       recentLogsRes,
       groupsRes,
       groupMembersRes,
+      proOrdersRes,
     ] = await Promise.all([
       listAllAuthUsers(),
       admin
         .from("profiles")
         .select(
-          "id, display_name, full_name, avatar_url, monthly_budget_limit, bank_bin, bank_account_no, bank_account_name, email_notifications, push_notifications, created_at"
+          "id, display_name, full_name, avatar_url, monthly_budget_limit, bank_bin, bank_account_no, bank_account_name, email_notifications, push_notifications, plan, pro_expires_at, created_at"
         ),
       admin
         .from("recurring_items")
@@ -84,6 +90,11 @@ export async function GET() {
         .limit(50),
       admin.from("groups").select("id"),
       admin.from("group_members").select("id, group_id"),
+      admin
+        .from("pro_orders")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(100),
     ]);
 
     const dbHealthy =
@@ -181,6 +192,14 @@ export async function GET() {
             profile?.bank_account_name
         );
 
+        const isPro = isUserPro(
+          {
+            plan: profile?.plan,
+            pro_expires_at: profile?.pro_expires_at,
+          },
+          email
+        );
+
         return {
           id: u.id,
           email,
@@ -193,6 +212,8 @@ export async function GET() {
           monthly_budget_limit: budgetLimit,
           push_devices_count: pushDevicesByUser.get(u.id) ?? 0,
           has_vietqr: hasVietQR,
+          is_pro: isPro,
+          pro_expires_at: profile?.pro_expires_at ?? null,
         };
       })
       .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
@@ -246,6 +267,46 @@ export async function GET() {
       activeBreakdown.subscription +
       activeBreakdown.trial;
 
+    const rawProOrders = proOrdersRes.data ?? [];
+    let proRevenueTotal = 0;
+    let proPendingOrdersCount = 0;
+    let proConfirmedWaitingCount = 0;
+
+    const formattedProOrders = rawProOrders.map((o) => {
+      const status = normalizeProOrderStatus(o.status);
+      const amount = Number(o.amount);
+      if (status === "approved") {
+        proRevenueTotal += amount;
+      } else if (status === "confirmed_by_user") {
+        proPendingOrdersCount += 1;
+        proConfirmedWaitingCount += 1;
+      } else if (status === "pending") {
+        proPendingOrdersCount += 1;
+      }
+
+      const buyer = authUserMap.get(o.user_id);
+      const plan = getProPlan(o.plan_code);
+
+      return {
+        id: o.id,
+        user_id: o.user_id,
+        user_name: buyer?.fullName ?? null,
+        user_email: buyer?.email ?? "Không xác định",
+        plan_code: plan?.code ?? "pro_year",
+        plan_name: plan?.name ?? o.plan_code,
+        amount,
+        transfer_code: o.transfer_code,
+        status,
+        user_note: o.user_note,
+        admin_note: o.admin_note,
+        approved_at: o.approved_at,
+        created_at: o.created_at,
+        updated_at: o.updated_at,
+      };
+    });
+
+    const proMembersCount = usersList.filter((u) => u.is_pro).length;
+
     return NextResponse.json({
       kpis: {
         total_users: totalUsers,
@@ -254,6 +315,10 @@ export async function GET() {
         active_items_breakdown: activeBreakdown,
         active_groups_total: groupsRes.data?.length ?? 0,
         group_members_total: groupMembersRes.data?.length ?? 0,
+        pro_members_count: proMembersCount,
+        pro_revenue_total: proRevenueTotal,
+        pro_pending_orders_count: proPendingOrdersCount,
+        pro_confirmed_waiting_count: proConfirmedWaitingCount,
         push_enabled_users: pushEnabledUsers,
         push_adoption_percent: pushAdoptionPercent,
         total_push_devices: pushSubs.length,
@@ -262,6 +327,7 @@ export async function GET() {
         notifications_7d_failed: notif7dFailed,
       },
       users: usersList,
+      pro_orders: formattedProOrders,
       system_status: {
         supabase_db: dbHealthy,
         vapid_push: isWebPushConfigured(),

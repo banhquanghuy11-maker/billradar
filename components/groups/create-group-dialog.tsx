@@ -25,12 +25,14 @@ interface CreateGroupDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCreated: (group: GroupDTO) => void;
+  onProRequired?: () => void;
 }
 
 export function CreateGroupDialog({
   open,
   onOpenChange,
   onCreated,
+  onProRequired,
 }: CreateGroupDialogProps) {
   const [name, setName] = React.useState("");
   const [description, setDescription] = React.useState("");
@@ -69,6 +71,10 @@ export function CreateGroupDialog({
       });
 
       const data = await res.json().catch(() => ({}));
+      if (res.status === 403 && data.code === "PRO_REQUIRED") {
+        onProRequired?.();
+        return;
+      }
       if (!res.ok || !data.group) {
         setErrorMessage(data.error || "Không thể tạo nhóm mới.");
         return;

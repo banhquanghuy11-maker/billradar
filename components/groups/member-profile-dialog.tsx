@@ -18,6 +18,7 @@ import { getCoverThemeMeta } from "@/src/lib/avatar-presets";
 import { buildVietQRUrl } from "@/src/lib/billing-date";
 import type { GamificationBadge } from "@/src/lib/gamification";
 import { getBankShortName } from "@/src/lib/presets";
+import { ProCrownBadge } from "@/components/pro/pro-badge";
 import { TrophyCabinet } from "@/components/profile/trophy-cabinet";
 import { UserAvatar } from "@/components/profile/user-avatar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -35,6 +36,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 interface MemberProfileDTO {
   userId: string;
   isMe: boolean;
+  isPro?: boolean;
   displayName: string;
   bio: string | null;
   avatarUrl: string | null;
@@ -249,9 +251,12 @@ export function MemberProfileDialog({
 
                 {/* Tên, Bio & ngày tham gia */}
                 <div className="space-y-1.5">
-                  <h2 className="text-xl font-black text-foreground">
-                    {profile.displayName}
-                  </h2>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-xl font-black text-foreground">
+                      {profile.displayName}
+                    </h2>
+                    {profile.isPro && <ProCrownBadge size="sm" />}
+                  </div>
                   {profile.bio && (
                     <p className="text-xs sm:text-sm font-semibold leading-relaxed text-foreground/85">
                       {profile.bio}

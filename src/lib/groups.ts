@@ -124,6 +124,7 @@ export interface GroupMemberDTO {
   role: GroupRole;
   joined_at: string;
   is_me: boolean;
+  is_pro?: boolean;
 }
 
 export interface GroupDTO {

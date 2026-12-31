@@ -6,6 +6,7 @@ import {
   normalizeGroupRole,
 } from "@/lib/groups/server";
 import { computeGamification } from "@/src/lib/gamification";
+import { isUserPro } from "@/src/lib/subscription";
 import { uuidSchema } from "@/src/lib/validators";
 
 export const runtime = "nodejs";
@@ -80,7 +81,7 @@ export async function GET(
       admin
         .from("profiles")
         .select(
-          "display_name, full_name, bio, avatar_url, cover_theme, share_bank_in_groups, bank_bin, bank_account_no, bank_account_name, created_at"
+          "display_name, full_name, bio, avatar_url, cover_theme, share_bank_in_groups, bank_bin, bank_account_no, bank_account_name, plan, pro_expires_at, created_at"
         )
         .eq("id", targetUserId)
         .maybeSingle(),
@@ -153,9 +154,18 @@ export async function GET(
           }
         : null;
 
+    const isPro = isUserPro(
+      {
+        plan: profile?.plan,
+        pro_expires_at: profile?.pro_expires_at,
+      },
+      authUser?.email
+    );
+
     return NextResponse.json({
       userId: targetUserId,
       isMe: targetUserId === user.id,
+      isPro,
       displayName,
       bio: profile?.bio ?? null,
       avatarUrl,
