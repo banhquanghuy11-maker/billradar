@@ -1,0 +1,20 @@
+# Thay biến APP_DOMAIN bằng tên miền thật (vd: APP_DOMAIN=billradar.yourdomain.com)
+# để Caddy tự động cấp và gia hạn chứng chỉ HTTPS (Let's Encrypt).
+# Mặc định ":80" để chạy thử nghiệm HTTP trên máy local.
+
+{$APP_DOMAIN::80} {
+  encode zstd gzip
+
+  header {
+    X-Content-Type-Options nosniff
+    X-Frame-Options DENY
+    Referrer-Policy strict-origin-when-cross-origin
+    -Server
+  }
+
+  # Không cache Service Worker để PWA luôn nhận bản cập nhật mới nhất
+  @sw path /sw.js
+  header @sw Cache-Control "no-cache, no-store, must-revalidate"
+
+  reverse_proxy app:3000
+}
