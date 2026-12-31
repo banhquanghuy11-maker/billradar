@@ -353,10 +353,10 @@ export function ItemsManager() {
               size: "sm",
               className: "shrink-0",
             })}
-            title="Xem biểu đồ chi tiêu 6 tháng & xuất CSV"
+            title="Xem biểu đồ chi tiêu 6 tháng & tải bảng Excel"
           >
             <BarChart3 className="size-4 text-pink-500" />
-            <span className="hidden sm:inline">Thống kê &amp; CSV</span>
+            <span className="hidden sm:inline">Thống kê &amp; Excel</span>
           </Link>
           <Button onClick={openCreateDialog} className="shrink-0">
             <Plus className="size-4" />

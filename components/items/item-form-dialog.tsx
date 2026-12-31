@@ -976,7 +976,7 @@ export function ItemFormDialog({
                     className="flex items-center gap-1.5 text-xs font-bold"
                   >
                     <ExternalLink className="size-3.5" />
-                    <span>Link hủy gói (dành cho Trial / gói đăng ký)</span>
+                    <span>Link hủy gói (dành cho gói dùng thử / đăng ký)</span>
                   </Label>
                   <Input
                     id="item-cancel-url"

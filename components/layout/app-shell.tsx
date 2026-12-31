@@ -19,6 +19,7 @@ import {
 import { cn } from "cn";
 import { createClient } from "@/lib/supabase/client";
 import { formatProExpiryDateVn } from "@/src/lib/subscription";
+import { SparkleBurstOverlay } from "@/components/brand/sparkle-burst";
 import { TingViLogo, TingViMascot } from "@/components/brand/tingvi-mascot";
 import { FeedbackDialog } from "@/components/feedback/feedback-dialog";
 import {
@@ -532,12 +533,12 @@ function AppShellInner({ user, children }: AppShellProps) {
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation Bar — đúng 4 tab thoáng mắt */}
+      {/* Mobile Bottom Navigation Bar — mềm mại kiểu viên thuốc pastel */}
       <nav
         aria-label="Thanh điều hướng di động"
-        className="fixed inset-x-0 bottom-0 z-40 border-t-2 bg-white/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-md dark:bg-card/95 md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-border bg-[#FFFDF9]/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-md dark:bg-[#171C2A]/95 md:hidden"
       >
-        <div className="grid min-h-[60px] grid-cols-4 items-center px-1.5 py-1">
+        <div className="grid min-h-[64px] grid-cols-4 items-center px-2 py-1.5">
           {NAV_ITEMS.map((item) => {
             const active = isActive(item.href);
             const Icon = item.icon;
@@ -546,20 +547,26 @@ function AppShellInner({ user, children }: AppShellProps) {
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] font-extrabold transition-all active:scale-95",
+                  "group flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1 text-[11px] font-extrabold transition-all active:scale-90",
                   active
-                    ? "text-emerald-600 dark:text-emerald-400"
+                    ? "text-emerald-700 dark:text-emerald-300"
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
                 <span
                   className={cn(
-                    "flex h-7 w-12 items-center justify-center rounded-2xl transition-all",
-                    active &&
-                      "bg-emerald-100 border-2 border-emerald-200 dark:bg-emerald-950/60 dark:border-emerald-800"
+                    "flex h-8 w-14 items-center justify-center rounded-full transition-all duration-150 group-active:scale-90",
+                    active
+                      ? "bg-[#E8FBF3] border-2 border-emerald-200 shadow-xs dark:bg-emerald-950/75 dark:border-emerald-800"
+                      : "bg-transparent"
                   )}
                 >
-                  <Icon className="size-4.5" />
+                  <Icon
+                    className={cn(
+                      "size-4.5 transition-transform duration-150",
+                      active && "scale-105"
+                    )}
+                  />
                 </span>
                 <span className="whitespace-nowrap">{item.label}</span>
               </Link>
@@ -567,6 +574,9 @@ function AppShellInner({ user, children }: AppShellProps) {
           })}
         </div>
       </nav>
+
+      {/* Hiệu ứng lấp lánh / confetti pastel nhẹ khi bấm Đã đóng hoặc Lưu */}
+      <SparkleBurstOverlay />
 
       {/* Trung tâm Hướng dẫn sử dụng & Tải App (mở từ trang Cài đặt) */}
       <HelpCenterDialog

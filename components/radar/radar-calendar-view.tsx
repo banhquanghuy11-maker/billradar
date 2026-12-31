@@ -185,13 +185,13 @@ export function RadarCalendarView({
     }
     const activeItems = items.filter((it) => it.status === "active");
     if (activeItems.length === 0) {
-      onToast?.("Chưa có khoản chi đang hoạt động nào để xuất file lịch (.ics).");
+      onToast?.("Chưa có khoản chi đang hoạt động nào để tải tệp lịch.");
       return;
     }
     const icsContent = buildIcsCalendar(activeItems, { reminderHour });
     triggerIcsDownload(icsContent, "tingvi-lich-chi-tieu.ics");
     onToast?.(
-      `Đã tải tingvi-lich-chi-tieu.ics (${activeItems.length} khoản) — mở tệp để đồng bộ lịch điện thoại!`
+      `Đã tải tệp lịch (${activeItems.length} khoản) — mở tệp để đồng bộ lịch điện thoại!`
     );
   }
 
@@ -252,7 +252,7 @@ export function RadarCalendarView({
                       </p>
                       {item.item_type === "trial" && (
                         <Badge className="rounded-full bg-rose-500 text-white hover:bg-rose-500 text-[10px] font-extrabold">
-                          Trial
+                          Dùng thử
                         </Badge>
                       )}
                       {isGroupItem && item.group_name && (
@@ -403,7 +403,7 @@ export function RadarCalendarView({
               onClick={handleExportAllIcs}
             >
               <Download className="size-3.5 text-emerald-600" />
-              Xuất toàn bộ lịch (.ics)
+              Tải tệp lịch
               {!isPro && <ProCrownBadge size="xs" />}
             </Button>
             <Button
@@ -545,7 +545,7 @@ export function RadarCalendarView({
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 text-[11px] font-bold text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <span className="size-2.5 rounded-full bg-rose-500" />
-              Trial / Sắp tới hạn
+              Dùng thử / Sắp tới hạn
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="size-2.5 rounded-full bg-amber-500" />

@@ -70,7 +70,7 @@ const GUIDE_CARDS = [
     step: "4",
     title: "Nhận chuông nhắc 08:00 sáng mỗi ngày",
     description:
-      "Cài TingVí ra màn hình chính (tab Tải App bên cạnh) rồi vào Cài đặt bật Thông báo đẩy (Web Push) và Email. Hệ thống sẽ tự động nhắc trước hạn 08:00 sáng mỗi ngày và không bao giờ gửi trùng.",
+      "Cài TingVí ra màn hình chính rồi vào Cài đặt bật thông báo trên máy và Email để nhận chuông nhắc đúng giờ mỗi ngày.",
     icon: BellRing,
     iconBg: "bg-sky-500 text-white",
     cardBorder:

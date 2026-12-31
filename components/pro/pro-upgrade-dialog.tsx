@@ -29,6 +29,7 @@ import {
   type ProOrderDTO,
 } from "@/src/lib/subscription";
 import type { ProPlanCode } from "@/types/database";
+import { triggerSparkleBurst } from "@/components/brand/sparkle-burst";
 import { TingViMascot } from "@/components/brand/tingvi-mascot";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -63,13 +64,13 @@ const FEATURE_HIGHLIGHT_COPY: Record<
     badge: "Đồng bộ Lịch điện thoại",
     headline: "Đưa toàn bộ lịch hóa đơn vào iPhone & Android trong 1 chạm!",
     subtext:
-      "Xuất file .ics cho Apple Calendar / Samsung Calendar và mở nhanh Google Calendar để điện thoại tự rung chuông nhắc kể cả khi không mở web.",
+      "Đăng ký lịch 1 chạm vào iPhone & Android để điện thoại tự rung chuông nhắc kể cả khi không mở web.",
   },
   recap_csv: {
-    badge: "Tổng kết tháng & Xuất CSV",
-    headline: "Tổng kết ví cuối tháng cực chất & xuất báo cáo Excel!",
+    badge: "Tổng kết tháng & Tải bảng Excel",
+    headline: "Tổng kết ví cuối tháng cực chất & tải báo cáo Excel!",
     subtext:
-      "Tải ảnh Tổng kết tháng 9:16 siêu nét (1080×1920) để khoe Story và tải file CSV lịch sử chi tiêu chuẩn tiếng Việt không lỗi font.",
+      "Tải ảnh Tổng kết tháng 9:16 siêu nét để khoe Story và tải bảng lịch sử chi tiêu mở ngon trên Excel.",
   },
   sinking_quick_add: {
     badge: "Tiết kiệm dài kỳ & Thêm nhanh",
@@ -264,6 +265,7 @@ export function ProUpgradeDialog({
       if (json.alreadyApproved) {
         await onRefreshProStatus();
         setStep("activated");
+        triggerSparkleBurst();
         return;
       }
       setStep("waiting");
@@ -282,6 +284,7 @@ export function ProUpgradeDialog({
       const latest = await onRefreshProStatus();
       if (latest.isPro) {
         setStep("activated");
+        triggerSparkleBurst();
         return;
       }
       const res = await fetch("/api/pro/status", { cache: "no-store" });
@@ -293,6 +296,7 @@ export function ProUpgradeDialog({
         if (matching.status === "approved") {
           await onRefreshProStatus();
           setStep("activated");
+          triggerSparkleBurst();
           return;
         }
         if (matching.status === "rejected") {
@@ -362,8 +366,8 @@ export function ProUpgradeDialog({
             <>
               {/* Nếu user đã là Pro -> hiện trạng thái Pro hiện tại */}
               {isPro && (
-                <div className="flex items-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50/90 p-3.5 dark:border-amber-800 dark:bg-amber-950/35">
-                  <TingViMascot className="size-11 shrink-0" />
+                <div className="flex items-center gap-3 rounded-3xl border-2 border-amber-300 bg-[#FEF3C7]/70 p-3.5 dark:border-amber-800 dark:bg-amber-950/35">
+                  <TingViMascot variant="king" animated className="size-13 shrink-0" />
                   <div className="min-w-0 flex-1 space-y-0.5">
                     <div className="flex items-center gap-1.5">
                       <p className="text-sm font-black text-amber-950 dark:text-amber-100">
@@ -707,7 +711,7 @@ export function ProUpgradeDialog({
           {/* ========================================================== */}
           {step === "activated" && (
             <div className="flex flex-col items-center gap-3.5 py-5 text-center">
-              <TingViMascot className="size-24" animated />
+              <TingViMascot variant="king" className="size-24" animated />
               <ProCrownBadge size="sm" label="TINGVÍ PRO ĐÃ KÍCH HOẠT" />
               <h3 className="text-xl font-black text-foreground">
                 Chúc mừng bạn lên TingVí Pro!

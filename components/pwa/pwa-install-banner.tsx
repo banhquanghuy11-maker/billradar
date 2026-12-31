@@ -64,7 +64,7 @@ export function PwaInstallBanner({
             Cài TingVí về điện thoại để nhận chuông nhắc
           </p>
           <p className="hidden sm:block text-[11px] font-semibold text-muted-foreground">
-            Mở nhanh từ màn hình chính &amp; không bỏ lỡ hạn đóng tiền hay gói Trial.
+            Mở nhanh từ màn hình chính &amp; không bỏ lỡ hạn đóng tiền hay gói dùng thử.
           </p>
         </div>
       </div>

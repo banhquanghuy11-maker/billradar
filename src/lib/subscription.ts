@@ -56,13 +56,13 @@ export const PRO_FEATURES_LIST: ProFeatureMeta[] = [
     key: "calendar_sync",
     title: "Đồng bộ vào Lịch điện thoại",
     description:
-      "Xuất file lịch (.ics) cho iPhone / Samsung và mở nhanh Google Calendar 1 chạm — nhận chuông nhắc kể cả khi không mở web.",
+      "Đăng ký lịch 1 chạm vào iPhone & Android — điện thoại tự reo chuông nhắc kể cả khi không mở web.",
   },
   {
     key: "recap_csv",
-    title: "Tổng kết tháng & Xuất CSV",
+    title: "Tổng kết tháng & Tải bảng Excel",
     description:
-      "Tải ảnh tổng kết cuối tháng tỷ lệ 9:16 sắc nét (1080×1920) để khoe Story và xuất bảng báo cáo CSV chuẩn Excel.",
+      "Tải ảnh tổng kết cuối tháng tỷ lệ 9:16 sắc nét để khoe Story và tải bảng báo cáo mở ngon trên Excel.",
   },
   {
     key: "sinking_quick_add",

@@ -8,6 +8,7 @@ import {
   formatDisplayDate,
   formatVND,
 } from "@/src/lib/billing-date";
+import { triggerSparkleBurst } from "@/components/brand/sparkle-burst";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -95,6 +96,7 @@ export function PayItemDialog({
       }
 
       onOpenChange(false);
+      triggerSparkleBurst();
       onPaid();
     } catch {
       setErrorMessage("Lỗi kết nối máy chủ. Vui lòng thử lại.");

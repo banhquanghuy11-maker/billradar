@@ -166,7 +166,7 @@ export function CalendarSyncSheet({
     }
     const ics = buildCalendarFeedIcs(activeItems, { reminderHour });
     triggerIcsDownload(ics, "tingvi-lich.ics");
-    onToast?.(`Đã tải tingvi-lich.ics (${activeItems.length} khoản)!`);
+    onToast?.(`Đã tải tệp lịch (${activeItems.length} khoản)!`);
   }
 
   const primaryBtnClass =
@@ -307,7 +307,7 @@ export function CalendarSyncSheet({
                       )}
                     >
                       <Download className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                      <span className="truncate">Tải file .ics</span>
+                      <span className="truncate">Tải tệp lịch</span>
                     </button>
                   </div>
                 </div>
@@ -353,7 +353,7 @@ export function CalendarSyncSheet({
                         void copyText(
                           links.httpsUrl,
                           "feed",
-                          "Đã sao chép link lịch (.ics)!"
+                          "Đã sao chép link lịch!"
                         )
                       }
                       className={secondaryBtnClass}
@@ -364,7 +364,7 @@ export function CalendarSyncSheet({
                         <Copy className="size-3.5 text-muted-foreground" />
                       )}
                       <span className="truncate">
-                        {copiedKey === "feed" ? "Đã chép link" : "Sao chép link (.ics)"}
+                        {copiedKey === "feed" ? "Đã chép link" : "Sao chép link lịch"}
                       </span>
                     </button>
                     <button
@@ -377,7 +377,7 @@ export function CalendarSyncSheet({
                       )}
                     >
                       <Download className="size-3.5 text-emerald-600 dark:text-emerald-400" />
-                      <span className="truncate">Tải file .ics</span>
+                      <span className="truncate">Tải tệp lịch</span>
                     </button>
                   </div>
                 </div>
@@ -450,7 +450,7 @@ export function CalendarSyncSheet({
                   void copyText(
                     links.httpsUrl,
                     "feed",
-                    "Đã sao chép link lịch (.ics)!"
+                    "Đã sao chép link lịch!"
                   )
                 }
                 className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold text-muted-foreground hover:text-foreground active:scale-95 cursor-pointer"
@@ -465,7 +465,7 @@ export function CalendarSyncSheet({
                 ) : (
                   <>
                     <Copy className="size-3.5" />
-                    <span>Sao chép link lịch (.ics)</span>
+                    <span>Sao chép link lịch</span>
                   </>
                 )}
               </button>

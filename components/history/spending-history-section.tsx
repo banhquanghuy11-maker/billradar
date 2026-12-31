@@ -199,7 +199,7 @@ export function SpendingHistorySection() {
           openUpgradeModal("recap_csv");
           return;
         }
-        setErrorMessage(errJson.error || "Không thể xuất file CSV.");
+        setErrorMessage(errJson.error || "Không thể tải bảng Excel.");
         return;
       }
 
@@ -221,7 +221,7 @@ export function SpendingHistorySection() {
       setExportNotice(`Đã tải xuống tệp ${fileName} (chuẩn UTF-8 tiếng Việt).`);
       setTimeout(() => setExportNotice(null), 4000);
     } catch {
-      setErrorMessage("Lỗi kết nối khi tải tệp CSV.");
+      setErrorMessage("Lỗi kết nối khi tải bảng Excel.");
     } finally {
       setExporting(false);
     }
@@ -512,15 +512,15 @@ export function SpendingHistorySection() {
         </CardContent>
       </Card>
 
-      {/* 2. XUẤT FILE CSV CHUẨN UTF-8 BOM */}
-      <Card className="border-emerald-200/80 bg-gradient-to-br from-emerald-50/50 via-card to-pink-50/30 dark:border-emerald-900/60 dark:from-emerald-950/25 dark:via-card dark:to-pink-950/15">
+      {/* 2. TẢI BẢNG EXCEL LỊCH SỬ CHI TIÊU */}
+      <Card className="border-emerald-200/80 bg-gradient-to-br from-[#E8FBF3]/70 via-card to-[#FFE4EC]/40 dark:border-emerald-900/60 dark:from-[#14362C]/50 dark:via-card dark:to-[#371F33]/30">
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-base font-black">
             <FileSpreadsheet className="size-5 text-emerald-600 dark:text-emerald-400" />
-            <span>Xuất file CSV lịch sử chi tiêu</span>
+            <span>Tải bảng Excel lịch sử chi tiêu</span>
           </CardTitle>
           <CardDescription className="text-xs font-semibold">
-            Tải bảng chi tiết đã thanh toán (đính kèm UTF-8 BOM chống lỗi font tiếng Việt khi mở bằng Excel hoặc Google Sheets).
+            Mở mượt trên Excel và Google Sheets, chuẩn tiếng Việt không lỗi chữ.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3.5">
@@ -533,10 +533,10 @@ export function SpendingHistorySection() {
                   type="button"
                   onClick={() => setExportRange(opt.value)}
                   className={cn(
-                    "min-h-10 rounded-xl border-2 border-b-4 px-3.5 py-1.5 text-xs font-extrabold transition-all active:translate-y-0.5 active:border-b-2 cursor-pointer",
+                    "min-h-10 rounded-full border-2 border-b-4 px-3.5 py-1.5 text-xs font-extrabold transition-all active:border-b-0 active:translate-y-[3px] cursor-pointer",
                     active
                       ? "border-emerald-600 border-b-emerald-700 bg-emerald-500 text-white"
-                      : "border-border border-b-slate-300 bg-card text-muted-foreground hover:text-foreground dark:border-b-slate-700"
+                      : "border-border border-b-[#DCD3C4] bg-card text-muted-foreground hover:text-foreground dark:border-b-[#151A28]"
                   )}
                 >
                   {opt.label}
@@ -557,7 +557,7 @@ export function SpendingHistorySection() {
             ) : (
               <Download className="size-4" />
             )}
-            Xuất file CSV
+            Tải bảng Excel
             {!isPro && <ProCrownBadge size="xs" />}
           </Button>
         </CardContent>

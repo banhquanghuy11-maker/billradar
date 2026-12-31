@@ -80,7 +80,7 @@ export function AddToCalendarMenu({
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "");
     triggerIcsDownload(ics, `tingvi-${safeSlug || "lich"}-${dueDate}.ics`);
-    onToast?.("Đã tải file lịch (.ics)! Mở file để thêm vào lịch điện thoại.");
+    onToast?.("Đã tải tệp lịch! Mở tệp để thêm vào lịch điện thoại.");
   }
 
   function handleOpenGoogleCalendar() {
@@ -111,7 +111,7 @@ export function AddToCalendarMenu({
             className="min-h-10 rounded-xl font-bold"
           >
             <Download className="size-4 text-emerald-600" />
-            Tải file lịch (.ics)
+            Tải tệp lịch
           </DropdownMenuItem>
           <DropdownMenuItem
             onClick={handleOpenGoogleCalendar}

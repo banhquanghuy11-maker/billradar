@@ -21,6 +21,7 @@ import {
 import { resolveServiceVisual } from "@/src/lib/service-icons";
 import { GroupIconGlyph } from "@/components/groups/group-icon";
 import type { RecurringItemDTO } from "@/components/items/types";
+import { TingViMascot } from "@/components/brand/tingvi-mascot";
 import { ProCrownBadge } from "@/components/pro/pro-badge";
 import { usePro } from "@/components/pro/pro-context";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -233,9 +234,7 @@ export function SinkingFundSection({
         <CardHeader className="pb-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle className="flex items-center gap-2 text-base sm:text-lg font-black">
-              <span className="flex size-8 items-center justify-center rounded-xl bg-teal-500 text-white shadow-xs">
-                <PiggyBank className="size-4.5" />
-              </span>
+              <TingViMascot variant="piggy" animated className="size-10 shrink-0" />
               <span>Tiết kiệm ({eligibleEntries.length})</span>
               {!isPro && <ProCrownBadge size="xs" />}
             </CardTitle>

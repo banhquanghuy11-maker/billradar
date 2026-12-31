@@ -734,7 +734,7 @@ export function ProfileView() {
                   id="edit-profile-bio"
                   rows={3}
                   maxLength={120}
-                  placeholder="VD: Đóng tiền phòng đúng hẹn, không bao giờ quên hủy Trial ✨"
+                  placeholder="VD: Đóng tiền phòng đúng hẹn, không bao giờ quên hủy gói dùng thử ✨"
                   value={editBio}
                   onChange={(e) => setEditBio(e.target.value)}
                   disabled={savingEdit}

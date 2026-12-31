@@ -95,7 +95,7 @@ const FEATURE_HIGHLIGHTS = [
     iconBg: "bg-pink-500 text-white shadow-xs",
   },
   {
-    title: "Chặn gói Trial quên hủy",
+    title: "Chặn gói dùng thử quên hủy",
     description: "Đếm ngược gói dùng thử, mở ngay link hủy trước giờ bị trừ oan.",
     icon: ShieldAlert,
     cardBg:

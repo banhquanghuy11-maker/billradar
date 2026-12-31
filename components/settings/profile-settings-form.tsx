@@ -6,15 +6,14 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   AlertTriangle,
-  Bell,
+  ArrowRight,
   BellRing,
   BookOpen,
-  CalendarPlus,
   CalendarSync,
   CheckCircle2,
+  ChevronRight,
   Clock,
-  Download,
-  FileJson,
+  Compass,
   FileSpreadsheet,
   FileText,
   HelpCircle,
@@ -23,8 +22,9 @@ import {
   Mail,
   MessageSquareHeart,
   Moon,
+  PlusSquare,
   RotateCcw,
-  Send,
+  Share,
   ShieldCheck,
   Smartphone,
   Trash2,
@@ -36,11 +36,11 @@ import { createClient } from "@/lib/supabase/client";
 import {
   ALLOWED_REMINDER_HOURS,
   DEFAULT_REMINDER_HOUR,
-  formatVND,
 } from "@/src/lib/billing-date";
-import { buildIcsCalendar, triggerIcsDownload } from "@/src/lib/ics";
 import { getBankShortName, VIETNAM_BANKS } from "@/src/lib/presets";
-import { CalendarSyncGuideDialog } from "@/components/calendar/calendar-sync-guide-dialog";
+import { triggerSparkleBurst } from "@/components/brand/sparkle-burst";
+import { TingViMascot } from "@/components/brand/tingvi-mascot";
+import { CalendarSyncSheet } from "@/components/calendar/calendar-sync-sheet";
 import type { RecurringItemDTO } from "@/components/items/types";
 import { ProCrownBadge } from "@/components/pro/pro-badge";
 import { usePro } from "@/components/pro/pro-context";
@@ -51,7 +51,6 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -76,7 +75,12 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 
-const BUDGET_QUICK_PICKS = [3000000, 5000000, 7000000, 10000000];
+const BUDGET_QUICK_PICKS = [
+  { amount: 3000000, label: "3tr" },
+  { amount: 5000000, label: "5tr" },
+  { amount: 7000000, label: "7tr" },
+  { amount: 10000000, label: "10tr" },
+];
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -104,7 +108,7 @@ export function ProfileSettingsForm({
     null
   );
 
-  // Profile & VietQR
+  // Hồ sơ & Ngân sách & VietQR
   const [fullName, setFullName] = React.useState("");
   const [monthlyBudget, setMonthlyBudget] = React.useState("5000000");
   const [bankBin, setBankBin] = React.useState("");
@@ -120,11 +124,10 @@ export function ProfileSettingsForm({
     text: string;
   } | null>(null);
 
-  // Web Push state
+  // Thông báo trên thiết bị
   const [pushSupported, setPushSupported] = React.useState(false);
   const [pushEnabled, setPushEnabled] = React.useState(false);
   const [subscribedCount, setSubscribedCount] = React.useState(0);
-  const [vapidConfigured, setVapidConfigured] = React.useState(false);
   const [vapidPublicKey, setVapidPublicKey] = React.useState<string | null>(
     process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? null
   );
@@ -134,12 +137,14 @@ export function ProfileSettingsForm({
     type: "success" | "error";
     text: string;
   } | null>(null);
+  const [iphoneGuideOpen, setIphoneGuideOpen] = React.useState(false);
 
-  // Export state
-  const [exporting, setExporting] = React.useState<"csv" | "json" | "ics" | null>(null);
-  const [syncGuideOpen, setSyncGuideOpen] = React.useState(false);
+  // Lịch & Sao lưu
+  const [exporting, setExporting] = React.useState<"csv" | "json" | null>(null);
+  const [calendarSheetOpen, setCalendarSheetOpen] = React.useState(false);
+  const [activeItems, setActiveItems] = React.useState<RecurringItemDTO[]>([]);
 
-  // Danger Zone — Xóa tài khoản vĩnh viễn
+  // Vùng nguy hiểm — Xóa tài khoản
   const [deleteDialogOpen, setDeleteDialogOpen] = React.useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = React.useState("");
   const [deletingAccount, setDeletingAccount] = React.useState(false);
@@ -156,16 +161,17 @@ export function ProfileSettingsForm({
     let active = true;
     async function loadAll() {
       try {
-        const [profileRes, pushRes] = await Promise.all([
+        const [profileRes, pushRes, itemsRes] = await Promise.all([
           fetch("/api/profile", { cache: "no-store" }),
           fetch("/api/push/subscribe", { cache: "no-store" }),
+          fetch("/api/items?status=active", { cache: "no-store" }),
         ]);
 
         if (!active) return;
 
         const profileData = await profileRes.json();
         if (!profileRes.ok) {
-          setErrorMessage(profileData.error || "Không thể tải cài đặt hồ sơ.");
+          setErrorMessage(profileData.error || "Không thể tải cài đặt.");
           return;
         }
 
@@ -189,13 +195,17 @@ export function ProfileSettingsForm({
         if (pushRes.ok) {
           const pushData = await pushRes.json();
           setSubscribedCount(Number(pushData.subscribed_count ?? 0));
-          setVapidConfigured(Boolean(pushData.vapid_configured));
           if (pushData.vapid_public_key) {
             setVapidPublicKey(pushData.vapid_public_key);
           }
           if (pushData.has_subscriptions) {
             setPushEnabled(true);
           }
+        }
+
+        if (itemsRes.ok) {
+          const itemsData = await itemsRes.json().catch(() => ({}));
+          setActiveItems((itemsData.items ?? []) as RecurringItemDTO[]);
         }
       } catch {
         if (active) setErrorMessage("Lỗi kết nối khi tải cài đặt.");
@@ -217,7 +227,7 @@ export function ProfileSettingsForm({
 
     const budgetNumber = Number(monthlyBudget);
     if (!Number.isFinite(budgetNumber) || budgetNumber < 0) {
-      setErrorMessage("Hạn mức ví tháng phải là số không âm.");
+      setErrorMessage("Ngân sách tháng phải là số không âm.");
       return;
     }
 
@@ -240,14 +250,15 @@ export function ProfileSettingsForm({
       });
       const data = await res.json();
       if (!res.ok) {
-        setErrorMessage(data.error || "Không thể lưu cài đặt.");
+        setErrorMessage(data.error || "Không thể lưu thay đổi.");
         return;
       }
 
       if (data.profile?.bank_account_name) {
         setBankAccountName(data.profile.bank_account_name);
       }
-      setSuccessMessage("Đã lưu cài đặt hạn mức ví, tài khoản VietQR và email.");
+      setSuccessMessage("Đã lưu thay đổi thành công!");
+      triggerSparkleBurst();
     } catch {
       setErrorMessage("Lỗi kết nối máy chủ. Vui lòng thử lại.");
     } finally {
@@ -271,7 +282,7 @@ export function ProfileSettingsForm({
         setReminderHour(prevHour);
         setHourNotice({
           type: "error",
-          text: data.error || "Không thể lưu khung giờ nhắc.",
+          text: data.error || "Không thể lưu giờ nhắc.",
         });
         return;
       }
@@ -279,26 +290,27 @@ export function ProfileSettingsForm({
       const label = `${String(hour).padStart(2, "0")}:00`;
       setHourNotice({
         type: "success",
-        text: `Đã đổi khung giờ nhận chuông nhắc sang ${label} (giờ Việt Nam).`,
+        text: `Đã đổi giờ nhắc sang ${label}!`,
       });
+      triggerSparkleBurst();
     } catch {
       setReminderHour(prevHour);
       setHourNotice({
         type: "error",
-        text: "Lỗi kết nối máy chủ khi lưu khung giờ nhắc.",
+        text: "Lỗi kết nối khi lưu giờ nhắc.",
       });
     } finally {
       setSavingHour(false);
     }
   }
 
-  async function handleToggleWebPush(nextChecked: boolean) {
+  async function handleToggleDeviceNotification(nextChecked: boolean) {
     setPushNotice(null);
 
     if (!pushSupported) {
       setPushNotice({
         type: "error",
-        text: "Trình duyệt hiện tại chưa hỗ trợ Web Push. Nếu dùng iPhone/iPad, hãy thêm TingVí ra Màn hình chính trước.",
+        text: "Trình duyệt này chưa hỗ trợ thông báo. Nếu dùng iPhone, hãy thêm TingVí ra màn hình chính trước nhé!",
       });
       return;
     }
@@ -309,7 +321,7 @@ export function ProfileSettingsForm({
         if (!vapidPublicKey) {
           setPushNotice({
             type: "error",
-            text: "Chưa cấu hình NEXT_PUBLIC_VAPID_PUBLIC_KEY trong .env.local.",
+            text: "Chức năng chuông nhắc trên máy tạm thời chưa sẵn sàng.",
           });
           return;
         }
@@ -318,7 +330,7 @@ export function ProfileSettingsForm({
         if (permission !== "granted") {
           setPushNotice({
             type: "error",
-            text: "Bạn đã từ chối quyền thông báo. Hãy bật lại quyền Thông báo trong cài đặt trình duyệt.",
+            text: "Bạn chưa cấp quyền thông báo cho trình duyệt này.",
           });
           return;
         }
@@ -338,7 +350,7 @@ export function ProfileSettingsForm({
 
         const subJson = subscription.toJSON();
         if (!subJson.endpoint || !subJson.keys?.p256dh || !subJson.keys?.auth) {
-          throw new Error("Không lấy được khóa Web Push từ trình duyệt.");
+          throw new Error("Không thể kết nối thông báo trên thiết bị này.");
         }
 
         const res = await fetch("/api/push/subscribe", {
@@ -356,15 +368,16 @@ export function ProfileSettingsForm({
 
         const data = await res.json();
         if (!res.ok) {
-          throw new Error(data.error || "Không thể đăng ký Web Push.");
+          throw new Error(data.error || "Không thể bật thông báo.");
         }
 
         setPushEnabled(true);
         setSubscribedCount((c) => Math.max(1, c));
         setPushNotice({
           type: "success",
-          text: "Đã bật Web Push cho thiết bị này! Bấm 'Gửi thử thông báo' để kiểm tra ngay.",
+          text: "Đã bật chuông nhắc trên máy này!",
         });
+        triggerSparkleBurst();
       } else {
         let endpoint: string | undefined;
         const reg = await navigator.serviceWorker.getRegistration("/sw.js");
@@ -384,14 +397,14 @@ export function ProfileSettingsForm({
 
         if (!res.ok) {
           const data = await res.json();
-          throw new Error(data.error || "Không thể tắt Web Push.");
+          throw new Error(data.error || "Không thể tắt thông báo.");
         }
 
         setPushEnabled(false);
         setSubscribedCount(0);
         setPushNotice({
           type: "success",
-          text: "Đã tắt thông báo đẩy Web Push trên thiết bị này.",
+          text: "Đã tắt thông báo trên máy này.",
         });
       }
     } catch (err) {
@@ -400,7 +413,7 @@ export function ProfileSettingsForm({
         text:
           err instanceof Error
             ? err.message
-            : "Không thể thay đổi trạng thái Web Push.",
+            : "Không thể đổi trạng thái thông báo.",
       });
     } finally {
       setTogglingPush(false);
@@ -416,62 +429,23 @@ export function ProfileSettingsForm({
       if (!res.ok) {
         setPushNotice({
           type: "error",
-          text: data.error || "Gửi thử thông báo thất bại.",
+          text: data.error || "Chưa gửi được chuông thử.",
         });
         return;
       }
 
       setPushNotice({
         type: "success",
-        text: data.message || "Đã gửi thông báo thử thành công!",
+        text: data.message || "Ting ting! Đã reo chuông thử thành công!",
       });
+      triggerSparkleBurst();
     } catch {
       setPushNotice({
         type: "error",
-        text: "Lỗi kết nối máy chủ khi gửi thông báo thử.",
+        text: "Lỗi kết nối khi thử reo chuông.",
       });
     } finally {
       setTestingPush(false);
-    }
-  }
-
-  async function handleExportIcs() {
-    if (!isPro) {
-      openUpgradeModal("calendar_sync");
-      return;
-    }
-    setExporting("ics");
-    setErrorMessage(null);
-    setSuccessMessage(null);
-    try {
-      const res = await fetch("/api/items?status=active", {
-        cache: "no-store",
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setErrorMessage(
-          data.error || "Không thể tải danh sách khoản chi để xuất lịch."
-        );
-        return;
-      }
-
-      const activeItems = (data.items ?? []) as RecurringItemDTO[];
-      if (activeItems.length === 0) {
-        setErrorMessage(
-          "Bạn chưa có khoản chi nào đang hoạt động để xuất file lịch (.ics)."
-        );
-        return;
-      }
-
-      const ics = buildIcsCalendar(activeItems, { reminderHour });
-      triggerIcsDownload(ics, "tingvi-lich-chi-tieu.ics");
-      setSuccessMessage(
-        `Đã tải xuống tingvi-lich-chi-tieu.ics gồm ${activeItems.length} khoản đang hoạt động.`
-      );
-    } catch {
-      setErrorMessage("Lỗi kết nối khi xuất tệp lịch (.ics).");
-    } finally {
-      setExporting(null);
     }
   }
 
@@ -490,15 +464,14 @@ export function ProfileSettingsForm({
           openUpgradeModal("recap_csv");
           return;
         }
-        setErrorMessage(data.error || "Không thể xuất dữ liệu.");
+        setErrorMessage(data.error || "Không thể tải tệp sao lưu.");
         return;
       }
 
       const blob = await res.blob();
       const disposition = res.headers.get("content-disposition") ?? "";
       const fileNameMatch = /filename="([^"]+)"/.exec(disposition);
-      const fileName =
-        fileNameMatch?.[1] || `tingvi-export.${format}`;
+      const fileName = fileNameMatch?.[1] || `tingvi-sao-luu.${format}`;
 
       const objectUrl = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
@@ -508,8 +481,14 @@ export function ProfileSettingsForm({
       anchor.click();
       anchor.remove();
       URL.revokeObjectURL(objectUrl);
+      setSuccessMessage(
+        format === "csv"
+          ? "Đã tải bảng Excel về máy!"
+          : "Đã tải bản sao lưu dự phòng về máy!"
+      );
+      triggerSparkleBurst();
     } catch {
-      setErrorMessage("Lỗi kết nối khi tải tệp xuất dữ liệu.");
+      setErrorMessage("Lỗi kết nối khi tải tệp.");
     } finally {
       setExporting(null);
     }
@@ -538,7 +517,6 @@ export function ProfileSettingsForm({
         return;
       }
 
-      // Dọn phiên đăng nhập ở client và chuyển thẳng về /login
       try {
         const supabase = createClient();
         await supabase.auth.signOut();
@@ -559,65 +537,70 @@ export function ProfileSettingsForm({
   if (loading) {
     return (
       <div className="space-y-4">
-        <Skeleton className="h-44 w-full rounded-xl" />
-        <Skeleton className="h-56 w-full rounded-xl" />
-        <Skeleton className="h-52 w-full rounded-xl" />
+        <Skeleton className="h-32 w-full rounded-3xl" />
+        <Skeleton className="h-56 w-full rounded-3xl" />
+        <Skeleton className="h-52 w-full rounded-3xl" />
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      {/* 0. Giao diện Sáng / Tối / Theo hệ thống */}
+    <div className="space-y-4">
+      {/* 1. MÀU NỀN */}
       <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Moon className="size-4 text-primary" />
-            <span>Giao diện hiển thị (Sáng / Tối)</span>
-          </CardTitle>
-          <CardDescription>
-            Chọn chế độ Tối dịu mắt cho ban đêm hoặc tự động đồng bộ theo điện thoại/máy tính của bạn.
-          </CardDescription>
+        <CardHeader className="pb-2">
+          <div className="flex items-center justify-between gap-2">
+            <CardTitle className="flex items-center gap-2 text-base font-black">
+              <span className="flex size-8 items-center justify-center rounded-2xl bg-[#F3E8FF] text-violet-600 dark:bg-violet-950/60 dark:text-violet-300">
+                <Moon className="size-4" />
+              </span>
+              <span>Màu nền</span>
+            </CardTitle>
+            <TingViMascot variant="sleepy" animated className="size-11 shrink-0" />
+          </div>
         </CardHeader>
         <CardContent>
           <ThemeModeSelector />
         </CardContent>
       </Card>
 
-      <form onSubmit={handleSaveProfile} className="space-y-5">
+      {/* 2. TÊN & NGÂN SÁCH + TÀI KHOẢN VIETQR */}
+      <form onSubmit={handleSaveProfile} className="space-y-4">
         {errorMessage && (
-          <Alert variant="destructive">
+          <Alert variant="destructive" className="rounded-2xl border-2">
             <AlertCircle className="size-4" />
-            <AlertDescription>{errorMessage}</AlertDescription>
+            <AlertDescription className="text-xs font-bold">
+              {errorMessage}
+            </AlertDescription>
           </Alert>
         )}
 
         {successMessage && (
-          <Alert className="border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
-            <CheckCircle2 className="size-4 text-emerald-600" />
-            <AlertDescription>{successMessage}</AlertDescription>
+          <Alert className="rounded-2xl border-2 border-emerald-200 bg-[#E8FBF3] text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100">
+            <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />
+            <AlertDescription className="text-xs font-bold">
+              {successMessage}
+            </AlertDescription>
           </Alert>
         )}
 
-        {/* 1. Hạn mức ví & Hồ sơ */}
         <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Wallet className="size-4 text-primary" />
-              <span>Hạn mức ví tháng & Hồ sơ</span>
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2 text-base font-black">
+              <span className="flex size-8 items-center justify-center rounded-2xl bg-[#E8FBF3] text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-300">
+                <Wallet className="size-4" />
+              </span>
+              <span>Tên &amp; Ngân sách</span>
             </CardTitle>
-            <CardDescription>
-              Hạn mức tháng được dùng để tính thanh tiến độ &ldquo;Cần đóng tháng này&rdquo; trên Trang chủ.
-            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-1.5">
               <Label
                 htmlFor="settings-fullname"
-                className="flex items-center gap-1.5"
+                className="flex items-center gap-1.5 text-xs font-extrabold text-muted-foreground"
               >
                 <User className="size-3.5" />
-                Họ và tên hiển thị
+                Tên của bạn
               </Label>
               <Input
                 id="settings-fullname"
@@ -628,8 +611,11 @@ export function ProfileSettingsForm({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="settings-budget">
-                Ngân sách / Hạn mức ví mỗi tháng (VNĐ)
+              <Label
+                htmlFor="settings-budget"
+                className="text-xs font-extrabold text-muted-foreground"
+              >
+                Ngân sách tháng này
               </Label>
               <Input
                 id="settings-budget"
@@ -639,43 +625,53 @@ export function ProfileSettingsForm({
                 step={100000}
                 value={monthlyBudget}
                 onChange={(e) => setMonthlyBudget(e.target.value)}
+                className="font-extrabold tabular-nums"
                 required
               />
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {BUDGET_QUICK_PICKS.map((amount) => (
-                  <button
-                    key={amount}
-                    type="button"
-                    onClick={() => setMonthlyBudget(String(amount))}
-                    className="rounded-md border px-2.5 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
-                  >
-                    {formatVND(amount)}
-                  </button>
-                ))}
+              <div className="flex flex-wrap gap-2 pt-1">
+                {BUDGET_QUICK_PICKS.map((pick) => {
+                  const selected = Number(monthlyBudget) === pick.amount;
+                  return (
+                    <button
+                      key={pick.amount}
+                      type="button"
+                      onClick={() => setMonthlyBudget(String(pick.amount))}
+                      className={cn(
+                        "min-h-9 rounded-full border-2 border-b-3 px-3.5 py-1 text-xs font-extrabold transition-all active:translate-y-0.5 active:border-b-0 cursor-pointer",
+                        selected
+                          ? "border-emerald-600 border-b-emerald-700 bg-emerald-500 text-white"
+                          : "border-border border-b-[#DCD3C4] bg-muted/40 text-foreground hover:bg-muted dark:border-b-[#151A28]"
+                      )}
+                    >
+                      {pick.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </CardContent>
         </Card>
 
-        {/* 2. Cấu hình VietQR */}
+        {/* Tài khoản nhận VietQR */}
         <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Landmark className="size-4 text-primary" />
-              <span>Tài khoản ngân hàng nhận VietQR</span>
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2 text-base font-black">
+              <span className="flex size-8 items-center justify-center rounded-2xl bg-[#E0F2FE] text-sky-600 dark:bg-sky-950/60 dark:text-sky-300">
+                <Landmark className="size-4" />
+              </span>
+              <span>Tài khoản nhận VietQR</span>
             </CardTitle>
-            <CardDescription>
-              Tạo ảnh mã VietQR trực tiếp từ img.vietqr.io (miễn phí) để thu tiền bạn ở ghép hoặc nhóm dùng chung.
-            </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-3.5">
             <div className="space-y-1.5">
-              <Label>Ngân hàng</Label>
+              <Label className="text-xs font-extrabold text-muted-foreground">
+                Ngân hàng
+              </Label>
               <Select
                 value={bankBin}
                 onValueChange={(value) => setBankBin(value ?? "")}
               >
-                <SelectTrigger className="w-full">
+                <SelectTrigger className="w-full rounded-2xl border-2">
                   <SelectValue placeholder="Chọn ngân hàng của bạn">
                     {bankBin
                       ? `${getBankShortName(bankBin)} — ${bankBin}`
@@ -694,23 +690,31 @@ export function ProfileSettingsForm({
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="settings-bank-no">Số tài khoản</Label>
+                <Label
+                  htmlFor="settings-bank-no"
+                  className="text-xs font-extrabold text-muted-foreground"
+                >
+                  Số tài khoản
+                </Label>
                 <Input
                   id="settings-bank-no"
                   inputMode="numeric"
-                  placeholder="VD: 0123456789"
+                  placeholder="0123456789"
                   value={bankAccountNo}
                   onChange={(e) => setBankAccountNo(e.target.value)}
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="settings-bank-name">
-                  Tên chủ tài khoản (không dấu)
+                <Label
+                  htmlFor="settings-bank-name"
+                  className="text-xs font-extrabold text-muted-foreground"
+                >
+                  Tên chủ tài khoản
                 </Label>
                 <Input
                   id="settings-bank-name"
-                  placeholder="VD: NGUYEN MINH ANH"
+                  placeholder="NGUYEN MINH ANH"
                   value={bankAccountName}
                   onChange={(e) => setBankAccountName(e.target.value)}
                 />
@@ -720,74 +724,53 @@ export function ProfileSettingsForm({
             <Separator />
 
             <div className="flex items-center justify-between gap-3">
-              <div className="space-y-0.5">
-                <Label
-                  htmlFor="settings-email-notif"
-                  className="flex items-center gap-1.5 text-sm"
-                >
-                  <Mail className="size-3.5 text-primary" />
-                  Nhắc hạn qua Email
-                </Label>
-                <p className="text-xs text-muted-foreground">
-                  Gửi email tự động trước ngày đến hạn và trước khi hết gói dùng thử.
-                </p>
-              </div>
+              <Label
+                htmlFor="settings-email-notif"
+                className="flex items-center gap-2 text-sm font-extrabold"
+              >
+                <Mail className="size-4 text-primary" />
+                Nhắc hạn qua Email
+              </Label>
               <Switch
                 id="settings-email-notif"
                 checked={emailNotifications}
                 onCheckedChange={(checked) => setEmailNotifications(checked)}
               />
             </div>
+
+            <Button type="submit" size="lg" disabled={saving} className="w-full">
+              {saving && <Loader2 className="size-4 animate-spin" />}
+              Lưu thay đổi
+            </Button>
           </CardContent>
         </Card>
-
-        <div className="flex justify-end">
-          <Button type="submit" size="lg" disabled={saving}>
-            {saving && <Loader2 className="size-4 animate-spin" />}
-            Lưu cài đặt hồ sơ
-          </Button>
-        </div>
       </form>
 
-      {/* 3. Thông báo đẩy Web Push + Khung giờ nhắc + Lưu ý iOS */}
+      {/* 3. GIỜ NHẮC NHỞ */}
       <Card>
-        <CardHeader>
+        <CardHeader className="pb-2">
           <div className="flex items-center justify-between gap-2">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <BellRing className="size-4 text-primary" />
-              <span>Thông báo đẩy &amp; Khung giờ nhắc</span>
-            </CardTitle>
-            {subscribedCount > 0 && (
-              <Badge variant="secondary" className="text-[11px]">
-                {subscribedCount} thiết bị đã bật
-              </Badge>
-            )}
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-2xl bg-[#FEF3C7] text-amber-600 dark:bg-amber-950/60 dark:text-amber-300">
+                <Clock className="size-4" />
+              </span>
+              <CardTitle className="text-base font-black">
+                Giờ nhắc nhở
+              </CardTitle>
+              {subscribedCount > 0 && (
+                <Badge className="rounded-full bg-[#E8FBF3] text-emerald-700 hover:bg-[#E8FBF3] text-[10px] font-black dark:bg-emerald-950/70 dark:text-emerald-300">
+                  Đã bật
+                </Badge>
+              )}
+            </div>
+            <TingViMascot variant="bell" animated className="size-11 shrink-0" />
           </div>
-          <CardDescription>
-            Tùy chọn khung giờ nhận chuông nhắc phù hợp thói quen của bạn và bật Web Push trực tiếp trên thiết bị.
-          </CardDescription>
         </CardHeader>
 
         <CardContent className="space-y-4">
-          {/* Chọn khung giờ nhận chuông nhắc (giờ Việt Nam) */}
-          <div className="space-y-2.5 rounded-2xl border-2 bg-muted/25 p-3.5">
-            <div className="flex items-center justify-between gap-2">
-              <Label className="flex items-center gap-1.5 text-sm font-extrabold">
-                <Clock className="size-4 text-primary" />
-                Khung giờ nhận chuông nhắc (giờ Việt Nam)
-              </Label>
-              {savingHour && (
-                <span className="inline-flex items-center gap-1 text-xs font-bold text-muted-foreground">
-                  <Loader2 className="size-3.5 animate-spin" />
-                  Đang lưu...
-                </span>
-              )}
-            </div>
-            <p className="text-xs font-medium text-muted-foreground">
-              TingVí sẽ gửi Web Push &amp; Email nhắc hạn đúng khung giờ bạn chọn (mặc định 08:00 sáng).
-            </p>
-
-            <div className="flex flex-wrap gap-2 pt-0.5">
+          {/* Lưới các nút giờ tròn xinh */}
+          <div className="space-y-2">
+            <div className="flex flex-wrap gap-2">
               {ALLOWED_REMINDER_HOURS.map((hour) => {
                 const active = reminderHour === hour;
                 const label = `${String(hour).padStart(2, "0")}:00`;
@@ -798,10 +781,10 @@ export function ProfileSettingsForm({
                     disabled={savingHour}
                     onClick={() => void handleSelectReminderHour(hour)}
                     className={cn(
-                      "min-h-11 min-w-[74px] rounded-xl border-2 border-b-4 px-3 py-1.5 text-sm font-extrabold tabular-nums transition-all active:translate-y-0.5 active:border-b-2 disabled:opacity-60 cursor-pointer",
+                      "min-h-11 min-w-[72px] rounded-full border-2 border-b-4 px-3.5 py-1.5 text-sm font-black tabular-nums transition-all active:border-b-0 active:translate-y-[3px] disabled:opacity-60 cursor-pointer",
                       active
                         ? "border-emerald-600 border-b-emerald-700 bg-emerald-500 text-white"
-                        : "border-border border-b-slate-300 bg-card text-foreground hover:bg-muted/70 dark:border-b-slate-700"
+                        : "border-border border-b-[#DCD3C4] bg-card text-foreground hover:bg-muted/60 dark:border-b-[#151A28]"
                     )}
                   >
                     {label}
@@ -815,8 +798,8 @@ export function ProfileSettingsForm({
                 variant={hourNotice.type === "error" ? "destructive" : "default"}
                 className={
                   hourNotice.type === "success"
-                    ? "rounded-xl border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
-                    : "rounded-xl"
+                    ? "rounded-2xl border-2 border-emerald-200 bg-[#E8FBF3] text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100"
+                    : "rounded-2xl border-2"
                 }
               >
                 {hourNotice.type === "success" ? (
@@ -832,190 +815,195 @@ export function ProfileSettingsForm({
           </div>
 
           <Separator />
+
           {pushNotice && (
             <Alert
               variant={pushNotice.type === "error" ? "destructive" : "default"}
               className={
                 pushNotice.type === "success"
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
-                  : undefined
+                  ? "rounded-2xl border-2 border-emerald-200 bg-[#E8FBF3] text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100"
+                  : "rounded-2xl border-2"
               }
             >
               {pushNotice.type === "success" ? (
-                <CheckCircle2 className="size-4 text-emerald-600" />
+                <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />
               ) : (
                 <AlertCircle className="size-4" />
               )}
-              <AlertDescription>{pushNotice.text}</AlertDescription>
+              <AlertDescription className="text-xs font-bold">
+                {pushNotice.text}
+              </AlertDescription>
             </Alert>
           )}
 
-          <div className="flex items-center justify-between gap-3 rounded-lg border p-3.5">
-            <div className="space-y-0.5">
-              <Label htmlFor="settings-web-push" className="flex items-center gap-1.5 text-sm">
-                <Bell className="size-3.5 text-primary" />
-                Bật thông báo đẩy trên thiết bị này
-              </Label>
-              <p className="text-xs text-muted-foreground">
-                {!pushSupported
-                  ? "Trình duyệt này chưa hỗ trợ Push API."
-                  : !vapidConfigured
-                    ? "Cần cấu hình khóa VAPID trên máy chủ để kích hoạt."
-                    : "Bật để đăng ký thiết bị này nhận nhắc hạn tự động."}
-              </p>
-            </div>
+          {/* Công tắc gọn */}
+          <div className="flex items-center justify-between gap-3 rounded-2xl border-2 bg-muted/35 px-3.5 py-3">
+            <Label
+              htmlFor="settings-device-notif"
+              className="flex items-center gap-2 text-sm font-extrabold"
+            >
+              <BellRing className="size-4 text-amber-500" />
+              <span>Nhận thông báo trên máy này</span>
+            </Label>
             <Switch
-              id="settings-web-push"
+              id="settings-device-notif"
               checked={pushEnabled && subscribedCount > 0}
               disabled={togglingPush || !pushSupported}
-              onCheckedChange={(checked) => void handleToggleWebPush(checked)}
+              onCheckedChange={(checked) =>
+                void handleToggleDeviceNotification(checked)
+              }
             />
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => void handleTestPush()}
               disabled={testingPush || subscribedCount === 0}
             >
               {testingPush ? (
                 <Loader2 className="size-4 animate-spin" />
               ) : (
-                <Send className="size-4" />
+                <BellRing className="size-4" />
               )}
-              Gửi thử thông báo
+              Thử reo chuông
             </Button>
             {togglingPush && (
-              <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Loader2 className="size-3.5 animate-spin" />
-                Đang đồng bộ trạng thái Push...
-              </span>
+              <Loader2 className="size-4 animate-spin text-muted-foreground" />
             )}
           </div>
 
-          {/* Lưu ý quan trọng cho iOS PWA */}
-          <Alert className="border-blue-200 bg-blue-50/70 text-blue-950 dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-100">
-            <Smartphone className="size-4 text-blue-600 dark:text-blue-400" />
-            <AlertTitle className="text-xs font-semibold">
-              Lưu ý dành cho người dùng iPhone / iPad (iOS)
-            </AlertTitle>
-            <AlertDescription className="text-xs leading-relaxed">
-              Trên iOS (16.4+), Safari chỉ cho phép nhận thông báo Web Push sau khi bạn cài ứng dụng ra màn hình chính: mở TingVí bằng <strong>Safari</strong> → chạm nút <strong>Chia sẻ (Share)</strong> → chọn <strong>Thêm vào MH chính (Add to Home Screen)</strong>, sau đó mở TingVí từ biểu tượng ngoài màn hình chính và bật lại công tắc trên.
-            </AlertDescription>
-          </Alert>
-        </CardContent>
-      </Card>
-
-      {/* 4. Xuất dữ liệu CSV / JSON & Đồng bộ Lịch điện thoại (.ics) */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Download className="size-4 text-primary" />
-            <span>Xuất dữ liệu &amp; Lịch điện thoại</span>
-          </CardTitle>
-          <CardDescription>
-            Tải về toàn bộ khoản chi (CSV / JSON) hoặc xuất file lịch (.ics) để đồng bộ tự động vào Apple Calendar, Samsung Calendar và Google Calendar.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <div className="flex flex-wrap gap-2.5">
-            <Button
+          {/* Thanh thu gọn hướng dẫn iPhone — mặc định ĐÓNG KÍN */}
+          <div className="rounded-2xl border-2 border-border bg-muted/30">
+            <button
               type="button"
-              variant="outline"
-              onClick={() => void handleExport("csv")}
-              disabled={exporting !== null}
+              onClick={() => setIphoneGuideOpen((prev) => !prev)}
+              aria-expanded={iphoneGuideOpen}
+              className="flex min-h-11 w-full items-center justify-between gap-2 px-3.5 py-2 text-left text-xs font-extrabold text-foreground cursor-pointer"
             >
-              {exporting === "csv" ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <FileSpreadsheet className="size-4 text-emerald-600" />
-              )}
-              Xuất dữ liệu CSV
-              {!isPro && <ProCrownBadge size="xs" />}
-            </Button>
+              <span className="flex items-center gap-2">
+                <Smartphone className="size-4 text-sky-500" />
+                <span>Dùng iPhone? Xem cách bật chuông</span>
+              </span>
+              <ChevronRight
+                className={cn(
+                  "size-4 shrink-0 text-muted-foreground transition-transform",
+                  iphoneGuideOpen && "rotate-90"
+                )}
+              />
+            </button>
 
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => void handleExport("json")}
-              disabled={exporting !== null}
-            >
-              {exporting === "json" ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <FileJson className="size-4 text-blue-600" />
-              )}
-              Xuất dữ liệu JSON
-            </Button>
-
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => void handleExportIcs()}
-              disabled={exporting !== null}
-            >
-              {exporting === "ics" ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <CalendarPlus className="size-4 text-pink-600" />
-              )}
-              Xuất toàn bộ lịch (.ics)
-              {!isPro && <ProCrownBadge size="xs" />}
-            </Button>
+            {iphoneGuideOpen && (
+              <div className="border-t-2 border-border px-3 py-3">
+                <div className="grid grid-cols-[1fr_auto_1fr_auto_1fr] items-center gap-1 text-center">
+                  <div className="flex flex-col items-center gap-1.5">
+                    <span className="flex size-9 items-center justify-center rounded-2xl bg-[#E0F2FE] text-sky-600 dark:bg-sky-950/60 dark:text-sky-300">
+                      <Compass className="size-4.5" />
+                    </span>
+                    <span className="text-[11px] font-extrabold leading-tight">
+                      Mở bằng Safari
+                    </span>
+                  </div>
+                  <ArrowRight className="size-3.5 text-muted-foreground" />
+                  <div className="flex flex-col items-center gap-1.5">
+                    <span className="flex size-9 items-center justify-center rounded-2xl bg-[#FEF3C7] text-amber-600 dark:bg-amber-950/60 dark:text-amber-300">
+                      <Share className="size-4.5" />
+                    </span>
+                    <span className="text-[11px] font-extrabold leading-tight">
+                      Bấm Chia sẻ
+                    </span>
+                  </div>
+                  <ArrowRight className="size-3.5 text-muted-foreground" />
+                  <div className="flex flex-col items-center gap-1.5">
+                    <span className="flex size-9 items-center justify-center rounded-2xl bg-[#E8FBF3] text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-300">
+                      <PlusSquare className="size-4.5" />
+                    </span>
+                    <span className="text-[11px] font-extrabold leading-tight">
+                      Thêm ra MH chính
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
-
-          <button
-            type="button"
-            onClick={() => setSyncGuideOpen(true)}
-            className="inline-flex items-center gap-1.5 text-xs font-extrabold text-primary hover:underline cursor-pointer"
-          >
-            <HelpCircle className="size-3.5" />
-            Cách thêm vào lịch iPhone / Android
-          </button>
         </CardContent>
       </Card>
 
-      {/* 5. Góp ý / Báo lỗi nổi bật */}
-      <Card className="border-pink-200/90 bg-gradient-to-r from-pink-50/75 via-card to-emerald-50/50 dark:border-pink-900/60 dark:from-pink-950/25 dark:via-card dark:to-emerald-950/20">
-        <CardHeader className="pb-3">
+      {/* 4. LỊCH & SAO LƯU */}
+      <Card>
+        <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-base font-black">
-            <MessageSquareHeart className="size-4.5 text-pink-500" />
-            <span>Góp ý / Báo lỗi</span>
+            <span className="flex size-8 items-center justify-center rounded-2xl bg-[#FFE4EC] text-rose-500 dark:bg-rose-950/60 dark:text-rose-300">
+              <CalendarSync className="size-4" />
+            </span>
+            <span>Lịch &amp; Sao lưu</span>
           </CardTitle>
-          <CardDescription className="text-xs sm:text-sm font-semibold text-foreground/80">
-            Phát hiện lỗi hay muốn thêm tính năng gì? Nhắn TingVí sửa liền nhé!
-          </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-2.5">
+          {/* Nút chính nổi bật */}
           <Button
             type="button"
             variant="accent"
+            size="lg"
+            onClick={() => {
+              if (isPro) {
+                setCalendarSheetOpen(true);
+              } else {
+                openUpgradeModal("calendar_sync");
+              }
+            }}
+            className="w-full"
+          >
+            <CalendarSync className="size-4.5" />
+            <span>Đồng bộ Lịch điện thoại</span>
+            {!isPro && <ProCrownBadge size="xs" />}
+          </Button>
+
+          {/* Nút phụ gọn bên dưới */}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void handleExport("csv")}
+            disabled={exporting !== null}
+            className="w-full"
+          >
+            {exporting === "csv" ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <FileSpreadsheet className="size-4 text-emerald-600 dark:text-emerald-400" />
+            )}
+            <span>Tải bảng Excel</span>
+            {!isPro && <ProCrownBadge size="xs" />}
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* 5. GÓP Ý & HƯỚNG DẪN */}
+      <Card className="border-rose-200/80 bg-gradient-to-r from-[#FFE4EC]/60 via-card to-[#E8FBF3]/60 dark:border-rose-900/50 dark:from-[#371F33]/50 dark:via-card dark:to-[#14362C]/40">
+        <CardHeader className="pb-2">
+          <CardTitle className="flex items-center gap-2 text-base font-black">
+            <MessageSquareHeart className="size-4.5 text-rose-500" />
+            <span>Hỗ trợ &amp; Góp ý</span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="accent"
+            size="sm"
             onClick={() =>
               window.dispatchEvent(new CustomEvent("tingvi:open-feedback"))
             }
           >
             <MessageSquareHeart className="size-4" />
-            Gửi góp ý ngay
+            Góp ý / Báo lỗi
           </Button>
-        </CardContent>
-      </Card>
 
-      {/* 6. Hướng dẫn sử dụng & Cài App ra màn hình chính */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <HelpCircle className="size-4 text-primary" />
-            <span>Hướng dẫn &amp; Cài App về điện thoại</span>
-          </CardTitle>
-          <CardDescription>
-            Cài TingVí ra màn hình chính iPhone/Android để mở nhanh như app gốc, hoặc xem hướng dẫn sử dụng.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-2.5">
           <Button
             type="button"
             variant="secondary"
+            size="sm"
             onClick={() =>
               window.dispatchEvent(
                 new CustomEvent("tingvi:open-help", {
@@ -1024,132 +1012,126 @@ export function ProfileSettingsForm({
               )
             }
           >
-            <Smartphone className="size-4 text-pink-600" />
-            Cài TingVí về điện thoại
+            <Smartphone className="size-4" />
+            Cài về điện thoại
           </Button>
 
           <Button
             type="button"
             variant="outline"
+            size="sm"
             onClick={() =>
               window.dispatchEvent(
                 new CustomEvent("tingvi:open-help", { detail: { tab: "guide" } })
               )
             }
           >
-            <BookOpen className="size-4 text-emerald-600" />
+            <BookOpen className="size-4 text-emerald-600 dark:text-emerald-400" />
             Cách dùng nhanh
           </Button>
 
           <Button
             type="button"
             variant="outline"
-            onClick={() =>
-              window.dispatchEvent(
-                new CustomEvent("tingvi:open-help", {
-                  detail: { tab: "sync" },
-                })
-              )
-            }
-          >
-            <CalendarSync className="size-4 text-sky-600" />
-            Đồng bộ Lịch
-          </Button>
-
-          <Button
-            type="button"
-            variant="outline"
+            size="sm"
             onClick={() =>
               window.dispatchEvent(new CustomEvent("tingvi:open-onboarding"))
             }
           >
             <RotateCcw className="size-4" />
-            Hướng dẫn người mới
+            Xem lại chào mừng
           </Button>
         </CardContent>
       </Card>
 
-      {/* 6. Lối vào Trang Quản trị — CHỈ hiển thị cho Admin */}
+      {/* Lối vào Trang Quản trị — CHỈ hiển thị cho Admin */}
       {isAdmin && (
-        <Card className="border-pink-200 bg-gradient-to-r from-pink-50/70 via-white to-emerald-50/40 dark:border-pink-900/60 dark:from-pink-950/25 dark:via-card">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <ShieldCheck className="size-4.5 text-pink-500" />
-              <span>Trang Quản trị (Admin)</span>
+        <Card className="border-rose-200 bg-gradient-to-r from-[#FFE4EC]/50 via-card to-[#E8FBF3]/40 dark:border-rose-900/60 dark:from-[#371F33]/50 dark:via-card">
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2 text-base font-black">
+              <ShieldCheck className="size-4.5 text-rose-500" />
+              <span>Quản trị hệ thống</span>
             </CardTitle>
-            <CardDescription>
-              Xem thống kê người dùng toàn hệ thống, trạng thái Cron nhắc hạn và nhật ký gửi thông báo.
-            </CardDescription>
           </CardHeader>
           <CardContent>
             <Link
               href="/admin"
-              className={buttonVariants({ variant: "accent" })}
+              className={buttonVariants({ variant: "accent", size: "sm" })}
             >
               <ShieldCheck className="size-4" />
-              Mở Trang Quản trị (Admin)
+              Mở Trang Quản trị
             </Link>
           </CardContent>
         </Card>
       )}
 
-      {/* 7. Thông tin pháp lý & Chính sách */}
+      {/* 6. TÀI KHOẢN & PHÁP LÝ */}
       <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <FileText className="size-4 text-primary" />
-            <span>Chính sách &amp; Điều khoản</span>
+        <CardHeader className="pb-2">
+          <CardTitle className="flex items-center gap-2 text-base font-black">
+            <HelpCircle className="size-4 text-primary" />
+            <span>Tài khoản</span>
           </CardTitle>
-          <CardDescription>
-            Tìm hiểu cách TingVí bảo vệ dữ liệu riêng tư và phạm vi hỗ trợ nhắc hạn của ứng dụng.
-          </CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-wrap gap-2.5">
-          <Link
-            href="/privacy"
-            className={buttonVariants({ variant: "outline", size: "sm" })}
-          >
-            <ShieldCheck className="size-4 text-emerald-600 dark:text-emerald-400" />
-            Chính sách bảo mật
-          </Link>
-          <Link
-            href="/terms"
-            className={buttonVariants({ variant: "outline", size: "sm" })}
-          >
-            <FileText className="size-4 text-pink-600 dark:text-pink-400" />
-            Điều khoản sử dụng
-          </Link>
+        <CardContent className="space-y-3">
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/privacy"
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              <ShieldCheck className="size-4 text-emerald-600 dark:text-emerald-400" />
+              Chính sách bảo mật
+            </Link>
+            <Link
+              href="/terms"
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              <FileText className="size-4 text-rose-500 dark:text-rose-400" />
+              Điều khoản sử dụng
+            </Link>
+          </div>
+
+          <Separator />
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-0.5">
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              onClick={() => {
+                setDeleteConfirmText("");
+                setDeleteError(null);
+                setDeleteDialogOpen(true);
+              }}
+            >
+              <Trash2 className="size-4" />
+              Xóa tài khoản
+            </Button>
+
+            <button
+              type="button"
+              disabled={exporting !== null}
+              onClick={() => void handleExport("json")}
+              className="text-xs font-bold text-muted-foreground/80 underline-offset-4 hover:text-foreground hover:underline disabled:opacity-50 cursor-pointer"
+            >
+              {exporting === "json"
+                ? "Đang tải..."
+                : "Tải bản sao lưu dự phòng"}
+            </button>
+          </div>
         </CardContent>
       </Card>
 
-      {/* 8. Vùng nguy hiểm — Xóa tài khoản & toàn bộ dữ liệu */}
-      <Card className="border-rose-300 bg-rose-50/60 dark:border-rose-900/80 dark:bg-rose-950/20">
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-base text-rose-700 dark:text-rose-400">
-            <AlertTriangle className="size-4.5 shrink-0" />
-            <span>Vùng nguy hiểm</span>
-          </CardTitle>
-          <CardDescription className="text-rose-900/80 dark:text-rose-200/80">
-            Xóa vĩnh viễn tài khoản và toàn bộ hóa đơn, lịch sử thanh toán, cấu hình VietQR và thông báo của bạn. Thao tác này không thể hoàn tác.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button
-            type="button"
-            variant="destructive"
-            onClick={() => {
-              setDeleteConfirmText("");
-              setDeleteError(null);
-              setDeleteDialogOpen(true);
-            }}
-          >
-            <Trash2 className="size-4" />
-            Xóa tài khoản vĩnh viễn
-          </Button>
-        </CardContent>
-      </Card>
+      {/* Bottom Sheet Đồng bộ Lịch 1 chạm */}
+      <CalendarSyncSheet
+        open={calendarSheetOpen}
+        onOpenChange={setCalendarSheetOpen}
+        items={activeItems}
+        reminderHour={reminderHour}
+        onToast={(msg) => setSuccessMessage(msg)}
+      />
 
-      {/* Hộp thoại / Bottom Sheet xác nhận xóa tài khoản */}
+      {/* Hộp thoại xác nhận xóa tài khoản */}
       <Dialog
         open={deleteDialogOpen}
         onOpenChange={(open) => {
@@ -1166,30 +1148,18 @@ export function ProfileSettingsForm({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
               <AlertTriangle className="size-5 shrink-0" />
-              <span>Xác nhận xóa tài khoản vĩnh viễn</span>
+              <span>Xóa tài khoản vĩnh viễn</span>
             </DialogTitle>
             <DialogDescription>
-              Hành động này không thể khôi phục. Hãy cân nhắc xuất file sao lưu CSV/JSON trước khi tiếp tục.
+              Toàn bộ khoản chi, lịch sử đóng tiền và cài đặt của bạn sẽ bị xóa vĩnh viễn.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 overflow-y-auto overscroll-y-contain py-2">
-            <Alert
-              variant="destructive"
-              className="rounded-2xl border-2 bg-rose-50/80 dark:bg-rose-950/40"
-            >
-              <AlertCircle className="size-4" />
-              <AlertTitle className="font-extrabold">
-                Toàn bộ dữ liệu sau sẽ bị xóa vĩnh viễn:
-              </AlertTitle>
-              <AlertDescription className="text-xs leading-relaxed">
-                Tất cả khoản chi định kỳ &amp; gói dùng thử, lịch sử thanh toán, thông tin ngân hàng VietQR, thiết bị Web Push, nhật ký thông báo và tài khoản đăng nhập của bạn.
-              </AlertDescription>
-            </Alert>
-
             {deleteError && (
-              <Alert variant="destructive" className="rounded-xl">
+              <Alert variant="destructive" className="rounded-2xl">
                 <AlertCircle className="size-4" />
+                <AlertTitle className="sr-only">Lỗi</AlertTitle>
                 <AlertDescription className="text-xs font-bold">
                   {deleteError}
                 </AlertDescription>
@@ -1201,11 +1171,11 @@ export function ProfileSettingsForm({
                 htmlFor="confirm-delete-account"
                 className="text-xs font-extrabold text-foreground"
               >
-                Nhập chính xác chữ{" "}
-                <span className="rounded-md bg-rose-100 px-1.5 py-0.5 font-mono text-rose-700 dark:bg-rose-950 dark:text-rose-300">
+                Nhập chữ{" "}
+                <span className="rounded-lg bg-rose-100 px-1.5 py-0.5 font-mono text-rose-700 dark:bg-rose-950 dark:text-rose-300">
                   XOA
                 </span>{" "}
-                để mở khóa nút xóa:
+                để xác nhận:
               </Label>
               <Input
                 id="confirm-delete-account"
@@ -1226,31 +1196,20 @@ export function ProfileSettingsForm({
               disabled={deletingAccount}
               onClick={() => setDeleteDialogOpen(false)}
             >
-              Hủy bỏ
+              Hủy
             </Button>
             <Button
               type="button"
               variant="destructive"
-              disabled={
-                deletingAccount || deleteConfirmText.trim() !== "XOA"
-              }
+              disabled={deletingAccount || deleteConfirmText.trim() !== "XOA"}
               onClick={() => void handleDeleteAccount()}
             >
-              {deletingAccount ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <Trash2 className="size-4" />
-              )}
-              Xác nhận xóa vĩnh viễn
+              {deletingAccount && <Loader2 className="size-4 animate-spin" />}
+              Xóa vĩnh viễn
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      {/* Hộp thoại Hướng dẫn đồng bộ Lịch iPhone / Android */}
-      <CalendarSyncGuideDialog
-        open={syncGuideOpen}
-        onOpenChange={setSyncGuideOpen}
-      />
     </div>
   );
 }

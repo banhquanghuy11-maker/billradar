@@ -1,163 +1,620 @@
 import * as React from "react";
 import { cn } from "cn";
 
+export type TingViMascotVariant =
+  | "happy"
+  | "alarm"
+  | "sleepy"
+  | "bell"
+  | "king"
+  | "piggy";
+
 interface TingViMascotProps {
+  variant?: TingViMascotVariant;
   className?: string;
   animated?: boolean;
 }
 
 /**
- * Linh vật SVG TingVí: chiếc ví xanh tươi cười rạng rỡ với chiếc chuông vàng
- * và tia sáng "ting!" lấp lánh phía trên.
+ * Bộ Linh vật Chibi "Bé Ví TingVí" — nét vẽ bo tròn dày dễ thương,
+ * mắt long lanh có điểm sáng, má ửng hồng pastel và tay chân mũm mĩm.
+ * Hỗ trợ 6 biểu cảm: happy, alarm, sleepy, bell, king, piggy.
  */
 export function TingViMascot({
+  variant = "happy",
   className,
   animated = false,
 }: TingViMascotProps) {
+  const animClass = animated ? "animate-float" : "";
+
+  /* ================= 1. ALARM: Bé Ví hoảng hốt ôm đầu cầm loa nhỏ ================= */
+  if (variant === "alarm") {
+    return (
+      <svg
+        viewBox="0 0 132 128"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+        className={cn("select-none", animClass, className)}
+      >
+        {/* Sóng âm dễ thương */}
+        <path
+          d="M111 45L122 39M114 56H126M110 67L120 73"
+          stroke="#F43F5E"
+          strokeWidth="4.2"
+          strokeLinecap="round"
+        />
+        {/* Dấu chấm than đáng yêu */}
+        <path d="M58 12V24" stroke="#F43F5E" strokeWidth="4.8" strokeLinecap="round" />
+        <circle cx="58" cy="31.5" r="3" fill="#F43F5E" />
+
+        {/* Bóng mềm */}
+        <ellipse cx="58" cy="117" rx="34" ry="5.5" fill="#1E293B" fillOpacity="0.1" />
+
+        {/* Chân ngắn mũm mĩm */}
+        <rect x="38" y="96" width="12" height="15" rx="6" fill="#E11D48" stroke="#9F1239" strokeWidth="3.4" />
+        <rect x="66" y="96" width="12" height="15" rx="6" fill="#E11D48" stroke="#9F1239" strokeWidth="3.4" />
+
+        {/* Tay trái giơ lên ôm đầu */}
+        <path
+          d="M23 64C12 58 11 46 21 42"
+          stroke="#9F1239"
+          strokeWidth="11"
+          strokeLinecap="round"
+        />
+        <path
+          d="M23 64C12 58 11 46 21 42"
+          stroke="#FB7185"
+          strokeWidth="5"
+          strokeLinecap="round"
+        />
+
+        {/* Thân ví đỏ dâu pastel mũm mĩm */}
+        <rect x="21" y="42" width="74" height="60" rx="26" fill="#BE123C" />
+        <rect
+          x="18"
+          y="45"
+          width="78"
+          height="56"
+          rx="25"
+          fill="#FB7185"
+          stroke="#9F1239"
+          strokeWidth="3.8"
+        />
+        {/* Vệt sáng tròn trên trán */}
+        <ellipse cx="44" cy="54" rx="14" ry="4" fill="#FFE4E6" fillOpacity="0.7" />
+
+        {/* Loa mini cầm tay bên phải */}
+        <path
+          d="M86 58L107 45V69L86 63V58Z"
+          fill="#FDE047"
+          stroke="#B45309"
+          strokeWidth="3.4"
+          strokeLinejoin="round"
+        />
+        <rect x="81" y="55" width="9" height="11" rx="4" fill="#FB923C" stroke="#B45309" strokeWidth="2.8" />
+        <path d="M88 65L91 76" stroke="#B45309" strokeWidth="4.2" strokeLinecap="round" />
+
+        {/* Mắt tròn xoe long lanh */}
+        <circle cx="42" cy="70" r="7" fill="#FFFFFF" stroke="#1E293B" strokeWidth="3" />
+        <circle cx="43.5" cy="70" r="3.4" fill="#1E293B" />
+        <circle cx="44.8" cy="68.4" r="1.3" fill="#FFFFFF" />
+
+        <circle cx="66" cy="70" r="7" fill="#FFFFFF" stroke="#1E293B" strokeWidth="3" />
+        <circle cx="67.5" cy="70" r="3.4" fill="#1E293B" />
+        <circle cx="68.8" cy="68.4" r="1.3" fill="#FFFFFF" />
+
+        {/* Má ửng hồng */}
+        <ellipse cx="32" cy="79" rx="5.5" ry="3.2" fill="#FDA4AF" />
+        <ellipse cx="76" cy="79" rx="5.5" ry="3.2" fill="#FDA4AF" />
+
+        {/* Miệng chữ O nhỏ dễ thương */}
+        <ellipse cx="54" cy="84" rx="5.2" ry="6" fill="#881337" stroke="#1E293B" strokeWidth="3" />
+      </svg>
+    );
+  }
+
+  /* ================= 2. SLEEPY: Bé Ví đội mũ ngủ ôm gối (Dark Mode / Màu nền) ================= */
+  if (variant === "sleepy") {
+    return (
+      <svg
+        viewBox="0 0 128 128"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+        className={cn("select-none", animClass, className)}
+      >
+        {/* Chữ zZ dễ thương bay lên */}
+        <text x="90" y="34" fill="#A78BFA" fontSize="15" fontWeight="900">
+          z
+        </text>
+        <text x="102" y="23" fill="#C4B5FD" fontSize="19" fontWeight="900">
+          Z
+        </text>
+        <path
+          d="M24 27L26 32L31 34L26 36L24 41L22 36L17 34L22 32L24 27Z"
+          fill="#FDE047"
+        />
+
+        {/* Bóng mềm */}
+        <ellipse cx="64" cy="117" rx="35" ry="5.5" fill="#1E293B" fillOpacity="0.1" />
+
+        {/* Chân ngắn dễ thương */}
+        <rect x="43" y="97" width="12" height="14" rx="6" fill="#34D399" stroke="#065F46" strokeWidth="3.4" />
+        <rect x="73" y="97" width="12" height="14" rx="6" fill="#34D399" stroke="#065F46" strokeWidth="3.4" />
+
+        {/* Thân ví xanh bạc hà dịu */}
+        <rect x="27" y="45" width="74" height="58" rx="25" fill="#059669" />
+        <rect
+          x="24"
+          y="48"
+          width="78"
+          height="55"
+          rx="24"
+          fill="#34D399"
+          stroke="#065F46"
+          strokeWidth="3.8"
+        />
+
+        {/* Mũ ngủ tím oải hương nghiêng trên đầu */}
+        <path
+          d="M34 50C38 28 60 18 82 28C72 34 70 42 74 49L34 50Z"
+          fill="#8B5CF6"
+          stroke="#5B21B6"
+          strokeWidth="3.4"
+          strokeLinejoin="round"
+        />
+        <rect
+          x="30"
+          y="44"
+          width="48"
+          height="10"
+          rx="5"
+          fill="#EDE9FE"
+          stroke="#5B21B6"
+          strokeWidth="3"
+        />
+        {/* Cục bông trắng đầu mũ */}
+        <circle cx="85" cy="28" r="7.5" fill="#FFFDF9" stroke="#5B21B6" strokeWidth="3" />
+
+        {/* Mắt nhắm ngủ cong êm */}
+        <path
+          d="M44 73C46.5 76.5 51.5 76.5 54 73"
+          stroke="#1E293B"
+          strokeWidth="3.5"
+          strokeLinecap="round"
+        />
+        <path
+          d="M72 73C74.5 76.5 79.5 76.5 82 73"
+          stroke="#1E293B"
+          strokeWidth="3.5"
+          strokeLinecap="round"
+        />
+
+        {/* Má hồng pastel */}
+        <ellipse cx="38" cy="80" rx="6" ry="3.4" fill="#FDA4AF" fillOpacity="0.85" />
+        <ellipse cx="88" cy="80" rx="6" ry="3.4" fill="#FDA4AF" fillOpacity="0.85" />
+
+        {/* Miệng ngủ nhoẻn cười nhẹ */}
+        <path
+          d="M59 81C61 83.8 65 83.8 67 81"
+          stroke="#1E293B"
+          strokeWidth="3.2"
+          strokeLinecap="round"
+        />
+
+        {/* Chiếc gối kem sữa bé ôm trước bụng */}
+        <rect
+          x="45"
+          y="85"
+          width="38"
+          height="21"
+          rx="10"
+          fill="#FEF3C7"
+          stroke="#D97706"
+          strokeWidth="3.2"
+        />
+        {/* Hai bàn tay ngắn ôm gối */}
+        <circle cx="46" cy="94" r="6" fill="#34D399" stroke="#065F46" strokeWidth="3" />
+        <circle cx="82" cy="94" r="6" fill="#34D399" stroke="#065F46" strokeWidth="3" />
+      </svg>
+    );
+  }
+
+  /* ================= 3. BELL: Bé Ví ôm chuông vàng (Thẻ Giờ nhắc nhở) ================= */
+  if (variant === "bell") {
+    return (
+      <svg
+        viewBox="0 0 128 128"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+        className={cn("select-none", animClass, className)}
+      >
+        {/* Vệt rung leng keng hai bên */}
+        <path
+          d="M21 48C16 54 16 62 21 68M107 48C112 54 112 62 107 68"
+          stroke="#F59E0B"
+          strokeWidth="4"
+          strokeLinecap="round"
+        />
+        <path
+          d="M32 22L34.5 27.5L40 30L34.5 32.5L32 38L29.5 32.5L24 30L29.5 27.5L32 22Z"
+          fill="#FB7185"
+        />
+        <circle cx="96" cy="28" r="4" fill="#38BDF8" />
+
+        {/* Bóng mềm */}
+        <ellipse cx="64" cy="117" rx="35" ry="5.5" fill="#1E293B" fillOpacity="0.1" />
+
+        {/* Chân ngắn */}
+        <rect x="43" y="96" width="12" height="15" rx="6" fill="#10B981" stroke="#065F46" strokeWidth="3.4" />
+        <rect x="73" y="96" width="12" height="15" rx="6" fill="#10B981" stroke="#065F46" strokeWidth="3.4" />
+
+        {/* Thân ví xanh ngọc mũm mĩm */}
+        <rect x="27" y="38" width="74" height="62" rx="26" fill="#047857" />
+        <rect
+          x="24"
+          y="41"
+          width="78"
+          height="59"
+          rx="25"
+          fill="#10B981"
+          stroke="#065F46"
+          strokeWidth="3.8"
+        />
+        <ellipse cx="50" cy="50" rx="15" ry="4" fill="#A7F3D0" fillOpacity="0.65" />
+
+        {/* Quai cài hồng dâu */}
+        <rect
+          x="90"
+          y="58"
+          width="19"
+          height="17"
+          rx="8.5"
+          fill="#FB7185"
+          stroke="#9F1239"
+          strokeWidth="3.2"
+        />
+
+        {/* Đôi mắt long lanh */}
+        <circle cx="48" cy="64" r="5.6" fill="#1E293B" />
+        <circle cx="50" cy="62" r="2.1" fill="#FFFFFF" />
+        <circle cx="46.2" cy="65.8" r="1" fill="#FFFFFF" />
+
+        <circle cx="78" cy="64" r="5.6" fill="#1E293B" />
+        <circle cx="80" cy="62" r="2.1" fill="#FFFFFF" />
+        <circle cx="76.2" cy="65.8" r="1" fill="#FFFFFF" />
+
+        {/* Má hồng */}
+        <ellipse cx="38" cy="71" rx="5.8" ry="3.3" fill="#FDA4AF" fillOpacity="0.9" />
+        <ellipse cx="88" cy="71" rx="5.8" ry="3.3" fill="#FDA4AF" fillOpacity="0.9" />
+
+        {/* Miệng cười xinh */}
+        <path
+          d="M58 70C60.5 73.5 65.5 73.5 68 70"
+          stroke="#1E293B"
+          strokeWidth="3.3"
+          strokeLinecap="round"
+        />
+
+        {/* Chiếc chuông vàng to bé ôm trước ngực */}
+        <circle cx="63" cy="78" r="3.8" fill="#D97706" />
+        <path
+          d="M49 95C49 86.5 55.3 80 63 80C70.7 80 77 86.5 77 95V99H49V95Z"
+          fill="#FDE047"
+          stroke="#B45309"
+          strokeWidth="3.4"
+          strokeLinejoin="round"
+        />
+        <rect
+          x="45"
+          y="96.5"
+          width="36"
+          height="6.5"
+          rx="3.2"
+          fill="#F59E0B"
+          stroke="#92400E"
+          strokeWidth="2.8"
+        />
+        <circle cx="63" cy="105" r="3.8" fill="#D97706" />
+        {/* Tay ôm chuông */}
+        <circle cx="46" cy="91" r="6" fill="#10B981" stroke="#065F46" strokeWidth="3" />
+        <circle cx="80" cy="91" r="6" fill="#10B981" stroke="#065F46" strokeWidth="3" />
+      </svg>
+    );
+  }
+
+  /* ================= 4. KING: Bé Ví đội vương miện lấp lánh (Pro) ================= */
+  if (variant === "king") {
+    return (
+      <svg
+        viewBox="0 0 128 128"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+        className={cn("select-none", animClass, className)}
+      >
+        {/* Sao vàng & hồng lấp lánh */}
+        <path
+          d="M22 28L25 34L31 37L25 40L22 46L19 40L13 37L19 34L22 28Z"
+          fill="#FACC15"
+        />
+        <path
+          d="M107 24L109.5 29.5L115 32L109.5 34.5L107 40L104.5 34.5L99 32L104.5 29.5L107 24Z"
+          fill="#FB7185"
+        />
+
+        {/* Vương miện vàng lấp lánh */}
+        <path
+          d="M42 43L38 22L53 31L64 16L75 31L90 22L86 43H42Z"
+          fill="#FDE047"
+          stroke="#B45309"
+          strokeWidth="3.6"
+          strokeLinejoin="round"
+        />
+        <circle cx="64" cy="34" r="4" fill="#F43F5E" />
+        <circle cx="49" cy="36" r="2.8" fill="#38BDF8" />
+        <circle cx="79" cy="36" r="2.8" fill="#10B981" />
+
+        {/* Bóng mềm */}
+        <ellipse cx="64" cy="117" rx="35" ry="5.5" fill="#1E293B" fillOpacity="0.1" />
+
+        {/* Chân ngắn */}
+        <rect x="43" y="96" width="12" height="15" rx="6" fill="#10B981" stroke="#065F46" strokeWidth="3.4" />
+        <rect x="73" y="96" width="12" height="15" rx="6" fill="#10B981" stroke="#065F46" strokeWidth="3.4" />
+
+        {/* Tay trái giơ chào tự tin */}
+        <path d="M26 70C14 66 13 54 22 51" stroke="#065F46" strokeWidth="11" strokeLinecap="round" />
+        <path d="M26 70C14 66 13 54 22 51" stroke="#10B981" strokeWidth="5" strokeLinecap="round" />
+
+        {/* Thân ví xanh ngọc */}
+        <rect x="27" y="42" width="74" height="58" rx="25" fill="#047857" />
+        <rect
+          x="24"
+          y="45"
+          width="78"
+          height="55"
+          rx="24"
+          fill="#10B981"
+          stroke="#065F46"
+          strokeWidth="3.8"
+        />
+        <ellipse cx="50" cy="54" rx="15" ry="4" fill="#A7F3D0" fillOpacity="0.65" />
+
+        {/* Quai cài vàng sang chảnh */}
+        <rect
+          x="88"
+          y="63"
+          width="22"
+          height="19"
+          rx="9.5"
+          fill="#F59E0B"
+          stroke="#92400E"
+          strokeWidth="3.4"
+        />
+        <circle cx="98" cy="72.5" r="4" fill="#FEF9C3" />
+
+        {/* Đôi mắt lấp lánh siêu vui */}
+        <circle cx="48" cy="69" r="5.8" fill="#1E293B" />
+        <circle cx="50" cy="67" r="2.2" fill="#FFFFFF" />
+        <circle cx="46.2" cy="71" r="1.1" fill="#FDE047" />
+
+        <circle cx="76" cy="69" r="5.8" fill="#1E293B" />
+        <circle cx="78" cy="67" r="2.2" fill="#FFFFFF" />
+        <circle cx="74.2" cy="71" r="1.1" fill="#FDE047" />
+
+        {/* Má hồng */}
+        <ellipse cx="37" cy="77" rx="5.8" ry="3.3" fill="#FDA4AF" fillOpacity="0.9" />
+        <ellipse cx="87" cy="77" rx="5.8" ry="3.3" fill="#FDA4AF" fillOpacity="0.9" />
+
+        {/* Miệng cười tự hào */}
+        <path
+          d="M54 78C57 84 67 84 70 78"
+          stroke="#1E293B"
+          strokeWidth="3.6"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
+
+  /* ================= 5. PIGGY: Bé Ví ôm đồng xu vàng (Tiết kiệm / Nhóm) ================= */
+  if (variant === "piggy") {
+    return (
+      <svg
+        viewBox="0 0 128 128"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+        className={cn("select-none", animClass, className)}
+      >
+        {/* Sao nhỏ lấp lánh */}
+        <path
+          d="M25 25L27.5 30.5L33 33L27.5 35.5L25 41L22.5 35.5L17 33L22.5 30.5L25 25Z"
+          fill="#FACC15"
+        />
+        <circle cx="101" cy="30" r="4.5" fill="#F472B6" />
+
+        {/* Bóng mềm */}
+        <ellipse cx="64" cy="117" rx="35" ry="5.5" fill="#1E293B" fillOpacity="0.1" />
+
+        {/* Chân ngắn */}
+        <rect x="43" y="96" width="12" height="15" rx="6" fill="#10B981" stroke="#065F46" strokeWidth="3.4" />
+        <rect x="73" y="96" width="12" height="15" rx="6" fill="#10B981" stroke="#065F46" strokeWidth="3.4" />
+
+        {/* Thân ví xanh ngọc mũm mĩm */}
+        <rect x="27" y="38" width="74" height="62" rx="26" fill="#047857" />
+        <rect
+          x="24"
+          y="41"
+          width="78"
+          height="59"
+          rx="25"
+          fill="#10B981"
+          stroke="#065F46"
+          strokeWidth="3.8"
+        />
+        <ellipse cx="50" cy="50" rx="15" ry="4" fill="#A7F3D0" fillOpacity="0.65" />
+
+        {/* Mắt cười tít mắt hạnh phúc ^ ^ */}
+        <path
+          d="M42 64C44.5 59.5 50.5 59.5 53 64"
+          stroke="#1E293B"
+          strokeWidth="3.8"
+          strokeLinecap="round"
+        />
+        <path
+          d="M73 64C75.5 59.5 81.5 59.5 84 64"
+          stroke="#1E293B"
+          strokeWidth="3.8"
+          strokeLinecap="round"
+        />
+
+        {/* Má ửng hồng */}
+        <ellipse cx="37" cy="70" rx="6" ry="3.4" fill="#FDA4AF" fillOpacity="0.92" />
+        <ellipse cx="89" cy="70" rx="6" ry="3.4" fill="#FDA4AF" fillOpacity="0.92" />
+
+        {/* Miệng cười nhỏ xinh */}
+        <path
+          d="M58 69C60.5 72.5 65.5 72.5 68 69"
+          stroke="#1E293B"
+          strokeWidth="3.2"
+          strokeLinecap="round"
+        />
+
+        {/* Đồng xu vàng to ôm vào lòng */}
+        <circle cx="63" cy="91" r="16.5" fill="#FDE047" stroke="#B45309" strokeWidth="3.6" />
+        <circle cx="63" cy="91" r="11.5" fill="#FACC15" stroke="#D97706" strokeWidth="2" />
+        <text
+          x="63"
+          y="96.5"
+          textAnchor="middle"
+          fill="#92400E"
+          fontSize="16"
+          fontWeight="900"
+        >
+          ₫
+        </text>
+        {/* Hai bàn tay tròn ôm đồng xu */}
+        <circle cx="46" cy="90" r="6" fill="#10B981" stroke="#065F46" strokeWidth="3" />
+        <circle cx="80" cy="90" r="6" fill="#10B981" stroke="#065F46" strokeWidth="3" />
+      </svg>
+    );
+  }
+
+  /* ================= 6. HAPPY (mặc định): Bé Ví cười rạng rỡ giơ tay chào ================= */
   return (
     <svg
-      viewBox="0 0 120 120"
+      viewBox="0 0 128 128"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
-      className={cn(
-        "select-none",
-        animated && "animate-[tingvi-float_3.2s_ease-in-out_infinite]",
-        className
-      )}
+      className={cn("select-none", animClass, className)}
     >
-      {/* Tia sáng "ting!" hai bên chuông */}
+      {/* Tia sáng "ting!" ấm áp */}
       <path
-        d="M36 22L28 16M40 31L30 30M84 22L92 16M80 31L90 30"
+        d="M36 23L28 17M88 23L96 17M62 8V14"
         stroke="#F59E0B"
         strokeWidth="4.2"
         strokeLinecap="round"
       />
+      {/* Ngôi sao hồng dâu lấp lánh */}
       <path
-        d="M60 8V14"
-        stroke="#F59E0B"
-        strokeWidth="4.2"
-        strokeLinecap="round"
+        d="M21 38L23.5 43.5L29 46L23.5 48.5L21 54L18.5 48.5L13 46L18.5 43.5L21 38Z"
+        fill="#FB7185"
       />
 
-      {/* Ngôi sao nhỏ lấp lánh góc trái trên */}
+      {/* Chiếc chuông vàng nhỏ xinh trên đỉnh đầu */}
+      <circle cx="62" cy="19.5" r="4.2" fill="#F59E0B" />
       <path
-        d="M21 39L23 44L28 46L23 48L21 53L19 48L14 46L19 44L21 39Z"
-        fill="#EC4899"
-      />
-
-      {/* Chiếc chuông vàng "Ting" đội trên ví */}
-      <circle cx="60" cy="20" r="4.5" fill="#F59E0B" />
-      <path
-        d="M47 36C47 28.5 52.8 22.5 60 22.5C67.2 22.5 73 28.5 73 36V40H47V36Z"
-        fill="#FACC15"
+        d="M49 36C49 28.8 54.8 23 62 23C69.2 23 75 28.8 75 36V40H49V36Z"
+        fill="#FDE047"
         stroke="#D97706"
-        strokeWidth="3.2"
+        strokeWidth="3.4"
         strokeLinejoin="round"
       />
       <rect
-        x="43.5"
+        x="45.5"
         y="37.5"
         width="33"
         height="6"
         rx="3"
         fill="#F59E0B"
         stroke="#B45309"
-        strokeWidth="2.5"
-      />
-      {/* Điểm bóng sáng trên chuông */}
-      <path
-        d="M53.5 29.5C54.8 27.6 56.8 26.6 58.8 26.4"
-        stroke="#FEF9C3"
         strokeWidth="2.6"
-        strokeLinecap="round"
       />
 
-      {/* Bóng mềm dưới thân ví */}
-      <ellipse cx="60" cy="109" rx="34" ry="5.5" fill="#0F172A" fillOpacity="0.1" />
+      {/* Bóng mềm */}
+      <ellipse cx="62" cy="117" rx="34" ry="5.5" fill="#1E293B" fillOpacity="0.1" />
 
-      {/* Nắp sau của ví (tạo chiều sâu) */}
-      <rect
-        x="21"
-        y="43"
-        width="74"
-        height="58"
-        rx="20"
-        fill="#047857"
-      />
+      {/* Đôi chân ngắn mũm mĩm */}
+      <rect x="42" y="96" width="12" height="15" rx="6" fill="#10B981" stroke="#065F46" strokeWidth="3.4" />
+      <rect x="70" y="96" width="12" height="15" rx="6" fill="#10B981" stroke="#065F46" strokeWidth="3.4" />
 
-      {/* Thân ví chính màu xanh lá tươi nổi khối */}
+      {/* Tay trái giơ lên vẫy chào dễ thương */}
+      <path d="M24 72C12 68 11 56 20 53" stroke="#065F46" strokeWidth="11" strokeLinecap="round" />
+      <path d="M24 72C12 68 11 56 20 53" stroke="#10B981" strokeWidth="5" strokeLinecap="round" />
+
+      {/* Nắp sau ví */}
+      <rect x="25" y="43" width="74" height="58" rx="25" fill="#047857" />
+
+      {/* Thân ví Chibi xanh ngọc bo tròn mềm */}
       <rect
-        x="18"
-        y="47"
+        x="22"
+        y="46"
         width="78"
-        height="54"
-        rx="19"
+        height="55"
+        rx="24"
         fill="#10B981"
-        stroke="#047857"
-        strokeWidth="3.6"
+        stroke="#065F46"
+        strokeWidth="3.8"
       />
+      {/* Điểm bóng mềm đáng yêu trên đầu ví */}
+      <ellipse cx="48" cy="55" rx="15" ry="4" fill="#A7F3D0" fillOpacity="0.7" />
 
-      {/* Mảng sáng mềm phía trên thân ví */}
-      <path
-        d="M32 52.5H82C86.5 52.5 90 55.5 90.8 59.5C86 56.8 82.5 56 78 56H35C30 56 26.5 57.5 23.2 59.5C24 55.5 27.5 52.5 32 52.5Z"
-        fill="#6EE7B7"
-        fillOpacity="0.65"
-      />
-
-      {/* Đường chỉ khâu trang trí */}
-      <path
-        d="M30 94H82"
-        stroke="#059669"
-        strokeWidth="2.6"
-        strokeLinecap="round"
-        strokeDasharray="4 6"
-      />
-
-      {/* Quai cài ví màu hồng tím kiểu MoMo */}
+      {/* Quai cài hồng dâu pastel */}
       <rect
-        x="79"
-        y="65"
-        width="25"
-        height="20"
-        rx="10"
-        fill="#EC4899"
-        stroke="#9D174D"
+        x="85"
+        y="64"
+        width="23"
+        height="19"
+        rx="9.5"
+        fill="#FB7185"
+        stroke="#9F1239"
         strokeWidth="3.4"
       />
-      {/* Cúc tròn vàng trên quai ví */}
       <circle
-        cx="90"
-        cy="75"
-        r="4.5"
+        cx="95"
+        cy="73.5"
+        r="4.2"
         fill="#FEF08A"
         stroke="#CA8A04"
         strokeWidth="2"
       />
 
-      {/* Gương mặt cười tươi đáng yêu */}
-      {/* Mắt trái */}
-      <circle cx="43" cy="71" r="5" fill="#0F172A" />
-      <circle cx="44.8" cy="69.2" r="1.8" fill="#FFFFFF" />
+      {/* Đôi mắt Chibi long lanh 2 điểm sáng */}
+      <circle cx="46" cy="70" r="5.6" fill="#1E293B" />
+      <circle cx="48" cy="68" r="2.1" fill="#FFFFFF" />
+      <circle cx="44.2" cy="71.8" r="1" fill="#FFFFFF" />
 
-      {/* Mắt phải */}
-      <circle cx="67" cy="71" r="5" fill="#0F172A" />
-      <circle cx="68.8" cy="69.2" r="1.8" fill="#FFFFFF" />
+      <circle cx="72" cy="70" r="5.6" fill="#1E293B" />
+      <circle cx="74" cy="68" r="2.1" fill="#FFFFFF" />
+      <circle cx="70.2" cy="71.8" r="1" fill="#FFFFFF" />
 
-      {/* Má hồng */}
-      <ellipse cx="34.5" cy="78" rx="5.2" ry="3.2" fill="#FB7185" fillOpacity="0.7" />
-      <ellipse cx="75.5" cy="78" rx="5.2" ry="3.2" fill="#FB7185" fillOpacity="0.7" />
+      {/* Hai má ửng hồng pastel */}
+      <ellipse cx="36.5" cy="78" rx="5.8" ry="3.4" fill="#FDA4AF" fillOpacity="0.92" />
+      <ellipse cx="81.5" cy="78" rx="5.8" ry="3.4" fill="#FDA4AF" fillOpacity="0.92" />
 
-      {/* Miệng cười tươi */}
+      {/* Nụ cười tươi + lưỡi hồng nhỏ xíu */}
       <path
-        d="M48 79.5C50.2 84.5 59.8 84.5 62 79.5"
-        stroke="#0F172A"
+        d="M52 79C54.8 84.5 63.2 84.5 66 79"
+        stroke="#1E293B"
         strokeWidth="3.6"
         strokeLinecap="round"
       />
-      {/* Lưỡi hồng nhỏ xíu */}
       <path
-        d="M52.5 82.8C54.2 84.3 55.8 84.3 57.5 82.8"
+        d="M56.5 82.4C58.2 84 59.8 84 61.5 82.4"
         stroke="#FB7185"
         strokeWidth="2.4"
         strokeLinecap="round"
@@ -184,7 +641,7 @@ export function TingViLogo({
 
   return (
     <div className={cn("inline-flex items-center gap-2.5", className)}>
-      <div className="flex shrink-0 items-center justify-center rounded-2xl bg-emerald-50 p-1 ring-2 ring-emerald-200/80 dark:bg-emerald-950/50 dark:ring-emerald-800">
+      <div className="flex shrink-0 items-center justify-center rounded-2xl bg-[#E8FBF3] p-1 ring-2 ring-emerald-200/80 dark:bg-emerald-950/50 dark:ring-emerald-800">
         <TingViMascot className={mascotSize} />
       </div>
       <div className="leading-tight">
@@ -197,7 +654,7 @@ export function TingViLogo({
           Ting<span className="text-primary">Ví</span>
         </p>
         {showTagline && (
-          <p className="text-[11px] font-semibold text-muted-foreground">
+          <p className="text-[11px] font-bold text-muted-foreground">
             Nhắc kịp hạn, ví luôn an toàn
           </p>
         )}

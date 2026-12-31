@@ -10,11 +10,11 @@ import {
   Crown,
   KeyRound,
   Plus,
-  Users,
 } from "lucide-react";
 import type { GroupDTO } from "@/src/lib/groups";
 import { FREE_MAX_OWNED_GROUPS } from "@/src/lib/subscription";
 import { TingViEmptyIllustration } from "@/components/brand/tingvi-illustrations";
+import { TingViMascot } from "@/components/brand/tingvi-mascot";
 import { ProCrownBadge } from "@/components/pro/pro-badge";
 import { usePro } from "@/components/pro/pro-context";
 import { BillCardListSkeleton } from "@/components/shared/tingvi-skeletons";
@@ -125,10 +125,12 @@ export function GroupsManager() {
     <div className="space-y-5">
       {/* Header + 2 nút nổi khối chính */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-xl sm:text-2xl font-black tracking-tight flex items-center gap-2">
-          <Users className="size-6 text-pink-500" />
-          <span>Nhóm chung</span>
-        </h1>
+        <div className="flex items-center gap-2.5">
+          <TingViMascot variant="piggy" animated className="size-12 shrink-0" />
+          <h1 className="text-xl sm:text-2xl font-black tracking-tight">
+            Nhóm chung
+          </h1>
+        </div>
 
         <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
           <Button

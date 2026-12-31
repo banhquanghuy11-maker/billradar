@@ -27,9 +27,9 @@ const PRIVACY_SECTIONS = [
     accent: "text-emerald-600 dark:text-emerald-400",
     points: [
       "Thông tin tài khoản cơ bản: địa chỉ email, tên hiển thị và ảnh đại diện (nếu bạn đăng nhập bằng Google OAuth).",
-      "Dữ liệu chi tiêu do bạn tự nhập: danh sách khoản chi định kỳ, gói đăng ký, gói dùng thử (Free Trial), hạn mức ví tháng và lịch sử các lần bạn bấm \"Đã đóng\".",
+      "Dữ liệu chi tiêu do bạn tự nhập: danh sách khoản chi định kỳ, gói đăng ký, gói dùng thử, hạn mức ví tháng và lịch sử các lần bạn bấm \"Đã đóng\".",
       "Thông tin tạo mã VietQR (tùy chọn): mã ngân hàng, số tài khoản và tên chủ tài khoản do bạn chủ động điền để tạo ảnh QR chia tiền với bạn bè.",
-      "Cấu hình thông báo: khung giờ nhận chuông nhắc, trạng thái bật/tắt Email và khóa đăng ký Web Push của trình duyệt (khi bạn chủ động cho phép).",
+      "Cấu hình thông báo: giờ nhận chuông nhắc, trạng thái bật/tắt Email và thông báo trên thiết bị (khi bạn chủ động cho phép).",
     ],
   },
   {
@@ -58,8 +58,8 @@ const PRIVACY_SECTIONS = [
     accent: "text-amber-600 dark:text-amber-400",
     points: [
       "Hiển thị Trang chủ đếm ngược, thanh Cần đóng tháng này, lịch tháng và biểu đồ lịch sử chi tiêu cá nhân.",
-      "Gửi thông báo nhắc hạn tự động qua Web Push và/hoặc Email theo đúng khung giờ bạn lựa chọn.",
-      "Hỗ trợ tạo thẻ chia tiền VietQR và xuất file sao lưu CSV/JSON cho riêng bạn.",
+      "Gửi thông báo nhắc hạn tự động trên điện thoại và/hoặc Email theo đúng giờ bạn lựa chọn.",
+      "Hỗ trợ tạo thẻ chia tiền VietQR và tải bảng sao lưu cho riêng bạn.",
     ],
   },
   {
@@ -67,7 +67,7 @@ const PRIVACY_SECTIONS = [
     title: "5. Quyền kiểm soát & Xóa toàn bộ dữ liệu",
     accent: "text-rose-600 dark:text-rose-400",
     points: [
-      "Bạn có thể tải về toàn bộ dữ liệu cá nhân dưới dạng CSV hoặc JSON bất cứ lúc nào trong mục Cài đặt.",
+      "Bạn có thể tải về toàn bộ dữ liệu cá nhân bất cứ lúc nào trong mục Cài đặt.",
       "Bạn có toàn quyền xóa vĩnh viễn tài khoản cùng toàn bộ hóa đơn, lịch sử thanh toán, cấu hình VietQR và nhật ký thông báo ngay trong mục Cài đặt → Vùng nguy hiểm.",
       "Sau khi xác nhận xóa, dữ liệu sẽ bị gỡ hoàn toàn khỏi hệ thống và không thể khôi phục.",
     ],

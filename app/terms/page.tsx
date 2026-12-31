@@ -27,7 +27,7 @@ const TERMS_SECTIONS = [
     title: "1. Phạm vi cung cấp dịch vụ",
     accent: "text-emerald-600 dark:text-emerald-400",
     points: [
-      "TingVí là ứng dụng hỗ trợ cá nhân và nhóm bạn/ở ghép ghi chép lịch thanh toán định kỳ (tiền phòng, điện nước, 4G/Wifi, gói đăng ký), đếm ngược gói dùng thử (Free Trial) và chia tiền nhóm.",
+      "TingVí là ứng dụng hỗ trợ cá nhân và nhóm bạn/ở ghép ghi chép lịch thanh toán định kỳ (tiền phòng, điện nước, 4G/Wifi, gói đăng ký), đếm ngược gói dùng thử và chia tiền nhóm.",
       "TingVí không phải là ngân hàng, tổ chức trung gian thanh toán hay ví điện tử, và không tham gia trực tiếp vào bất kỳ giao dịch chuyển tiền nào.",
     ],
   },
@@ -52,7 +52,7 @@ const TERMS_SECTIONS = [
   },
   {
     icon: BellRing,
-    title: "4. Thông báo nhắc hạn (Web Push & Email)",
+    title: "4. Thông báo nhắc hạn (Điện thoại & Email)",
     accent: "text-sky-600 dark:text-sky-400",
     points: [
       "TingVí nỗ lực gửi thông báo nhắc hạn đúng khung giờ bạn chọn, tuy nhiên tốc độ và khả năng nhận thông báo có thể phụ thuộc vào kết nối mạng, cài đặt tiết kiệm pin của điện thoại, chính sách trình duyệt (đặc biệt trên iOS PWA) hoặc bộ lọc thư rác của hộp thư Email.",

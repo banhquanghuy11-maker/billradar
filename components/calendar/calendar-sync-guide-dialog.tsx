@@ -83,8 +83,8 @@ export function CalendarSyncGuideContent() {
             },
             {
               step: "2",
-              title: "Bấm \"Tải file lịch (.ics)\" → chọn Tải về / Xem",
-              body: "Chạm nút \"Xuất toàn bộ lịch (.ics)\" hoặc chọn tải file lịch trên từng khoản chi, sau đó bấm Xem / Tải về khi Safari hỏi.",
+              title: "Bấm \"Tải tệp lịch\" → chọn Tải về / Xem",
+              body: "Chạm nút \"Tải tệp lịch\" hoặc chọn tải trên từng khoản chi, sau đó bấm Xem / Tải về khi Safari hỏi.",
             },
             {
               step: "3",
@@ -126,10 +126,10 @@ export function CalendarSyncGuideContent() {
             </p>
           </div>
 
-          {/* Cách 2: Nhập toàn bộ nhiều khoản từ file .ics */}
+          {/* Cách 2: Nhập toàn bộ nhiều khoản từ tệp lịch */}
           <div className="rounded-2xl border-2 border-pink-200/80 bg-pink-50/45 p-3.5 space-y-2.5 dark:border-pink-900/60 dark:bg-pink-950/20">
             <p className="text-xs sm:text-sm font-black text-pink-700 dark:text-pink-300">
-              2. Nhập toàn bộ nhiều khoản từ file .ics
+              2. Nhập toàn bộ nhiều khoản từ tệp lịch
             </p>
 
             <div className="rounded-xl border bg-card p-3 space-y-1">
@@ -137,11 +137,7 @@ export function CalendarSyncGuideContent() {
                 • Nếu dùng điện thoại Samsung:
               </p>
               <p className="text-xs font-medium leading-relaxed text-muted-foreground">
-                Mở app <strong>File của bạn (My Files)</strong>, chạm vào tệp{" "}
-                <code className="rounded bg-muted px-1 py-0.5 text-[11px]">
-                  tingvi-lich-chi-tieu.ics
-                </code>{" "}
-                vừa tải → chọn mở bằng <strong>Samsung Calendar</strong> → bấm{" "}
+                Mở app <strong>File của bạn</strong>, chạm vào tệp lịch vừa tải → chọn mở bằng <strong>Samsung Calendar</strong> → bấm{" "}
                 <strong>Thêm tất cả</strong>.
               </p>
             </div>
@@ -151,11 +147,10 @@ export function CalendarSyncGuideContent() {
                 • Nếu dùng Google Calendar:
               </p>
               <p className="text-xs font-medium leading-relaxed text-muted-foreground">
-                App Google Calendar trên Android hiện chưa hỗ trợ mở trực tiếp file <code>.ics</code> — hãy mở{" "}
-                <strong>calendar.google.com</strong> trên <strong>Chrome</strong>{" "}
-                (bật chế độ <em>Trang web cho máy tính</em>), vào biểu tượng{" "}
-                <strong>Bánh răng (Cài đặt) → Nhập và xuất → Chọn tệp từ máy tính</strong>{" "}
-                rồi chọn tệp <code>.ics</code> vừa tải là lịch sẽ tự đồng bộ ngược về app điện thoại trong vài giây!
+                Mở <strong>calendar.google.com</strong> trên <strong>Chrome</strong>{" "}
+                (bật chế độ <em>Trang web cho máy tính</em>), vào{" "}
+                <strong>Cài đặt → Nhập và xuất → Chọn tệp từ máy tính</strong>{" "}
+                rồi chọn tệp lịch vừa tải là tự đồng bộ về điện thoại!
               </p>
             </div>
           </div>

@@ -219,7 +219,7 @@ export function PwaInstallGuide() {
             TingVí đã được cài trên máy!
           </AlertTitle>
           <AlertDescription className="text-xs font-semibold">
-            Bạn đang mở TingVí dưới dạng ứng dụng màn hình chính và có thể bật chuông nhắc Web Push trong Cài đặt.
+            Bạn đang mở TingVí từ màn hình chính và đã sẵn sàng bật chuông nhắc trong Cài đặt.
           </AlertDescription>
         </Alert>
       )}
@@ -312,7 +312,7 @@ export function PwaInstallGuide() {
               </p>
               <p className="text-xs font-medium text-muted-foreground">
                 Kéo nhẹ bảng menu lên và chạm dòng{" "}
-                <strong>Thêm vào MH chính (Add to Home Screen)</strong> có biểu tượng dấu <strong>+</strong>.
+                <strong>Thêm vào màn hình chính</strong> có biểu tượng dấu <strong>+</strong>.
               </p>
             </div>
           </div>
@@ -327,7 +327,7 @@ export function PwaInstallGuide() {
                 Bấm &ldquo;Thêm&rdquo; &amp; mở từ Màn hình chính
               </p>
               <p className="text-xs font-medium text-muted-foreground">
-                Bấm <strong>Thêm</strong> ở góc trên phải, sau đó mở <strong>TingVí</strong> từ biểu tượng ngoài màn hình chính để nhận thông báo đẩy Web Push.
+                Bấm <strong>Thêm</strong> ở góc trên phải, sau đó mở <strong>TingVí</strong> từ biểu tượng ngoài màn hình chính để nhận chuông nhắc.
               </p>
             </div>
           </div>

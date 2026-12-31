@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   AlertCircle,
   CalendarSync,
-  CheckCircle2,
   Crown,
   Plus,
 } from "lucide-react";
@@ -25,6 +24,7 @@ import {
   TingViRelaxIllustration,
   type WalletMood,
 } from "@/components/brand/tingvi-illustrations";
+import { triggerSparkleBurst } from "@/components/brand/sparkle-burst";
 import { TingViMascot } from "@/components/brand/tingvi-mascot";
 import { CalendarSyncSheet } from "@/components/calendar/calendar-sync-sheet";
 import { BillCard } from "@/components/items/bill-card";
@@ -405,6 +405,9 @@ export function RadarDashboard() {
             : row
         )
       );
+      if (data.contributed) {
+        triggerSparkleBurst();
+      }
       showToast(
         data.message ||
           (data.contributed
@@ -600,12 +603,13 @@ export function RadarDashboard() {
       </div>
 
       {toastMessage && (
-        <Alert className="rounded-2xl border-2 border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
-          <CheckCircle2 className="size-4 text-emerald-600" />
-          <AlertDescription className="text-xs font-bold">
-            {toastMessage}
-          </AlertDescription>
-        </Alert>
+        <div
+          role="status"
+          className="flex items-center gap-2.5 rounded-2xl border-2 border-emerald-200 bg-[#E8FBF3] px-3.5 py-2.5 text-emerald-950 shadow-xs dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-100"
+        >
+          <TingViMascot variant="happy" className="size-8 shrink-0" />
+          <p className="text-xs font-extrabold leading-snug">{toastMessage}</p>
+        </div>
       )}
 
       {errorMessage && (

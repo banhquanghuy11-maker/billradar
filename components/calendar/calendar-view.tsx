@@ -37,6 +37,7 @@ import {
   parseISODate,
 } from "@/src/lib/billing-date";
 import { buildIcsCalendar, triggerIcsDownload } from "@/src/lib/ics";
+import { TingViMascot } from "@/components/brand/tingvi-mascot";
 import { AddToCalendarMenu } from "@/components/calendar/add-to-calendar-menu";
 import { CalendarSyncGuideDialog } from "@/components/calendar/calendar-sync-guide-dialog";
 import { CalendarSyncSheet } from "@/components/calendar/calendar-sync-sheet";
@@ -213,7 +214,7 @@ export function CalendarView() {
     }
     const activeItems = items.filter((it) => it.status === "active");
     if (activeItems.length === 0) {
-      showToast("Chưa có khoản chi đang hoạt động nào để xuất file lịch (.ics).");
+      showToast("Chưa có khoản chi đang hoạt động nào để tải tệp lịch.");
       return;
     }
     const ics = buildIcsCalendar(activeItems, {
@@ -221,7 +222,7 @@ export function CalendarView() {
     });
     triggerIcsDownload(ics, "tingvi-lich-chi-tieu.ics");
     showToast(
-      `Đã tải tingvi-lich-chi-tieu.ics (${activeItems.length} khoản) — mở tệp để thêm vào lịch điện thoại!`
+      `Đã tải tệp lịch (${activeItems.length} khoản) — mở tệp để thêm vào lịch điện thoại!`
     );
   }
 
@@ -292,9 +293,12 @@ export function CalendarView() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-xl sm:text-2xl font-black tracking-tight">
-        {activeTab === "history" ? "Thống kê" : "Lịch"}
-      </h1>
+      <div className="flex items-center gap-2.5">
+        <TingViMascot variant="happy" animated className="size-11 shrink-0" />
+        <h1 className="text-xl sm:text-2xl font-black tracking-tight">
+          {activeTab === "history" ? "Thống kê" : "Lịch"}
+        </h1>
+      </div>
 
       {/* Thẻ nổi bật Đồng bộ Lịch điện thoại ngay đầu tab Lịch */}
       <button
@@ -446,7 +450,7 @@ export function CalendarView() {
                 onClick={handleExportAllIcs}
               >
                 <Download className="size-3.5 text-emerald-600" />
-                Xuất toàn bộ lịch (.ics)
+                Tải tệp lịch
                 {!isPro && <ProCrownBadge size="xs" />}
               </Button>
               <Button
