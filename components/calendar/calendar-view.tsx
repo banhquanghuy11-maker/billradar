@@ -324,7 +324,7 @@ export function CalendarView() {
             </div>
             <p className="truncate text-xs font-semibold text-muted-foreground">
               {isPro
-                ? "Xuất file .ics hoặc mở nhanh Google Calendar 1 chạm"
+                ? "Đăng ký lịch 1 chạm — tự cập nhật & nhắc trên điện thoại"
                 : "Đưa lịch hóa đơn vào iPhone & Android — từ 5.000đ"}
             </p>
           </div>

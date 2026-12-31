@@ -215,6 +215,92 @@ export function buildSingleItemIcs(
 }
 
 /**
+ * Sinh nội dung RFC 5545 `.ics` chuẩn cho Feed Lịch đăng ký tự động (Apple Calendar webcal:// & Google Calendar):
+ * - Gắn `X-WR-CALNAME:TingVí`, `X-WR-TIMEZONE:Asia/Ho_Chi_Minh`, `REFRESH-INTERVAL;VALUE=DURATION:PT6H`, `X-PUBLISHED-TTL:PT6H`.
+ * - Mỗi khoản chi có `UID` ổn định, `SUMMARY` dạng `[TingVí] Tên khoản · Số tiền`, `RRULE` chuẩn chu kỳ,
+ *   kèm 2 `VALARM`: nhắc trước 1 ngày (`-P1D`) và đúng 8h sáng ngày đến hạn (`-PT0M`).
+ */
+export function buildCalendarFeedIcs(
+  items: IcsExportItem[],
+  options: IcsBuildOptions = {}
+): string {
+  const reminderHour =
+    typeof options.reminderHour === "number" &&
+    Number.isInteger(options.reminderHour) &&
+    options.reminderHour >= 0 &&
+    options.reminderHour <= 23
+      ? options.reminderHour
+      : DEFAULT_REMINDER_HOUR;
+  const stamp = formatUtcStamp(options.now ?? new Date());
+
+  const lines: string[] = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//TingVi//CalendarFeed//VI",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    "X-WR-CALNAME:TingVí",
+    "X-WR-TIMEZONE:Asia/Ho_Chi_Minh",
+    "REFRESH-INTERVAL;VALUE=DURATION:PT6H",
+    "X-PUBLISHED-TTL:PT6H",
+    "BEGIN:VTIMEZONE",
+    "TZID:Asia/Ho_Chi_Minh",
+    "BEGIN:STANDARD",
+    "TZOFFSETFROM:+0700",
+    "TZOFFSETTO:+0700",
+    "TZNAME:+07",
+    "DTSTART:19700101T000000",
+    "END:STANDARD",
+    "END:VTIMEZONE",
+  ];
+
+  for (const item of items) {
+    if (item.status && item.status !== "active") continue;
+
+    const dueDate = options.overrideDueDate ?? item.next_due_date;
+    const myShare = calculateMyShare(item.amount, item.split_count);
+    const summaryPrefix = item.group_name?.trim()
+      ? `[TingVí · ${item.group_name.trim()}]`
+      : "[TingVí]";
+    const summary =
+      item.item_type === "trial"
+        ? `${summaryPrefix} Hết hạn dùng thử ${item.name} · ${formatVND(myShare)}`
+        : `${summaryPrefix} ${item.name} · ${formatVND(myShare)}`;
+    const description = buildEventDescription(item, myShare);
+    const rrule = buildRRuleForItem(item);
+    const dtStart = formatDateTimeLocal(dueDate, reminderHour, 0);
+    const dtEnd = formatDateTimeLocal(dueDate, reminderHour, 30);
+
+    lines.push("BEGIN:VEVENT");
+    lines.push(`UID:tingvi-item-${item.id}@tingvi.app`);
+    lines.push(`DTSTAMP:${stamp}`);
+    lines.push(`DTSTART;TZID=Asia/Ho_Chi_Minh:${dtStart}`);
+    lines.push(`DTEND;TZID=Asia/Ho_Chi_Minh:${dtEnd}`);
+    lines.push(`SUMMARY:${escapeIcsValue(summary)}`);
+    lines.push(`DESCRIPTION:${escapeIcsValue(description)}`);
+    if (rrule) {
+      lines.push(`RRULE:${rrule}`);
+    }
+    // Báo thức 1: Nhắc trước 1 ngày
+    lines.push("BEGIN:VALARM");
+    lines.push("ACTION:DISPLAY");
+    lines.push(`DESCRIPTION:${escapeIcsValue(`Ngày mai đến hạn: ${item.name} (${formatVND(myShare)})`)}`);
+    lines.push("TRIGGER:-P1D");
+    lines.push("END:VALARM");
+    // Báo thức 2: Nhắc đúng giờ sáng (mặc định 08:00) ngày đến hạn
+    lines.push("BEGIN:VALARM");
+    lines.push("ACTION:DISPLAY");
+    lines.push(`DESCRIPTION:${escapeIcsValue(summary)}`);
+    lines.push("TRIGGER:-PT0M");
+    lines.push("END:VALARM");
+    lines.push("END:VEVENT");
+  }
+
+  lines.push("END:VCALENDAR");
+  return `${lines.join("\r\n")}\r\n`;
+}
+
+/**
  * Tạo đường dẫn mở nhanh Google Calendar 1 chạm (rất tiện cho người dùng Android / Desktop).
  */
 export function buildGoogleCalendarUrl(

@@ -1,9 +1,15 @@
 import { NextResponse } from "next/server";
 import type { User } from "@supabase/supabase-js";
-import { requireAdmin } from "@/lib/auth/admin";
+import { isAdminEmail, parseAdminEmails, requireAdmin } from "@/lib/auth/admin";
+import { getEmailAppUrl } from "@/lib/app-url";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isEmailConfigured } from "@/lib/notifications/email";
 import { isWebPushConfigured } from "@/lib/notifications/push";
+import {
+  getRecentBankNotifyLogs,
+  type BankNotifyLogEntry,
+} from "@/lib/webhooks/macrodroid";
+import { isAdminActionSecretConfigured } from "@/src/lib/admin-action-token";
 import {
   getProPlan,
   isUserPro,
@@ -213,6 +219,7 @@ export async function GET() {
           push_devices_count: pushDevicesByUser.get(u.id) ?? 0,
           has_vietqr: hasVietQR,
           is_pro: isPro,
+          is_admin: isAdminEmail(email),
           pro_expires_at: profile?.pro_expires_at ?? null,
         };
       })
@@ -307,6 +314,39 @@ export async function GET() {
 
     const proMembersCount = usersList.filter((u) => u.is_pro).length;
 
+    // Kết hợp log MacroDroid gần nhất (trong bộ nhớ server) + lịch sử đơn tự duyệt MacroDroid/Giả lập VCB
+    const memoryLogs = getRecentBankNotifyLogs(10);
+    const seenOrderIds = new Set(
+      memoryLogs.map((entry) => entry.order_id).filter((id): id is string => Boolean(id))
+    );
+    const historicalAutoLogs: BankNotifyLogEntry[] = formattedProOrders
+      .filter(
+        (o) =>
+          o.status === "approved" &&
+          o.admin_note &&
+          /macrodroid|giả lập vcb|tự động duyệt/i.test(o.admin_note) &&
+          !seenOrderIds.has(o.id)
+      )
+      .slice(0, 10)
+      .map((o) => ({
+        id: `order-${o.id}`,
+        created_at: o.approved_at || o.updated_at || o.created_at,
+        source: "order_history" as const,
+        status: "matched" as const,
+        amount: o.amount,
+        transfer_code: o.transfer_code,
+        order_id: o.id,
+        raw_preview: o.admin_note || "",
+        message: `${o.plan_name} · ${o.user_email}`,
+      }));
+
+    const bankNotifyLogs = [...memoryLogs, ...historicalAutoLogs]
+      .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+      .slice(0, 10);
+
+    const feedbackInboxEmail =
+      parseAdminEmails()[0] || process.env.GMAIL_USER?.trim() || null;
+
     return NextResponse.json({
       kpis: {
         total_users: totalUsers,
@@ -328,11 +368,16 @@ export async function GET() {
       },
       users: usersList,
       pro_orders: formattedProOrders,
+      bank_notify_logs: bankNotifyLogs,
+      feedback_inbox_email: feedbackInboxEmail,
+      email_base_url: getEmailAppUrl(),
       system_status: {
         supabase_db: dbHealthy,
         vapid_push: isWebPushConfigured(),
         gmail_smtp: isEmailConfigured(),
         cron_secret: Boolean(process.env.CRON_SECRET?.trim()),
+        macrodroid: Boolean(process.env.MACRODROID_WEBHOOK_SECRET?.trim()),
+        quick_action: isAdminActionSecretConfigured(),
       },
       recent_logs: formattedLogs,
       generated_at: new Date().toISOString(),
