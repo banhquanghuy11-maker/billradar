@@ -1,3 +1,4 @@
+import { getEmailAppUrl } from "@/lib/app-url";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   isEmailConfigured,
@@ -29,6 +30,7 @@ export interface RemindersRunResult {
   today: string;
   current_hour_vn: number;
   forced: boolean;
+  emailBaseUrl: string;
   scanned: number;
   matched: number;
   skipped_hour: number;
@@ -64,10 +66,11 @@ export async function runRemindersJob(
   const now = new Date();
   const today = getTodayInHoChiMinh(now);
   const currentHourVn = getCurrentHourInHoChiMinh(now);
-  const appUrl =
-    process.env.NEXT_PUBLIC_APP_URL?.trim() ||
-    process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
-    "http://localhost:3000";
+  const emailBaseUrl = getEmailAppUrl();
+
+  console.info(
+    `[reminders] Running job: today=${today}, hour_vn=${currentHourVn}, force=${force}, emailBaseUrl=${emailBaseUrl}`
+  );
 
   const { data: activeItems, error: itemsError } = await admin
     .from("recurring_items")
@@ -94,6 +97,7 @@ export async function runRemindersJob(
       today,
       current_hour_vn: currentHourVn,
       forced: force,
+      emailBaseUrl,
       scanned: items.length,
       matched: 0,
       skipped_hour: 0,
@@ -373,7 +377,7 @@ export async function runRemindersJob(
             const result = await sendWebPush(sub, {
               title: pushTitle,
               body: pushBody,
-              url: "/",
+              url: emailBaseUrl,
               tag: `tingvi-${item.id}-${targetUserId}-${item.next_due_date}-${daysLeft}`,
             });
 
@@ -440,7 +444,7 @@ export async function runRemindersJob(
                 daysLeft,
                 paymentSource: item.payment_source,
                 cancelUrl: item.cancel_url,
-                appUrl,
+                appUrl: emailBaseUrl,
               });
 
               if (slot.logId) {
@@ -477,6 +481,7 @@ export async function runRemindersJob(
     today,
     current_hour_vn: currentHourVn,
     forced: force,
+    emailBaseUrl,
     scanned: items.length,
     matched: matched.length,
     skipped_hour: skippedHour,

@@ -1,5 +1,6 @@
 import nodemailer from "nodemailer";
 import type { ItemType } from "@/types/database";
+import { getEmailAppUrl, normalizeAppUrl } from "@/lib/app-url";
 import { parseAdminEmails } from "@/lib/auth/admin";
 import {
   DEFAULT_TIMEZONE,
@@ -42,7 +43,7 @@ export interface ReminderEmailParams {
   daysLeft: number;
   paymentSource?: string | null;
   cancelUrl?: string | null;
-  appUrl: string;
+  appUrl?: string;
 }
 
 export async function sendReminderEmail(
@@ -85,7 +86,9 @@ export async function sendReminderEmail(
   const safeSource = params.paymentSource
     ? escapeHtml(params.paymentSource)
     : "Chưa cập nhật";
-  const safeAppUrl = escapeHtml(params.appUrl);
+  const resolvedAppUrl =
+    (params.appUrl ? normalizeAppUrl(params.appUrl) : null) ?? getEmailAppUrl();
+  const safeAppUrl = escapeHtml(resolvedAppUrl);
   const safeCancelUrl = params.cancelUrl ? escapeHtml(params.cancelUrl) : null;
 
   const html = `

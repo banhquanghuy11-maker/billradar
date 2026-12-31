@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getEmailAppUrl } from "@/lib/app-url";
 import { createClient } from "@/lib/supabase/server";
 import { isWebPushConfigured, sendWebPush } from "@/lib/notifications/push";
 import {
@@ -80,6 +81,7 @@ export async function POST(request: Request) {
       );
     }
 
+    const emailBaseUrl = getEmailAppUrl();
     let sent = 0;
     let failed = 0;
     let cleaned = 0;
@@ -89,7 +91,7 @@ export async function POST(request: Request) {
       const result = await sendWebPush(sub, {
         title: "TingVí — Thông báo thử nghiệm",
         body: "Thông báo đẩy đã hoạt động! Bạn sẽ nhận cảnh báo sớm trước khi đến hạn đóng tiền hoặc hết Free Trial.",
-        url: "/",
+        url: emailBaseUrl,
         tag: "tingvi-test",
       });
 
@@ -128,6 +130,7 @@ export async function POST(request: Request) {
       sent,
       failed,
       cleaned,
+      emailBaseUrl,
       message: `Đã gửi thông báo thử tới ${sent} thiết bị.`,
     });
   } catch (err) {

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist_Mono, Nunito } from "next/font/google";
+import { getSiteMetadataUrl } from "@/lib/app-url";
 import { OfflineBanner } from "@/components/pwa/offline-banner";
 import { PwaRegister } from "@/components/pwa/pwa-register";
 import "./globals.css";
@@ -18,23 +19,8 @@ const geistMono = Geist_Mono({
 });
 
 function resolveMetadataBase(): URL {
-  const candidate =
-    process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
-    (process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim()
-      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim()}`
-      : null) ||
-    (process.env.VERCEL_URL?.trim()
-      ? `https://${process.env.VERCEL_URL.trim()}`
-      : null) ||
-    process.env.NEXT_PUBLIC_APP_URL?.trim() ||
-    "http://localhost:3000";
-
-  const normalized = /^https?:\/\//i.test(candidate)
-    ? candidate
-    : `https://${candidate}`;
-
   try {
-    return new URL(normalized);
+    return new URL(getSiteMetadataUrl());
   } catch {
     return new URL("http://localhost:3000");
   }

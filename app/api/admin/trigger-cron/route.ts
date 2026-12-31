@@ -26,9 +26,13 @@ export async function POST(request: Request) {
     const force = forceParam === "false" ? false : true;
 
     const result = await runRemindersJob({ force });
+    console.info(
+      `[POST /api/admin/trigger-cron] Done (emailBaseUrl=${result.emailBaseUrl}, email_sent=${result.email_sent}, push_sent=${result.push_sent})`
+    );
     return NextResponse.json({
       ok: true,
       triggered_at: new Date().toISOString(),
+      emailBaseUrl: result.emailBaseUrl,
       result,
     });
   } catch (err) {

@@ -1,4 +1,5 @@
 import { sendNotification } from "web-push";
+import { getEmailAppUrl } from "@/lib/app-url";
 
 export interface PushPayload {
   title: string;
@@ -61,7 +62,7 @@ export async function sendWebPush(
       JSON.stringify({
         icon: "/icons/icon-192.png",
         badge: "/icons/icon-192.png",
-        url: "/",
+        url: getEmailAppUrl(),
         ...payload,
       }),
       {

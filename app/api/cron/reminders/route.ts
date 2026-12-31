@@ -50,6 +50,9 @@ export async function POST(request: Request) {
     const { searchParams } = new URL(request.url);
     const force = searchParams.get("force") === "true";
     const result = await runRemindersJob({ force });
+    console.info(
+      `[POST /api/cron/reminders] Done (emailBaseUrl=${result.emailBaseUrl}, email_sent=${result.email_sent}, push_sent=${result.push_sent})`
+    );
     return NextResponse.json(result);
   } catch (err) {
     console.error("[POST /api/cron/reminders] Error:", err);

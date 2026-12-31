@@ -53,14 +53,15 @@ self.addEventListener("notificationclick", (event) => {
 
   const rawUrl =
     (event.notification.data && event.notification.data.url) || "/";
-  const targetUrl = new URL(rawUrl, self.location.origin).href;
+  const parsedTarget = new URL(rawUrl, self.location.origin);
+  const targetUrl = parsedTarget.href;
 
   event.waitUntil(
     self.clients
       .matchAll({ type: "window", includeUncontrolled: true })
       .then((clientList) => {
         for (const client of clientList) {
-          if (client.url.startsWith(self.location.origin) && "focus" in client) {
+          if (client.url.startsWith(parsedTarget.origin) && "focus" in client) {
             if ("navigate" in client && client.url !== targetUrl) {
               return client.navigate(targetUrl).then(() => client.focus());
             }

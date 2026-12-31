@@ -103,6 +103,7 @@ interface CronTriggerResult {
   today: string;
   current_hour_vn?: number;
   forced?: boolean;
+  emailBaseUrl?: string;
   scanned: number;
   matched: number;
   skipped_hour?: number;
@@ -863,6 +864,11 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
                     <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-slate-800 dark:bg-slate-800 dark:text-slate-200">
                       Bỏ qua trùng: {cronResult.skipped_duplicate}
                     </span>
+                    {cronResult.emailBaseUrl && (
+                      <span className="rounded-full bg-white/80 px-2.5 py-0.5 border border-emerald-200 dark:bg-slate-900 break-all">
+                        Link mở app: {cronResult.emailBaseUrl}
+                      </span>
+                    )}
                     {cronResult.failed > 0 && (
                       <span className="rounded-full bg-rose-500 px-2.5 py-0.5 text-white">
                         Lỗi: {cronResult.failed}
