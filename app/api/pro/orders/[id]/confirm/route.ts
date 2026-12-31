@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getEmailAppUrl } from "@/lib/app-url";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendProOrderAdminNotificationEmail } from "@/lib/notifications/email";
@@ -6,6 +7,7 @@ import {
   checkUserAndIpRateLimit,
   RATE_LIMIT_MESSAGE_VI,
 } from "@/lib/security/rate-limit";
+import { signAdminOrderToken } from "@/src/lib/admin-action-token";
 import {
   buildProPaymentVietQRUrl,
   getProPaymentConfig,
@@ -183,6 +185,28 @@ export async function POST(
         ? user.user_metadata.full_name.trim()
         : null);
 
+    // Sinh 2 link Duyệt / Từ chối nhanh có chữ ký HMAC-SHA256 (hiệu lực 72 giờ)
+    let approveUrl: string | null = null;
+    let rejectUrl: string | null = null;
+    try {
+      const baseUrl = getEmailAppUrl();
+      const approveToken = signAdminOrderToken({
+        orderId: updated.id,
+        action: "approve",
+      });
+      const rejectToken = signAdminOrderToken({
+        orderId: updated.id,
+        action: "reject",
+      });
+      approveUrl = `${baseUrl}/pro/quick-action?token=${encodeURIComponent(approveToken)}`;
+      rejectUrl = `${baseUrl}/pro/quick-action?token=${encodeURIComponent(rejectToken)}`;
+    } catch (signErr) {
+      console.warn(
+        "[POST /api/pro/orders/[id]/confirm] Không thể ký link Duyệt nhanh (thiếu ADMIN_ACTION_SECRET / CRON_SECRET):",
+        signErr instanceof Error ? signErr.message : signErr
+      );
+    }
+
     // Gửi email thông báo cho Admin qua Gmail SMTP (không làm hỏng luồng nếu SMTP chưa cấu hình)
     const mailResult = await sendProOrderAdminNotificationEmail({
       orderId: updated.id,
@@ -191,6 +215,8 @@ export async function POST(
       transferCode: updated.transfer_code,
       buyerName,
       buyerEmail: user.email ?? "khong-ro@tingvi.app",
+      approveUrl,
+      rejectUrl,
     });
 
     if (!mailResult.ok) {

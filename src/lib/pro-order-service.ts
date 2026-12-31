@@ -1,0 +1,248 @@
+import { createAdminClient } from "@/lib/supabase/admin";
+import { sendProApprovedUserEmail } from "@/lib/notifications/email";
+import {
+  computeNextProExpiry,
+  formatProExpiryDateVn,
+  getProPlan,
+} from "@/src/lib/subscription";
+import type { Database } from "@/types/database";
+
+type AdminSupabaseClient = ReturnType<typeof createAdminClient>;
+type ProOrderRow = Database["public"]["Tables"]["pro_orders"]["Row"];
+
+const PROCESSABLE_STATUSES = ["pending", "confirmed_by_user"];
+
+export const DEFAULT_REJECT_NOTE = "Chưa nhận được chuyển khoản";
+
+export type ProOrderActionResult =
+  | {
+      ok: true;
+      action: "approve";
+      order: ProOrderRow;
+      planName: string;
+      proExpiresAt: string;
+      emailSent: boolean;
+      message: string;
+    }
+  | {
+      ok: true;
+      action: "reject";
+      order: ProOrderRow;
+      message: string;
+    }
+  | {
+      ok: false;
+      code: "not_found" | "already_processed" | "db_error";
+      status: number;
+      order?: ProOrderRow | null;
+      message: string;
+    };
+
+async function loadOrder(
+  admin: AdminSupabaseClient,
+  orderId: string
+): Promise<ProOrderRow | null> {
+  const { data } = await admin
+    .from("pro_orders")
+    .select("*")
+    .eq("id", orderId)
+    .maybeSingle();
+  return data ?? null;
+}
+
+async function buildNotProcessableResult(
+  admin: AdminSupabaseClient,
+  orderId: string
+): Promise<ProOrderActionResult> {
+  const current = await loadOrder(admin, orderId);
+  if (!current) {
+    return {
+      ok: false,
+      code: "not_found",
+      status: 404,
+      order: null,
+      message: "Không tìm thấy đơn nâng cấp TingVí Pro.",
+    };
+  }
+  return {
+    ok: false,
+    code: "already_processed",
+    status: 409,
+    order: current,
+    message:
+      current.status === "approved"
+        ? "Đơn này đã được duyệt kích hoạt Pro trước đó rồi."
+        : current.status === "rejected"
+          ? "Đơn này đã bị từ chối trước đó rồi."
+          : "Đơn này đã được xử lý trước đó.",
+  };
+}
+
+/**
+ * Duyệt đơn TingVí Pro (dùng chung cho /admin và Duyệt nhanh từ Gmail).
+ * UPDATE nguyên tử chỉ khi status đang là pending / confirmed_by_user — mỗi đơn chỉ được duyệt đúng 1 lần.
+ */
+export async function approveProOrder(
+  admin: AdminSupabaseClient,
+  orderId: string,
+  options: { note?: string | null; now?: Date } = {}
+): Promise<ProOrderActionResult> {
+  const now = options.now ?? new Date();
+  const nowIso = now.toISOString();
+
+  const { data: claimedRows, error: claimError } = await admin
+    .from("pro_orders")
+    .update({
+      status: "approved",
+      approved_at: nowIso,
+      admin_note: options.note?.trim() || null,
+      updated_at: nowIso,
+    })
+    .eq("id", orderId)
+    .in("status", PROCESSABLE_STATUSES)
+    .select("*");
+
+  if (claimError) {
+    return {
+      ok: false,
+      code: "db_error",
+      status: 500,
+      message: `Không thể cập nhật đơn: ${claimError.message}`,
+    };
+  }
+
+  const order = claimedRows?.[0];
+  if (!order) {
+    return buildNotProcessableResult(admin, orderId);
+  }
+
+  const plan = getProPlan(order.plan_code);
+  const durationDays = plan?.durationDays ?? 30;
+  const planName = plan?.name ?? order.plan_code;
+
+  const [profileRes, authUserRes] = await Promise.all([
+    admin
+      .from("profiles")
+      .select("id, display_name, full_name, pro_expires_at")
+      .eq("id", order.user_id)
+      .maybeSingle(),
+    admin.auth.admin.getUserById(order.user_id),
+  ]);
+
+  // Cộng thêm thời hạn tính từ mốc lớn hơn giữa now() và pro_expires_at hiện tại
+  const nextExpiryIso = computeNextProExpiry(
+    profileRes.data?.pro_expires_at,
+    durationDays,
+    now
+  );
+
+  const { error: profileError } = await admin.from("profiles").upsert(
+    {
+      id: order.user_id,
+      plan: "pro",
+      pro_expires_at: nextExpiryIso,
+      updated_at: nowIso,
+    },
+    { onConflict: "id" }
+  );
+
+  if (profileError) {
+    // Hoàn tác trạng thái đơn để Admin có thể duyệt lại
+    await admin
+      .from("pro_orders")
+      .update({
+        status: "confirmed_by_user",
+        approved_at: null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", order.id);
+
+    return {
+      ok: false,
+      code: "db_error",
+      status: 500,
+      message: `Không thể nâng cấp tài khoản Pro: ${profileError.message}`,
+    };
+  }
+
+  let emailSent = false;
+  try {
+    const buyerEmail = authUserRes.data.user?.email ?? null;
+    if (buyerEmail) {
+      const buyerName =
+        profileRes.data?.display_name?.trim() ||
+        profileRes.data?.full_name?.trim() ||
+        (typeof authUserRes.data.user?.user_metadata?.full_name === "string"
+          ? authUserRes.data.user.user_metadata.full_name.trim()
+          : null);
+
+      const mailRes = await sendProApprovedUserEmail({
+        to: buyerEmail,
+        fullName: buyerName,
+        planName,
+        expiresAtLabel: formatProExpiryDateVn(nextExpiryIso),
+        transferCode: order.transfer_code,
+      });
+      emailSent = mailRes.ok;
+      if (!mailRes.ok) {
+        console.warn("[pro-order-service] Gửi email chúc mừng thất bại:", mailRes.message);
+      }
+    }
+  } catch (mailErr) {
+    console.warn("[pro-order-service] Lỗi gửi email chúc mừng:", mailErr);
+  }
+
+  return {
+    ok: true,
+    action: "approve",
+    order,
+    planName,
+    proExpiresAt: nextExpiryIso,
+    emailSent,
+    message: `Đã duyệt đơn ${order.transfer_code} và kích hoạt ${planName} (hạn đến ${formatProExpiryDateVn(nextExpiryIso)})!`,
+  };
+}
+
+/**
+ * Từ chối đơn TingVí Pro (dùng chung cho /admin và Duyệt nhanh từ Gmail).
+ */
+export async function rejectProOrder(
+  admin: AdminSupabaseClient,
+  orderId: string,
+  options: { note?: string | null; now?: Date } = {}
+): Promise<ProOrderActionResult> {
+  const nowIso = (options.now ?? new Date()).toISOString();
+  const note = options.note?.trim().slice(0, 240) || DEFAULT_REJECT_NOTE;
+
+  const { data: rows, error } = await admin
+    .from("pro_orders")
+    .update({
+      status: "rejected",
+      admin_note: note,
+      updated_at: nowIso,
+    })
+    .eq("id", orderId)
+    .in("status", PROCESSABLE_STATUSES)
+    .select("*");
+
+  if (error) {
+    return {
+      ok: false,
+      code: "db_error",
+      status: 500,
+      message: `Không thể từ chối đơn: ${error.message}`,
+    };
+  }
+
+  const order = rows?.[0];
+  if (!order) {
+    return buildNotProcessableResult(admin, orderId);
+  }
+
+  return {
+    ok: true,
+    action: "reject",
+    order,
+    message: `Đã từ chối đơn ${order.transfer_code}.`,
+  };
+}

@@ -10,6 +10,9 @@ const PUBLIC_PATHS = [
   "/terms",
   "/opengraph-image",
   "/twitter-image",
+  // Duyệt nhanh đơn TingVí Pro từ Gmail — đã được bảo vệ bằng chữ ký HMAC-SHA256
+  "/pro/quick-action",
+  "/api/pro/quick-action",
 ];
 
 function isPublicPath(pathname: string): boolean {

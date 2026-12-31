@@ -317,6 +317,10 @@ export interface ProOrderAdminEmailParams {
   buyerName?: string | null;
   buyerEmail: string;
   createdAt?: Date;
+  /** Link Duyệt nhanh có chữ ký HMAC (tùy chọn) */
+  approveUrl?: string | null;
+  /** Link Từ chối nhanh có chữ ký HMAC (tùy chọn) */
+  rejectUrl?: string | null;
 }
 
 /**
@@ -386,12 +390,34 @@ export async function sendProOrderAdminNotificationEmail(
       </table>
 
       <p style="margin: 0 0 16px; font-size: 13px; color: #4b5563; line-height: 1.5;">
-        Kiểm tra biến động số dư Vietcombank đúng mã <strong>${escapeHtml(params.transferCode)}</strong> rồi bấm duyệt 1 chạm trên Trang Quản trị để kích hoạt TingVí Pro ngay cho người dùng.
+        Kiểm tra biến động số dư Vietcombank đúng mã <strong>${escapeHtml(params.transferCode)}</strong> rồi bấm duyệt 1 chạm ngay trong email để kích hoạt TingVí Pro cho người dùng.
       </p>
 
-      <a href="${escapeHtml(adminOrdersUrl)}" style="display: inline-block; background: #10b981; color: #ffffff; text-decoration: none; padding: 11px 18px; border-radius: 10px; font-weight: 700; font-size: 14px;">
+      ${
+        params.approveUrl && params.rejectUrl
+          ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: collapse; margin: 0 0 12px;">
+        <tr>
+          <td style="padding: 0 0 10px;">
+            <a href="${escapeHtml(params.approveUrl)}" style="display: block; background: #10b981; color: #ffffff; text-decoration: none; padding: 14px 18px; border-radius: 12px; border-bottom: 4px solid #047857; font-weight: 800; font-size: 16px; text-align: center;">
+              ✅ Duyệt đơn ngay
+            </a>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <a href="${escapeHtml(params.rejectUrl)}" style="display: block; background: #ffffff; color: #dc2626; text-decoration: none; padding: 11px 18px; border-radius: 12px; border: 2px solid #e5e7eb; font-weight: 700; font-size: 14px; text-align: center;">
+              ❌ Từ chối đơn
+            </a>
+          </td>
+        </tr>
+      </table>
+      <p style="margin: 0; font-size: 12px; color: #6b7280; line-height: 1.5; text-align: center;">
+        Hoặc <a href="${escapeHtml(adminOrdersUrl)}" style="color: #059669; font-weight: 700;">mở trang Quản trị (/admin)</a> · Liên kết nhanh có hiệu lực trong 72 giờ.
+      </p>`
+          : `<a href="${escapeHtml(adminOrdersUrl)}" style="display: inline-block; background: #10b981; color: #ffffff; text-decoration: none; padding: 11px 18px; border-radius: 10px; font-weight: 700; font-size: 14px;">
         Mở Trang Quản trị duyệt đơn
-      </a>
+      </a>`
+      }
     </div>
   </div>`;
 
