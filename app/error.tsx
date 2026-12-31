@@ -16,7 +16,7 @@ export default function GlobalErrorPage({
   reset: () => void;
 }) {
   React.useEffect(() => {
-    console.error("[TingVí ErrorBoundary]", error);
+    console.error("TingVi ErrorBoundary:", error);
   }, [error]);
 
   return (

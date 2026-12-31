@@ -29,6 +29,7 @@ import { ProCrownBadge } from "@/components/pro/pro-badge";
 import { ProProvider, usePro } from "@/components/pro/pro-context";
 import { UserAvatar } from "@/components/profile/user-avatar";
 import { ThemeQuickToggle } from "@/components/theme/theme-toggle";
+import { formatProExpiryDateVn } from "@/src/lib/subscription";
 import {
   HelpCenterDialog,
   type HelpCenterTab,
@@ -39,14 +40,6 @@ import {
 } from "@/components/onboarding/onboarding-wizard";
 import { InAppBrowserBanner } from "@/components/pwa/in-app-browser-banner";
 import { PwaInstallBanner } from "@/components/pwa/pwa-install-banner";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 
 interface NavItem {
   href: string;
@@ -105,6 +98,10 @@ function AppShellInner({ user, children }: AppShellProps) {
   const router = useRouter();
   const { isPro, openUpgradeModal } = usePro();
   const [signingOut, setSigningOut] = React.useState(false);
+  const [signOutError, setSignOutError] = React.useState<string | null>(null);
+  const [accountMenuOpen, setAccountMenuOpen] = React.useState(false);
+  const accountMenuRef = React.useRef<HTMLDivElement>(null);
+  const accountMenuTriggerRef = React.useRef<HTMLButtonElement>(null);
   const { mounted: themeMounted, resolvedDark, toggleLightDark } =
     useThemeMode();
 
@@ -151,8 +148,23 @@ function AppShellInner({ user, children }: AppShellProps) {
   }, []);
 
   const displayName =
-    liveFullName?.trim() || user.email.split("@")[0] || "Bạn";
-  const shortName = getShortGreetingName(liveFullName, user.email);
+    (typeof liveFullName === "string" ? liveFullName.trim() : "") ||
+    (typeof user.email === "string" ? user.email.split("@")[0] : "") ||
+    "Bạn";
+  const safeEmail =
+    typeof user.email === "string" && user.email.trim()
+      ? user.email.trim()
+      : "Tài khoản TingVí";
+  const shortName = getShortGreetingName(
+    typeof liveFullName === "string" ? liveFullName : null,
+    safeEmail
+  );
+  const safeStreakCount =
+    typeof user.streakCount === "number" && Number.isFinite(user.streakCount)
+      ? Math.max(0, user.streakCount)
+      : 0;
+  const safeProExpiresAt =
+    typeof user.proExpiresAt === "string" ? user.proExpiresAt : null;
 
   // Tự động bật Onboarding Wizard cho người mới đăng nhập lần đầu
   React.useEffect(() => {
@@ -201,6 +213,33 @@ function AppShellInner({ user, children }: AppShellProps) {
     };
   }, []);
 
+  React.useEffect(() => {
+    if (!accountMenuOpen) return;
+
+    function handleOutsidePointerDown(event: PointerEvent) {
+      if (
+        event.target instanceof Node &&
+        !accountMenuRef.current?.contains(event.target)
+      ) {
+        setAccountMenuOpen(false);
+      }
+    }
+
+    function handleMenuKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setAccountMenuOpen(false);
+        accountMenuTriggerRef.current?.focus();
+      }
+    }
+
+    document.addEventListener("pointerdown", handleOutsidePointerDown);
+    document.addEventListener("keydown", handleMenuKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handleOutsidePointerDown);
+      document.removeEventListener("keydown", handleMenuKeyDown);
+    };
+  }, [accountMenuOpen]);
+
   function openHelpCenter(tab: HelpCenterTab = "guide") {
     setHelpTab(tab);
     setHelpOpen(true);
@@ -213,11 +252,17 @@ function AppShellInner({ user, children }: AppShellProps) {
 
   async function handleSignOut() {
     setSigningOut(true);
+    setSignOutError(null);
     try {
       const supabase = createClient();
-      await supabase.auth.signOut();
-      router.push("/login");
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+      router.replace("/login");
       router.refresh();
+    } catch (error) {
+      console.error("[AppShell] Sign out failed:", error);
+      setSignOutError("Không thể đăng xuất lúc này. Vui lòng thử lại.");
+      setAccountMenuOpen(true);
     } finally {
       setSigningOut(false);
     }
@@ -259,130 +304,180 @@ function AppShellInner({ user, children }: AppShellProps) {
     </button>
   );
 
+  const accountMenuItemClass =
+    "flex min-h-10 w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm font-bold text-foreground transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none active:scale-[0.99]";
+
   const userAccountDropdown = (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <button
-            type="button"
-            className="inline-flex min-h-11 max-w-[126px] sm:max-w-[220px] items-center gap-1.5 sm:gap-2 rounded-full border-2 border-slate-200 border-b-4 border-b-slate-300 bg-white py-1 pr-2 sm:pr-2.5 pl-1 text-left transition-all hover:bg-slate-50 active:scale-[0.98] active:translate-y-0.5 active:border-b-2 cursor-pointer dark:border-slate-700 dark:border-b-slate-800 dark:bg-card max-sm:size-11 max-sm:min-h-11 max-sm:min-w-11 max-sm:justify-center max-sm:p-0"
-            aria-label="Mở menu tài khoản"
-          />
-        }
+    <div ref={accountMenuRef} className="relative shrink-0">
+      <button
+        ref={accountMenuTriggerRef}
+        type="button"
+        aria-label="Mở menu tài khoản"
+        aria-haspopup="menu"
+        aria-expanded={accountMenuOpen}
+        aria-controls="tingvi-account-menu"
+        onClick={() => {
+          setSignOutError(null);
+          setAccountMenuOpen((open) => !open);
+        }}
+        className="inline-flex min-h-11 max-w-[220px] items-center gap-1.5 rounded-full border-2 border-slate-200 border-b-4 border-b-slate-300 bg-white py-1 pl-1 pr-2 text-left transition-all hover:bg-slate-50 active:scale-[0.98] active:translate-y-0.5 active:border-b-2 dark:border-slate-700 dark:border-b-slate-800 dark:bg-card max-sm:size-11 max-sm:min-h-11 max-sm:min-w-11 max-sm:justify-center max-sm:p-0 sm:gap-2 sm:pr-2.5"
       >
         <UserAvatar
-          avatarUrl={liveAvatarUrl}
-          fallbackGoogleAvatar={user.googleAvatarUrl}
-          displayName={displayName}
-          seed={user.id}
+          avatarUrl={liveAvatarUrl ?? null}
+          fallbackGoogleAvatar={user.googleAvatarUrl ?? null}
+          displayName={displayName || "Bạn"}
+          seed={user.id ?? ""}
           size="md"
-          streakCount={user.streakCount ?? 0}
+          streakCount={safeStreakCount}
         />
-        <div className="hidden min-w-0 leading-tight sm:block">
-          <p className="truncate text-xs font-extrabold text-foreground">
+        <span className="hidden min-w-0 leading-tight sm:block">
+          <span className="block truncate text-xs font-extrabold text-foreground">
             Chào {shortName} 👋
-          </p>
-          <p className="hidden sm:block truncate text-[10px] font-semibold text-muted-foreground">
-            {user.email}
-          </p>
-        </div>
-        <ChevronDown className="hidden size-3.5 text-muted-foreground shrink-0 sm:block" />
-      </DropdownMenuTrigger>
+          </span>
+          <span className="block truncate text-[10px] font-semibold text-muted-foreground">
+            {safeEmail}
+          </span>
+        </span>
+        <ChevronDown className="hidden size-3.5 shrink-0 text-muted-foreground sm:block" />
+      </button>
 
-      <DropdownMenuContent
-        align="end"
-        className="w-60 rounded-2xl border-2 p-1.5"
-      >
-        <DropdownMenuLabel className="px-2.5 py-2">
-          <div className="flex items-center gap-2.5">
+      {accountMenuOpen && (
+        <div
+          id="tingvi-account-menu"
+          role="menu"
+          aria-label="Menu tài khoản"
+          className="absolute right-0 top-[calc(100%+0.5rem)] z-[60] max-h-[70dvh] w-60 overflow-y-auto rounded-2xl border-2 border-border bg-popover p-1.5 text-popover-foreground shadow-xl"
+        >
+          <div className="flex items-center gap-2.5 px-2.5 py-2">
             <UserAvatar
-              avatarUrl={liveAvatarUrl}
-              fallbackGoogleAvatar={user.googleAvatarUrl}
-              displayName={displayName}
-              seed={user.id}
+              avatarUrl={liveAvatarUrl ?? null}
+              fallbackGoogleAvatar={user.googleAvatarUrl ?? null}
+              displayName={displayName || "Bạn"}
+              seed={user.id ?? ""}
               size="md"
-              streakCount={user.streakCount ?? 0}
+              streakCount={safeStreakCount}
             />
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
                 <p className="truncate text-sm font-extrabold text-foreground">
-                  {displayName}
+                  {displayName || "Bạn"}
                 </p>
                 {isPro && <ProCrownBadge size="xs" />}
               </div>
               <p className="truncate text-xs font-medium text-muted-foreground">
-                {user.email}
+                {safeEmail}
+              </p>
+              <p className="truncate text-[10px] font-semibold text-muted-foreground">
+                {isPro
+                  ? `TingVí Pro${safeProExpiresAt ? ` · đến ${formatProExpiryDateVn(safeProExpiresAt)}` : ""}`
+                  : user.plan === "pro"
+                    ? "TingVí Pro"
+                    : "Gói miễn phí"}
               </p>
             </div>
           </div>
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          onClick={() => openUpgradeModal(null)}
-          className="rounded-xl py-2 font-extrabold text-amber-700 dark:text-amber-300"
-        >
-          <Crown className="size-4 text-amber-500" />
-          {isPro ? "Gói TingVí Pro của bạn" : "Nâng cấp TingVí Pro (từ 5k)"}
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onClick={() => router.push("/profile")}
-          className="rounded-xl py-2 font-bold"
-        >
-          <Sparkles className="size-4 text-emerald-500" />
-          Trang cá nhân
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onClick={() => router.push("/settings")}
-          className="rounded-xl py-2 font-bold"
-        >
-          <UserCircle2 className="size-4 text-primary" />
-          Cài đặt ví &amp; Thông báo
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onClick={() => openHelpCenter("guide")}
-          className="rounded-xl py-2 font-bold"
-        >
-          <HelpCircle className="size-4 text-amber-500" />
-          Hướng dẫn &amp; Tải App
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onClick={toggleLightDark}
-          className="rounded-xl py-2 font-bold"
-        >
-          {themeMounted && resolvedDark ? (
-            <Sun className="size-4 text-amber-400" />
-          ) : (
-            <Moon className="size-4 text-indigo-500" />
-          )}
-          {themeMounted && resolvedDark
-            ? "Chuyển sang Chế độ Sáng"
-            : "Chuyển sang Chế độ Tối"}
-        </DropdownMenuItem>
-        {user.isAdmin && (
-          <DropdownMenuItem
-            onClick={() => router.push("/admin")}
-            className="rounded-xl py-2 font-bold text-pink-600 dark:text-pink-400"
+
+          <div role="separator" className="my-1 h-px bg-border" />
+
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setAccountMenuOpen(false);
+              openUpgradeModal(null);
+            }}
+            className={`${accountMenuItemClass} text-amber-700 dark:text-amber-300`}
           >
-            <ShieldCheck className="size-4 text-pink-500" />
-            Trang Quản trị (Admin)
-          </DropdownMenuItem>
-        )}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          variant="destructive"
-          disabled={signingOut}
-          onClick={() => void handleSignOut()}
-          className="rounded-xl py-2 font-bold"
-        >
-          {signingOut ? (
-            <Loader2 className="size-4 animate-spin" />
-          ) : (
-            <LogOut className="size-4" />
+            <Crown className="size-4 text-amber-500" />
+            {isPro ? "TingVí Pro của bạn" : "TingVí Pro"}
+          </button>
+          <Link
+            href="/profile"
+            role="menuitem"
+            onClick={() => setAccountMenuOpen(false)}
+            className={accountMenuItemClass}
+          >
+            <Sparkles className="size-4 text-emerald-500" />
+            Trang cá nhân
+          </Link>
+          <Link
+            href="/settings"
+            role="menuitem"
+            onClick={() => setAccountMenuOpen(false)}
+            className={accountMenuItemClass}
+          >
+            <UserCircle2 className="size-4 text-primary" />
+            Cài đặt ví &amp; Thông báo
+          </Link>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setAccountMenuOpen(false);
+              openHelpCenter("guide");
+            }}
+            className={accountMenuItemClass}
+          >
+            <HelpCircle className="size-4 text-amber-500" />
+            Hướng dẫn &amp; Tải App
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setAccountMenuOpen(false);
+              toggleLightDark();
+            }}
+            className={accountMenuItemClass}
+          >
+            {themeMounted && resolvedDark ? (
+              <Sun className="size-4 text-amber-400" />
+            ) : (
+              <Moon className="size-4 text-indigo-500" />
+            )}
+            {themeMounted && resolvedDark
+              ? "Chuyển sang Chế độ Sáng"
+              : "Chuyển sang Chế độ Tối"}
+          </button>
+          {user.isAdmin && (
+            <Link
+              href="/admin"
+              role="menuitem"
+              onClick={() => setAccountMenuOpen(false)}
+              className={`${accountMenuItemClass} text-pink-600 dark:text-pink-400`}
+            >
+              <ShieldCheck className="size-4 text-pink-500" />
+              Quản trị
+            </Link>
           )}
-          Đăng xuất
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+
+          <div role="separator" className="my-1 h-px bg-border" />
+
+          {signOutError && (
+            <p role="alert" className="px-2.5 py-1.5 text-xs font-semibold text-destructive">
+              {signOutError}
+            </p>
+          )}
+          <button
+            type="button"
+            role="menuitem"
+            disabled={signingOut}
+            onClick={() => {
+              setAccountMenuOpen(false);
+              void handleSignOut();
+            }}
+            className={`${accountMenuItemClass} text-destructive disabled:cursor-not-allowed disabled:opacity-60`}
+          >
+            {signingOut ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <LogOut className="size-4" />
+            )}
+            Đăng xuất
+          </button>
+        </div>
+      )}
+    </div>
   );
 
   return (
