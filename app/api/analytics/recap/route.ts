@@ -38,7 +38,7 @@ export async function GET(request: Request) {
     const proStatus = await getServerUserProStatus(admin, user.id, user.email);
     if (!proStatus.isPro) {
       return buildProRequiredResponse(
-        "Thẻ tổng kết cuối tháng TingVí Recap là đặc quyền của TingVí Pro (chỉ từ 5.000đ).",
+        "Tổng kết tháng là đặc quyền của TingVí Pro (chỉ từ 5.000đ).",
         "recap_csv"
       );
     }

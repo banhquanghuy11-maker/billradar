@@ -237,7 +237,7 @@ export async function PATCH(request: Request, context: RouteContext) {
         );
         if (!proStatus.isPro) {
           return buildProRequiredResponse(
-            "Quỹ gom dài kỳ (Sinking Fund) là đặc quyền của TingVí Pro (chỉ từ 5.000đ).",
+            "Mục Tiết kiệm dài kỳ là đặc quyền của TingVí Pro (chỉ từ 5.000đ).",
             "sinking_quick_add"
           );
         }

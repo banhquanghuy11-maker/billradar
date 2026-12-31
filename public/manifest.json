@@ -40,7 +40,7 @@
       "name": "+ Thêm khoản chi",
       "short_name": "Thêm khoản",
       "description": "Thêm nhanh khoản chi định kỳ hoặc gói dùng thử mới",
-      "url": "/items?action=add",
+      "url": "/?action=add",
       "icons": [
         {
           "src": "/icons/icon-192.png",
@@ -50,9 +50,9 @@
       ]
     },
     {
-      "name": "Xem Radar",
-      "short_name": "Radar",
-      "description": "Kiểm tra Sức khỏe ví và các khoản sắp đến hạn",
+      "name": "Mở Trang chủ",
+      "short_name": "Trang chủ",
+      "description": "Kiểm tra các khoản cần đóng tháng này và sắp đến hạn",
       "url": "/",
       "icons": [
         {

@@ -360,7 +360,7 @@ export function ProfileView() {
                 }}
               >
                 <Sparkles className="size-3.5" />
-                Xem TingVí Recap
+                Tổng kết tháng
                 {!effectiveIsPro && <ProCrownBadge size="xs" />}
               </Button>
               <Button
@@ -483,7 +483,7 @@ export function ProfileView() {
           <CardContent className="p-4 space-y-1">
             <div className="flex items-center gap-1.5 text-xs font-extrabold text-rose-700 dark:text-rose-300">
               <ShieldCheck className="size-4 text-rose-500 shrink-0" />
-              <span>Trial chặn kịp</span>
+              <span>Dùng thử đã hủy</span>
             </div>
             <p className="text-2xl sm:text-3xl font-black text-rose-600 dark:text-rose-400 tabular-nums">
               {gamification.cancelledTrialsCount}

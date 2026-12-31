@@ -120,7 +120,7 @@ export function SinkingFundSection({
       onToast?.(successMsg);
       return true;
     } catch {
-      setErrorMessage("Lỗi kết nối máy chủ khi lưu Quỹ gom dài kỳ.");
+      setErrorMessage("Lỗi kết nối máy chủ khi lưu mục Tiết kiệm.");
       return false;
     } finally {
       setSavingItemId(null);
@@ -172,7 +172,7 @@ export function SinkingFundSection({
               </span>
               <div className="min-w-0">
                 <p className="flex flex-wrap items-center gap-1.5 text-xs sm:text-sm font-black text-foreground">
-                  <span>Quỹ gom dài kỳ (Sinking Fund)</span>
+                  <span>Tiết kiệm cho khoản dài kỳ</span>
                   {!isPro && <ProCrownBadge size="xs" />}
                 </p>
                 {hintCollapsed && (
@@ -236,7 +236,7 @@ export function SinkingFundSection({
               <span className="flex size-8 items-center justify-center rounded-xl bg-teal-500 text-white shadow-xs">
                 <PiggyBank className="size-4.5" />
               </span>
-              <span>Quỹ gom dài kỳ ({eligibleEntries.length})</span>
+              <span>Tiết kiệm ({eligibleEntries.length})</span>
               {!isPro && <ProCrownBadge size="xs" />}
             </CardTitle>
 

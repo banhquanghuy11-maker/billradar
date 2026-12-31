@@ -9,8 +9,8 @@ import {
   CheckCircle2,
   Download,
   FileSpreadsheet,
+  Home,
   Loader2,
-  Radar,
   Sparkles,
   TrendingUp,
   Users,
@@ -260,16 +260,16 @@ export function SpendingHistorySection() {
         </Alert>
       )}
 
-      {/* Banner nổi bật: Thẻ tổng kết tháng TingVí Recap */}
+      {/* Banner nổi bật: Tổng kết tháng */}
       <Card className="border-pink-200/90 bg-gradient-to-r from-emerald-50/80 via-card to-pink-50/80 dark:border-pink-900/60 dark:from-emerald-950/30 dark:via-card dark:to-pink-950/30">
         <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-0.5 min-w-0">
             <p className="flex items-center gap-1.5 text-sm sm:text-base font-black text-foreground">
               <Sparkles className="size-4.5 text-amber-500 shrink-0" />
-              <span>Thẻ tổng kết cuối tháng — TingVí Recap</span>
+              <span>Tổng kết tháng</span>
             </p>
             <p className="text-xs font-semibold text-muted-foreground">
-              Xem tổng chi tháng, khoản tốn nhất, tiền cứu từ gói Trial &amp; tải ảnh PNG tỷ lệ 9:16 siêu sắc nét.
+              Xem tổng chi tháng, khoản tốn nhất, tiền cứu từ gói Dùng thử &amp; tải ảnh PNG 9:16.
             </p>
           </div>
           <Button
@@ -286,7 +286,7 @@ export function SpendingHistorySection() {
             className="shrink-0 w-full sm:w-auto"
           >
             <Sparkles className="size-4" />
-            Xem TingVí Recap
+            Xem Tổng kết tháng
             {!isPro && <ProCrownBadge size="xs" />}
           </Button>
         </CardContent>
@@ -410,15 +410,15 @@ export function SpendingHistorySection() {
                 <p className="text-xs font-semibold text-muted-foreground leading-relaxed">
                   {scope === "variable" && (data?.total_logs_count ?? 0) > 0
                     ? "Bật cờ \"Hóa đơn biến động\" cho Điện, Nước... và bấm \"Đã đóng\" mỗi kỳ để soi tháng nào tăng vọt nhé!"
-                    : "Hãy bấm nút \"Đã đóng\" trên màn hình Radar mỗi khi thanh toán hóa đơn để TingVí tự động vẽ biểu đồ chi tiêu 6 tháng cho bạn."}
+                    : "Hãy bấm nút \"Đã đóng\" trên Trang chủ mỗi khi thanh toán hóa đơn để TingVí tự động vẽ biểu đồ chi tiêu 6 tháng cho bạn."}
                 </p>
               </div>
               <Link
                 href="/"
                 className={buttonVariants({ size: "sm", className: "mt-1" })}
               >
-                <Radar className="size-4" />
-                Mở Radar bấm &ldquo;Đã đóng&rdquo;
+                <Home className="size-4" />
+                Về Trang chủ bấm &ldquo;Đã đóng&rdquo;
               </Link>
             </div>
           ) : (

@@ -7,29 +7,20 @@ import {
   CalendarDays,
   ChevronDown,
   Crown,
-  HelpCircle,
+  Home,
   Loader2,
   LogOut,
-  Moon,
-  Radar,
-  ReceiptText,
+  MessageSquareHeart,
   Settings,
   ShieldCheck,
-  Sparkles,
-  Sun,
   UserCircle2,
   Users,
 } from "lucide-react";
 import { cn } from "cn";
-import { useThemeMode } from "@/hooks/use-theme";
 import { createClient } from "@/lib/supabase/client";
+import { formatProExpiryDateVn } from "@/src/lib/subscription";
 import { TingViLogo, TingViMascot } from "@/components/brand/tingvi-mascot";
 import { FeedbackDialog } from "@/components/feedback/feedback-dialog";
-import { ProCrownBadge } from "@/components/pro/pro-badge";
-import { ProProvider, usePro } from "@/components/pro/pro-context";
-import { UserAvatar } from "@/components/profile/user-avatar";
-import { ThemeQuickToggle } from "@/components/theme/theme-toggle";
-import { formatProExpiryDateVn } from "@/src/lib/subscription";
 import {
   HelpCenterDialog,
   type HelpCenterTab,
@@ -38,8 +29,11 @@ import {
   getOnboardingStorageKey,
   OnboardingWizard,
 } from "@/components/onboarding/onboarding-wizard";
+import { ProCrownBadge } from "@/components/pro/pro-badge";
+import { ProProvider, usePro } from "@/components/pro/pro-context";
+import { UserAvatar } from "@/components/profile/user-avatar";
 import { InAppBrowserBanner } from "@/components/pwa/in-app-browser-banner";
-import { PwaInstallBanner } from "@/components/pwa/pwa-install-banner";
+import { ThemeQuickToggle } from "@/components/theme/theme-toggle";
 
 interface NavItem {
   href: string;
@@ -47,31 +41,35 @@ interface NavItem {
   icon: React.ComponentType<{ className?: string }>;
 }
 
+// Chốt đúng 4 mục điều hướng gọn gàng cho cả Mobile Bottom Nav & Desktop Sidebar
 const NAV_ITEMS: NavItem[] = [
-  { href: "/", label: "Radar", icon: Radar },
-  { href: "/items", label: "Khoản chi", icon: ReceiptText },
+  { href: "/", label: "Trang chủ", icon: Home },
   { href: "/groups", label: "Nhóm", icon: Users },
   { href: "/calendar", label: "Lịch", icon: CalendarDays },
   { href: "/settings", label: "Cài đặt", icon: Settings },
 ];
 
-function getShortGreetingName(fullName: string | null, email: string): string {
-  if (fullName && fullName.trim().length > 0) {
-    const parts = fullName.trim().split(/\s+/);
-    return parts[parts.length - 1] || fullName.trim();
+function getShortGreetingName(
+  fullName: string | null | undefined,
+  email: string | null | undefined
+): string {
+  const safeName = fullName?.trim();
+  if (safeName && safeName.length > 0) {
+    const parts = safeName.split(/\s+/);
+    return parts[parts.length - 1] || safeName;
   }
-  const emailPrefix = email.split("@")[0];
+  const emailPrefix = email?.split("@")?.[0]?.trim();
   return emailPrefix || "bạn";
 }
 
 interface AppShellProps {
   user: {
     id: string;
-    email: string;
-    fullName: string | null;
-    avatarUrl: string | null;
+    email?: string | null;
+    fullName?: string | null;
+    avatarUrl?: string | null;
     googleAvatarUrl?: string | null;
-    streakCount?: number;
+    streakCount?: number | null;
     isAdmin?: boolean;
     isPro?: boolean;
     plan?: "free" | "pro";
@@ -83,10 +81,10 @@ interface AppShellProps {
 export function AppShell({ user, children }: AppShellProps) {
   return (
     <ProProvider
-      initialIsPro={Boolean(user.isPro)}
-      initialIsAdmin={Boolean(user.isAdmin)}
-      initialPlan={user.plan ?? (user.isPro ? "pro" : "free")}
-      initialProExpiresAt={user.proExpiresAt ?? null}
+      initialIsPro={Boolean(user?.isPro)}
+      initialIsAdmin={Boolean(user?.isAdmin)}
+      initialPlan={user?.plan ?? (user?.isPro ? "pro" : "free")}
+      initialProExpiresAt={user?.proExpiresAt ?? null}
     >
       <AppShellInner user={user}>{children}</AppShellInner>
     </ProProvider>
@@ -96,14 +94,12 @@ export function AppShell({ user, children }: AppShellProps) {
 function AppShellInner({ user, children }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { isPro, openUpgradeModal } = usePro();
+  const { isPro, isAdmin: proIsAdmin, proExpiresAt, openUpgradeModal } =
+    usePro();
+
   const [signingOut, setSigningOut] = React.useState(false);
-  const [signOutError, setSignOutError] = React.useState<string | null>(null);
   const [accountMenuOpen, setAccountMenuOpen] = React.useState(false);
   const accountMenuRef = React.useRef<HTMLDivElement>(null);
-  const accountMenuTriggerRef = React.useRef<HTMLButtonElement>(null);
-  const { mounted: themeMounted, resolvedDark, toggleLightDark } =
-    useThemeMode();
 
   const [onboardingOpen, setOnboardingOpen] = React.useState(false);
   const [helpOpen, setHelpOpen] = React.useState(false);
@@ -111,19 +107,57 @@ function AppShellInner({ user, children }: AppShellProps) {
   const [feedbackOpen, setFeedbackOpen] = React.useState(false);
 
   const [liveFullName, setLiveFullName] = React.useState<string | null>(
-    user.fullName
+    user?.fullName ?? null
   );
   const [liveAvatarUrl, setLiveAvatarUrl] = React.useState<string | null>(
-    user.avatarUrl
+    user?.avatarUrl ?? null
   );
 
   React.useEffect(() => {
-    setLiveFullName(user.fullName);
-  }, [user.fullName]);
+    setLiveFullName(user?.fullName ?? null);
+  }, [user?.fullName]);
 
   React.useEffect(() => {
-    setLiveAvatarUrl(user.avatarUrl);
-  }, [user.avatarUrl]);
+    setLiveAvatarUrl(user?.avatarUrl ?? null);
+  }, [user?.avatarUrl]);
+
+  // Đóng menu tài khoản khi click bên ngoài hoặc nhấn Escape
+  React.useEffect(() => {
+    if (!accountMenuOpen) return;
+
+    function handleOutsideClick(event: MouseEvent | TouchEvent) {
+      const target = event.target as Node | null;
+      if (
+        accountMenuRef.current &&
+        target &&
+        !accountMenuRef.current.contains(target)
+      ) {
+        setAccountMenuOpen(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setAccountMenuOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("touchstart", handleOutsideClick, {
+      passive: true,
+    });
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("touchstart", handleOutsideClick);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [accountMenuOpen]);
+
+  // Tự đóng menu tài khoản khi chuyển trang
+  React.useEffect(() => {
+    setAccountMenuOpen(false);
+  }, [pathname]);
 
   // Đồng bộ tức thì Avatar & Tên hiển thị trên Header khi người dùng đổi trên /profile
   React.useEffect(() => {
@@ -147,30 +181,20 @@ function AppShellInner({ user, children }: AppShellProps) {
       );
   }, []);
 
+  const safeUserId = user?.id ?? "";
+  const safeEmail = user?.email?.trim() || "";
   const displayName =
-    (typeof liveFullName === "string" ? liveFullName.trim() : "") ||
-    (typeof user.email === "string" ? user.email.split("@")[0] : "") ||
-    "Bạn";
-  const safeEmail =
-    typeof user.email === "string" && user.email.trim()
-      ? user.email.trim()
-      : "Tài khoản TingVí";
-  const shortName = getShortGreetingName(
-    typeof liveFullName === "string" ? liveFullName : null,
-    safeEmail
-  );
-  const safeStreakCount =
-    typeof user.streakCount === "number" && Number.isFinite(user.streakCount)
-      ? Math.max(0, user.streakCount)
-      : 0;
-  const safeProExpiresAt =
-    typeof user.proExpiresAt === "string" ? user.proExpiresAt : null;
+    liveFullName?.trim() || safeEmail.split("@")[0] || "Bạn";
+  const shortName = getShortGreetingName(liveFullName, safeEmail);
+  const safeStreak = Number(user?.streakCount ?? 0) || 0;
+  const isAdmin = Boolean(user?.isAdmin || proIsAdmin);
 
   // Tự động bật Onboarding Wizard cho người mới đăng nhập lần đầu
   React.useEffect(() => {
+    if (!safeUserId) return;
     try {
       const done = window.localStorage.getItem(
-        getOnboardingStorageKey(user.id)
+        getOnboardingStorageKey(safeUserId)
       );
       if (done !== "true") {
         setOnboardingOpen(true);
@@ -178,9 +202,9 @@ function AppShellInner({ user, children }: AppShellProps) {
     } catch {
       // Bỏ qua nếu trình duyệt chặn localStorage
     }
-  }, [user.id]);
+  }, [safeUserId]);
 
-  // Cho phép trang Cài đặt hoặc các thành phần con mở Trung tâm Hướng dẫn / Onboarding
+  // Cho phép trang Cài đặt hoặc các thành phần con mở Trung tâm Hướng dẫn / Onboarding / Góp ý
   React.useEffect(() => {
     const handleOpenHelp = (event: Event) => {
       const custom = event as CustomEvent<{ tab?: HelpCenterTab }>;
@@ -213,56 +237,19 @@ function AppShellInner({ user, children }: AppShellProps) {
     };
   }, []);
 
-  React.useEffect(() => {
-    if (!accountMenuOpen) return;
-
-    function handleOutsidePointerDown(event: PointerEvent) {
-      if (
-        event.target instanceof Node &&
-        !accountMenuRef.current?.contains(event.target)
-      ) {
-        setAccountMenuOpen(false);
-      }
-    }
-
-    function handleMenuKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setAccountMenuOpen(false);
-        accountMenuTriggerRef.current?.focus();
-      }
-    }
-
-    document.addEventListener("pointerdown", handleOutsidePointerDown);
-    document.addEventListener("keydown", handleMenuKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", handleOutsidePointerDown);
-      document.removeEventListener("keydown", handleMenuKeyDown);
-    };
-  }, [accountMenuOpen]);
-
-  function openHelpCenter(tab: HelpCenterTab = "guide") {
-    setHelpTab(tab);
-    setHelpOpen(true);
-  }
-
   function isActive(href: string) {
     if (href === "/") return pathname === "/";
     return pathname === href || pathname.startsWith(`${href}/`);
   }
 
   async function handleSignOut() {
+    setAccountMenuOpen(false);
     setSigningOut(true);
-    setSignOutError(null);
     try {
       const supabase = createClient();
-      const { error } = await supabase.auth.signOut();
-      if (error) throw error;
-      router.replace("/login");
+      await supabase.auth.signOut();
+      router.push("/login");
       router.refresh();
-    } catch (error) {
-      console.error("[AppShell] Sign out failed:", error);
-      setSignOutError("Không thể đăng xuất lúc này. Vui lòng thử lại.");
-      setAccountMenuOpen(true);
     } finally {
       setSigningOut(false);
     }
@@ -272,9 +259,9 @@ function AppShellInner({ user, children }: AppShellProps) {
     <button
       type="button"
       onClick={() => openUpgradeModal(null)}
-      aria-label={isPro ? "Xem gói TingVí Pro của bạn" : "Nâng cấp TingVí Pro"}
+      aria-label={isPro ? "Gói TingVí Pro của bạn" : "Nâng cấp TingVí Pro"}
       className={cn(
-        "inline-flex min-h-9 items-center justify-center gap-1 rounded-full border-2 border-b-4 px-2.5 py-1 text-xs font-black transition-all active:scale-[0.98] active:translate-y-0.5 active:border-b-2 sm:min-h-11 sm:px-3",
+        "inline-flex h-9 shrink-0 items-center justify-center gap-1 rounded-full border-2 border-b-3 px-2.5 text-xs font-black transition-all active:scale-95 cursor-pointer",
         isPro
           ? "border-amber-400 border-b-amber-500 bg-gradient-to-r from-amber-300 via-yellow-300 to-orange-300 text-amber-950"
           : "border-amber-400 border-b-amber-600 bg-gradient-to-r from-amber-400 via-orange-400 to-pink-500 text-white shadow-xs hover:brightness-105"
@@ -282,102 +269,100 @@ function AppShellInner({ user, children }: AppShellProps) {
     >
       <Crown
         className={cn(
-          "size-3.5 shrink-0 sm:size-4",
+          "size-3.5 shrink-0",
           isPro ? "fill-amber-950/20" : "fill-yellow-200/40"
         )}
       />
-      <span className="whitespace-nowrap">
-        {isPro ? "PRO" : <><span className="sm:hidden">PRO</span><span className="hidden sm:inline">Lên Pro</span></>}
-      </span>
+      <span className="whitespace-nowrap">{isPro ? "PRO" : "Pro"}</span>
     </button>
   );
 
-  const helpTriggerButton = (
-    <button
-      type="button"
-      onClick={() => openHelpCenter("guide")}
-      aria-label="Mở trung tâm hướng dẫn sử dụng"
-      className="inline-flex size-9 min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-full border-2 border-slate-200 border-b-4 border-b-slate-300 bg-white px-0 sm:size-auto sm:min-h-11 sm:min-w-11 sm:px-3 text-xs font-extrabold text-slate-700 transition-all hover:bg-emerald-50 hover:border-emerald-200 hover:text-emerald-700 active:scale-[0.98] active:translate-y-0.5 active:border-b-2 cursor-pointer dark:border-slate-700 dark:border-b-slate-800 dark:bg-card dark:text-slate-200"
-    >
-      <HelpCircle className="size-4.5 text-primary shrink-0" />
-      <span className="hidden sm:inline whitespace-nowrap">Hướng dẫn</span>
-    </button>
-  );
-
-  const accountMenuItemClass =
-    "flex min-h-10 w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm font-bold text-foreground transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none active:scale-[0.99]";
-
-  const userAccountDropdown = (
+  // Menu tài khoản thuần React (ổn định 100%, không dùng portal dropdown dễ lỗi trên mobile)
+  const userAccountMenu = (
     <div ref={accountMenuRef} className="relative shrink-0">
       <button
-        ref={accountMenuTriggerRef}
         type="button"
-        aria-label="Mở menu tài khoản"
+        onClick={() => setAccountMenuOpen((prev) => !prev)}
         aria-haspopup="menu"
         aria-expanded={accountMenuOpen}
-        aria-controls="tingvi-account-menu"
-        onClick={() => {
-          setSignOutError(null);
-          setAccountMenuOpen((open) => !open);
-        }}
-        className="inline-flex min-h-11 max-w-[220px] items-center gap-1.5 rounded-full border-2 border-slate-200 border-b-4 border-b-slate-300 bg-white py-1 pl-1 pr-2 text-left transition-all hover:bg-slate-50 active:scale-[0.98] active:translate-y-0.5 active:border-b-2 dark:border-slate-700 dark:border-b-slate-800 dark:bg-card max-sm:size-11 max-sm:min-h-11 max-sm:min-w-11 max-sm:justify-center max-sm:p-0 sm:gap-2 sm:pr-2.5"
+        aria-label="Mở menu tài khoản"
+        className={cn(
+          "inline-flex h-9 items-center justify-center rounded-full transition-all active:scale-95 cursor-pointer focus:outline-none",
+          "sm:gap-2 sm:border-2 sm:border-slate-200 sm:border-b-3 sm:border-b-slate-300 sm:bg-white sm:py-0.5 sm:pr-2.5 sm:pl-1 sm:hover:bg-slate-50 sm:dark:border-slate-700 sm:dark:border-b-slate-800 sm:dark:bg-card"
+        )}
       >
         <UserAvatar
-          avatarUrl={liveAvatarUrl ?? null}
-          fallbackGoogleAvatar={user.googleAvatarUrl ?? null}
-          displayName={displayName || "Bạn"}
-          seed={user.id ?? ""}
-          size="md"
-          streakCount={safeStreakCount}
+          avatarUrl={liveAvatarUrl}
+          fallbackGoogleAvatar={user?.googleAvatarUrl ?? null}
+          displayName={displayName}
+          seed={safeUserId || displayName}
+          size="sm"
+          streakCount={safeStreak}
+          className="size-9 sm:size-7.5"
         />
-        <span className="hidden min-w-0 leading-tight sm:block">
-          <span className="block truncate text-xs font-extrabold text-foreground">
-            Chào {shortName} 👋
-          </span>
-          <span className="block truncate text-[10px] font-semibold text-muted-foreground">
-            {safeEmail}
-          </span>
+        <span className="hidden max-w-[110px] truncate text-xs font-extrabold text-foreground sm:inline">
+          {shortName}
         </span>
-        <ChevronDown className="hidden size-3.5 shrink-0 text-muted-foreground sm:block" />
+        <ChevronDown
+          className={cn(
+            "hidden size-3.5 shrink-0 text-muted-foreground transition-transform sm:inline",
+            accountMenuOpen && "rotate-180"
+          )}
+        />
       </button>
 
       {accountMenuOpen && (
         <div
-          id="tingvi-account-menu"
           role="menu"
-          aria-label="Menu tài khoản"
-          className="absolute right-0 top-[calc(100%+0.5rem)] z-[60] max-h-[70dvh] w-60 overflow-y-auto rounded-2xl border-2 border-border bg-popover p-1.5 text-popover-foreground shadow-xl"
+          aria-label="Tùy chọn tài khoản"
+          className="absolute right-0 mt-2 z-50 w-64 max-w-[calc(100vw-1.5rem)] origin-top-right rounded-2xl border-2 border-border bg-popover p-1.5 text-popover-foreground shadow-xl animate-in fade-in-0 zoom-in-95 duration-100"
         >
-          <div className="flex items-center gap-2.5 px-2.5 py-2">
+          {/* Đầu menu: Avatar + Tên + Email + Trạng thái gói */}
+          <div className="flex items-center gap-2.5 rounded-xl px-2.5 py-2">
             <UserAvatar
-              avatarUrl={liveAvatarUrl ?? null}
-              fallbackGoogleAvatar={user.googleAvatarUrl ?? null}
-              displayName={displayName || "Bạn"}
-              seed={user.id ?? ""}
+              avatarUrl={liveAvatarUrl}
+              fallbackGoogleAvatar={user?.googleAvatarUrl ?? null}
+              displayName={displayName}
+              seed={safeUserId || displayName}
               size="md"
-              streakCount={safeStreakCount}
+              streakCount={safeStreak}
             />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
-                <p className="truncate text-sm font-extrabold text-foreground">
-                  {displayName || "Bạn"}
+                <p className="truncate text-sm font-black text-foreground">
+                  {displayName}
                 </p>
                 {isPro && <ProCrownBadge size="xs" />}
               </div>
-              <p className="truncate text-xs font-medium text-muted-foreground">
-                {safeEmail}
-              </p>
-              <p className="truncate text-[10px] font-semibold text-muted-foreground">
-                {isPro
-                  ? `TingVí Pro${safeProExpiresAt ? ` · đến ${formatProExpiryDateVn(safeProExpiresAt)}` : ""}`
-                  : user.plan === "pro"
-                    ? "TingVí Pro"
-                    : "Gói miễn phí"}
-              </p>
+              {safeEmail && (
+                <p className="truncate text-[11px] font-medium text-muted-foreground">
+                  {safeEmail}
+                </p>
+              )}
+              {isPro && (
+                <p className="truncate text-[10px] font-bold text-amber-600 dark:text-amber-400">
+                  {isAdmin
+                    ? "Quản trị viên"
+                    : `Hạn Pro: ${formatProExpiryDateVn(proExpiresAt)}`}
+                </p>
+              )}
             </div>
           </div>
 
-          <div role="separator" className="my-1 h-px bg-border" />
+          <div className="my-1 h-px bg-border" />
+
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setAccountMenuOpen(false);
+              router.push("/profile");
+            }}
+            className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm font-bold text-foreground transition-colors hover:bg-muted active:scale-[0.98] cursor-pointer"
+          >
+            <UserCircle2 className="size-4 shrink-0 text-emerald-500" />
+            <span>Trang cá nhân</span>
+          </button>
 
           <button
             type="button"
@@ -386,94 +371,62 @@ function AppShellInner({ user, children }: AppShellProps) {
               setAccountMenuOpen(false);
               openUpgradeModal(null);
             }}
-            className={`${accountMenuItemClass} text-amber-700 dark:text-amber-300`}
+            className="flex min-h-10 w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-sm font-extrabold text-amber-700 transition-colors hover:bg-amber-50 active:scale-[0.98] cursor-pointer dark:text-amber-300 dark:hover:bg-amber-950/40"
           >
-            <Crown className="size-4 text-amber-500" />
-            {isPro ? "TingVí Pro của bạn" : "TingVí Pro"}
-          </button>
-          <Link
-            href="/profile"
-            role="menuitem"
-            onClick={() => setAccountMenuOpen(false)}
-            className={accountMenuItemClass}
-          >
-            <Sparkles className="size-4 text-emerald-500" />
-            Trang cá nhân
-          </Link>
-          <Link
-            href="/settings"
-            role="menuitem"
-            onClick={() => setAccountMenuOpen(false)}
-            className={accountMenuItemClass}
-          >
-            <UserCircle2 className="size-4 text-primary" />
-            Cài đặt ví &amp; Thông báo
-          </Link>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setAccountMenuOpen(false);
-              openHelpCenter("guide");
-            }}
-            className={accountMenuItemClass}
-          >
-            <HelpCircle className="size-4 text-amber-500" />
-            Hướng dẫn &amp; Tải App
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setAccountMenuOpen(false);
-              toggleLightDark();
-            }}
-            className={accountMenuItemClass}
-          >
-            {themeMounted && resolvedDark ? (
-              <Sun className="size-4 text-amber-400" />
-            ) : (
-              <Moon className="size-4 text-indigo-500" />
+            <span className="flex items-center gap-2.5">
+              <Crown className="size-4 shrink-0 text-amber-500" />
+              <span>TingVí Pro</span>
+            </span>
+            {!isPro && (
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-black text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                Từ 5k
+              </span>
             )}
-            {themeMounted && resolvedDark
-              ? "Chuyển sang Chế độ Sáng"
-              : "Chuyển sang Chế độ Tối"}
           </button>
-          {user.isAdmin && (
-            <Link
-              href="/admin"
+
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setAccountMenuOpen(false);
+              setFeedbackOpen(true);
+            }}
+            className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm font-bold text-foreground transition-colors hover:bg-muted active:scale-[0.98] cursor-pointer"
+          >
+            <MessageSquareHeart className="size-4 shrink-0 text-pink-500" />
+            <span>Góp ý / Báo lỗi</span>
+          </button>
+
+          {isAdmin && (
+            <button
+              type="button"
               role="menuitem"
-              onClick={() => setAccountMenuOpen(false)}
-              className={`${accountMenuItemClass} text-pink-600 dark:text-pink-400`}
+              onClick={() => {
+                setAccountMenuOpen(false);
+                router.push("/admin");
+              }}
+              className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm font-extrabold text-pink-600 transition-colors hover:bg-pink-50 active:scale-[0.98] cursor-pointer dark:text-pink-400 dark:hover:bg-pink-950/40"
             >
-              <ShieldCheck className="size-4 text-pink-500" />
-              Quản trị
-            </Link>
+              <ShieldCheck className="size-4 shrink-0 text-pink-500" />
+              <span>Quản trị</span>
+            </button>
           )}
 
-          <div role="separator" className="my-1 h-px bg-border" />
+          <div className="my-1 h-px bg-border" />
 
-          {signOutError && (
-            <p role="alert" className="px-2.5 py-1.5 text-xs font-semibold text-destructive">
-              {signOutError}
-            </p>
-          )}
           <button
             type="button"
             role="menuitem"
             disabled={signingOut}
-            onClick={() => {
-              setAccountMenuOpen(false);
-              void handleSignOut();
-            }}
-            className={`${accountMenuItemClass} text-destructive disabled:cursor-not-allowed disabled:opacity-60`}
+            onClick={() => void handleSignOut()}
+            className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm font-bold text-rose-600 transition-colors hover:bg-rose-50 active:scale-[0.98] disabled:opacity-50 cursor-pointer dark:text-rose-400 dark:hover:bg-rose-950/40"
           >
             {signingOut ? (
-              <Loader2 className="size-4 animate-spin" />
+              <Loader2 className="size-4 shrink-0 animate-spin" />
             ) : (
-              <LogOut className="size-4" />
+              <LogOut className="size-4 shrink-0" />
             )}
-            Đăng xuất
+            <span>Đăng xuất</span>
           </button>
         </div>
       )}
@@ -482,11 +435,11 @@ function AppShellInner({ user, children }: AppShellProps) {
 
   return (
     <div className="min-h-[100dvh] w-full max-w-full overflow-x-hidden bg-background md:flex">
-      {/* Desktop Sidebar */}
+      {/* Desktop Sidebar (đúng 4 mục) */}
       <aside className="hidden md:flex md:w-64 md:shrink-0 md:flex-col md:border-r-2 md:bg-sidebar md:sticky md:top-0 md:h-[100dvh]">
-        <div className="flex h-20 items-center border-b-2 px-5">
+        <div className="flex h-16 items-center border-b-2 px-5">
           <Link href="/" className="focus:outline-none">
-            <TingViLogo size="md" showTagline />
+            <TingViLogo size="sm" />
           </Link>
         </div>
 
@@ -499,7 +452,7 @@ function AppShellInner({ user, children }: AppShellProps) {
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "flex items-center gap-3 rounded-2xl border-2 px-3.5 py-2.5 text-sm font-extrabold transition-all",
+                  "flex items-center gap-3 rounded-2xl border-2 px-3.5 py-2.5 text-sm font-extrabold transition-all active:scale-[0.98]",
                   active
                     ? "border-emerald-200 border-b-4 border-b-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
                     : "border-transparent text-muted-foreground hover:bg-muted/70 hover:text-foreground"
@@ -533,7 +486,7 @@ function AppShellInner({ user, children }: AppShellProps) {
                 Trang cá nhân
               </p>
               <p className="text-[11px] font-semibold text-muted-foreground truncate">
-                Avatar, chuỗi lửa &amp; huy hiệu
+                Hồ sơ &amp; huy hiệu
               </p>
             </div>
           </Link>
@@ -542,52 +495,49 @@ function AppShellInner({ user, children }: AppShellProps) {
 
       {/* Main content area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Sticky Topbar (Cả Mobile & Desktop, hỗ trợ safe-area-inset-top) */}
-        <header className="sticky top-0 z-30 flex h-14 min-h-14 items-center justify-between gap-2 border-b-2 bg-background/95 px-3 pt-[env(safe-area-inset-top,0px)] backdrop-blur-md sm:h-16 sm:min-h-16 sm:px-4 md:px-8">
-          {/* Mobile: Logo TingVí gọn 1 hàng */}
-          <Link href="/" className="flex shrink-0 items-center gap-1.5 md:hidden">
-            <TingViMascot className="size-8" />
-            <span className="text-[17px] font-black tracking-tight text-foreground">TingVí</span>
+        {/* Sticky Topbar gọn 1 hàng h-14, tối đa 3 nút bên phải */}
+        <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-2 border-b-2 bg-background/95 px-3 pt-[env(safe-area-inset-top,0px)] backdrop-blur-md sm:px-4 md:px-8">
+          {/* Mobile: Icon linh vật 32px + chữ TingVí gọn */}
+          <Link
+            href="/"
+            className="inline-flex shrink-0 items-center gap-2 md:hidden focus:outline-none"
+          >
+            <div className="flex size-8 items-center justify-center rounded-xl bg-emerald-50 p-0.5 ring-2 ring-emerald-200/80 dark:bg-emerald-950/50 dark:ring-emerald-800">
+              <TingViMascot className="size-7" />
+            </div>
+            <span className="text-base font-black tracking-tight text-foreground">
+              Ting<span className="text-primary">Ví</span>
+            </span>
           </Link>
 
-          {/* Desktop: Lời chào cá nhân hóa */}
-          <div className="hidden md:flex items-center gap-2.5 min-w-0">
-            <div className="leading-tight">
-              <p className="text-sm font-black text-foreground truncate">
-                Chào {displayName} 👋
-              </p>
-              <p className="text-xs font-semibold text-muted-foreground">
-                Kiểm tra nhanh lịch đến hạn &amp; an toàn ví hôm nay nhé!
-              </p>
-            </div>
+          {/* Desktop: Lời chào gọn không mô tả dài */}
+          <div className="hidden md:flex items-center gap-2 min-w-0">
+            <p className="truncate text-sm font-black text-foreground">
+              Chào {displayName} 👋
+            </p>
           </div>
 
-          {/* Nút Vương miện Pro + Đổi Sáng/Tối + Hướng dẫn (?) cạnh thẻ tài khoản */}
-          <div className="flex items-center gap-1.5 shrink-0 sm:gap-2">
+          {/* Tối đa 3 nút bên phải: Badge PRO + Sáng/Tối + Avatar */}
+          <div className="flex items-center gap-1.5 shrink-0">
             {proCrownButton}
             <ThemeQuickToggle />
-            {helpTriggerButton}
-            {userAccountDropdown}
+            {userAccountMenu}
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-3.5 py-4 pb-[calc(8rem+env(safe-area-inset-bottom,0px))] sm:px-4 sm:py-5 md:px-8 md:py-7 md:pb-8">
+        <main className="mx-auto w-full max-w-5xl flex-1 px-3.5 py-4 pb-[calc(7.5rem+env(safe-area-inset-bottom,0px))] sm:px-4 sm:py-5 md:px-8 md:py-6 md:pb-8">
           {/* Cảnh báo nếu mở từ trình duyệt nội bộ Zalo / Messenger / Facebook */}
           <InAppBrowserBanner />
-          {/* Banner gọn nhẹ gợi ý cài App (tự ẩn khi đã chạy standalone) */}
-          <PwaInstallBanner
-            onOpenInstallGuide={() => openHelpCenter("install")}
-          />
           {children}
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation Bar (44px+ vùng chạm & safe-area-inset-bottom) */}
+      {/* Mobile Bottom Navigation Bar — đúng 4 tab thoáng mắt */}
       <nav
         aria-label="Thanh điều hướng di động"
         className="fixed inset-x-0 bottom-0 z-40 border-t-2 bg-white/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-md dark:bg-card/95 md:hidden"
       >
-        <div className="grid min-h-[62px] grid-cols-5 items-center px-1 py-1">
+        <div className="grid min-h-[60px] grid-cols-4 items-center px-1.5 py-1">
           {NAV_ITEMS.map((item) => {
             const active = isActive(item.href);
             const Icon = item.icon;
@@ -596,7 +546,7 @@ function AppShellInner({ user, children }: AppShellProps) {
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] font-extrabold transition-colors",
+                  "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] font-extrabold transition-all active:scale-95",
                   active
                     ? "text-emerald-600 dark:text-emerald-400"
                     : "text-muted-foreground hover:text-foreground"
@@ -604,7 +554,7 @@ function AppShellInner({ user, children }: AppShellProps) {
               >
                 <span
                   className={cn(
-                    "flex h-8 w-12 items-center justify-center rounded-2xl transition-all",
+                    "flex h-7 w-12 items-center justify-center rounded-2xl transition-all",
                     active &&
                       "bg-emerald-100 border-2 border-emerald-200 dark:bg-emerald-950/60 dark:border-emerald-800"
                   )}
@@ -618,7 +568,7 @@ function AppShellInner({ user, children }: AppShellProps) {
         </div>
       </nav>
 
-      {/* Trung tâm Hướng dẫn sử dụng & Tải App */}
+      {/* Trung tâm Hướng dẫn sử dụng & Tải App (mở từ trang Cài đặt) */}
       <HelpCenterDialog
         open={helpOpen}
         onOpenChange={setHelpOpen}
@@ -631,11 +581,13 @@ function AppShellInner({ user, children }: AppShellProps) {
       <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
 
       {/* Onboarding Wizard 3 bước cho người mới */}
-      <OnboardingWizard
-        userId={user.id}
-        open={onboardingOpen}
-        onOpenChange={setOnboardingOpen}
-      />
+      {safeUserId && (
+        <OnboardingWizard
+          userId={safeUserId}
+          open={onboardingOpen}
+          onOpenChange={setOnboardingOpen}
+        />
+      )}
     </div>
   );
 }

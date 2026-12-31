@@ -83,8 +83,12 @@ export function UserAvatar({
         ? trimmedFallback
         : null;
 
-  const initial = (displayName.trim().charAt(0) || "T").toUpperCase();
-  const gradient = getGradientForSeed(seed || displayName);
+  const safeDisplayName =
+    typeof displayName === "string" && displayName.trim().length > 0
+      ? displayName.trim()
+      : "Bạn";
+  const initial = (safeDisplayName.charAt(0) || "T").toUpperCase();
+  const gradient = getGradientForSeed(seed || safeDisplayName);
   const hasStreak = streakCount > 0;
   const showFlamePill =
     hasStreak && showStreakBadge && (size === "lg" || size === "xl" || size === "2xl");

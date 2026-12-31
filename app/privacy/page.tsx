@@ -57,7 +57,7 @@ const PRIVACY_SECTIONS = [
     title: "4. Mục đích sử dụng dữ liệu",
     accent: "text-amber-600 dark:text-amber-400",
     points: [
-      "Hiển thị màn hình Radar đếm ngược, thanh Sức khỏe ví, lịch tháng và biểu đồ lịch sử chi tiêu cá nhân.",
+      "Hiển thị Trang chủ đếm ngược, thanh Cần đóng tháng này, lịch tháng và biểu đồ lịch sử chi tiêu cá nhân.",
       "Gửi thông báo nhắc hạn tự động qua Web Push và/hoặc Email theo đúng khung giờ bạn lựa chọn.",
       "Hỗ trợ tạo thẻ chia tiền VietQR và xuất file sao lưu CSV/JSON cho riêng bạn.",
     ],

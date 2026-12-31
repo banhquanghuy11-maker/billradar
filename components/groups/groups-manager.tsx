@@ -125,15 +125,10 @@ export function GroupsManager() {
     <div className="space-y-5">
       {/* Header + 2 nút nổi khối chính */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-black tracking-tight flex items-center gap-2">
-            <Users className="size-6 text-pink-500" />
-            <span>Nhóm chung</span>
-          </h1>
-          <p className="text-xs sm:text-sm font-semibold text-muted-foreground">
-            Rủ bạn ở ghép, gia đình hoặc nhóm share gói cùng tham gia TingVí bằng mã 6 ký tự.
-          </p>
-        </div>
+        <h1 className="text-xl sm:text-2xl font-black tracking-tight flex items-center gap-2">
+          <Users className="size-6 text-pink-500" />
+          <span>Nhóm chung</span>
+        </h1>
 
         <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
           <Button

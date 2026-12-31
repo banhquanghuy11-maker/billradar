@@ -195,7 +195,7 @@ export function CalendarSyncSheet({
 
                 {activeItems.length === 0 ? (
                   <p className="rounded-2xl border-2 border-dashed py-8 text-center text-xs font-semibold text-muted-foreground">
-                    Bạn chưa có khoản chi nào đang hoạt động. Hãy thêm khoản chi đầu tiên trên Radar nhé!
+                    Bạn chưa có khoản chi nào đang hoạt động. Hãy thêm khoản chi đầu tiên trên Trang chủ nhé!
                   </p>
                 ) : (
                   <div className="space-y-2">

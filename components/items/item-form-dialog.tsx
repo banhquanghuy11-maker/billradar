@@ -480,7 +480,7 @@ export function ItemFormDialog({
             {!isEditing && (
               <QuickAddBar
                 compact
-                buttonLabel="Điền ô"
+                buttonLabel="Thêm nhanh"
                 onApply={applyQuickParsed}
               />
             )}

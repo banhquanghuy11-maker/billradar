@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import { RadarDashboard } from "@/components/radar/radar-dashboard";
 
 export const metadata: Metadata = {
-  title: "Radar",
+  title: "Trang chủ",
   description:
-    "Tổng quan An toàn ví, khoản sắp đến hạn 7 ngày và gói dùng thử đang đếm ngược.",
+    "Xem nhanh các khoản cần đóng tháng này, nhắc hạn hóa đơn và gói dùng thử.",
 };
 
-export default function RadarHomePage() {
+export default function HomePage() {
   return <RadarDashboard />;
 }

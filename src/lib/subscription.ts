@@ -60,15 +60,15 @@ export const PRO_FEATURES_LIST: ProFeatureMeta[] = [
   },
   {
     key: "recap_csv",
-    title: "Thẻ tổng kết TingVí Recap & Xuất CSV",
+    title: "Tổng kết tháng & Xuất CSV",
     description:
       "Tải ảnh tổng kết cuối tháng tỷ lệ 9:16 sắc nét (1080×1920) để khoe Story và xuất bảng báo cáo CSV chuẩn Excel.",
   },
   {
     key: "sinking_quick_add",
-    title: "Quỹ gom dài kỳ & Nhập nhanh 1 dòng",
+    title: "Tiết kiệm dài kỳ & Thêm nhanh 1 dòng",
     description:
-      "Chia nhỏ khoản đóng theo Quý / Năm để trích dần mỗi tháng và gõ tiếng Việt tự nhiên tự điền form trong 1 giây.",
+      "Chia nhỏ khoản đóng theo Quý / Năm để trích dần mỗi tháng và gõ tiếng Việt tự nhiên tự điền trong 1 giây.",
   },
   {
     key: "unlimited_groups",

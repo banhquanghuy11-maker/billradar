@@ -8,9 +8,9 @@ import {
   BellRing,
   Check,
   CheckCircle2,
+  Home,
   Loader2,
   QrCode,
-  Radar,
   Sparkles,
   Wallet,
 } from "lucide-react";
@@ -365,7 +365,7 @@ export function OnboardingWizard({
                   placeholder="Hoặc tự nhập số tiền (VNĐ)"
                 />
                 <p className="text-[11px] font-semibold text-muted-foreground">
-                  Dùng để đổi màu thanh Sức khỏe ví (Xanh / Cam / Đỏ) — bạn có thể sửa lại bất kỳ lúc nào trong Cài đặt.
+                  Dùng để đổi màu thanh Cần đóng tháng này (Xanh / Cam / Đỏ) — bạn có thể sửa lại bất kỳ lúc nào trong Cài đặt.
                 </p>
               </div>
             </div>
@@ -447,7 +447,7 @@ export function OnboardingWizard({
                         )}
                         {preset.item_type === "trial" && (
                           <Badge className="rounded-full bg-amber-500 text-white px-1.5 py-0 text-[9px] font-extrabold">
-                            Trial
+                            Dùng thử
                           </Badge>
                         )}
                       </div>
@@ -522,10 +522,10 @@ export function OnboardingWizard({
             <div className="space-y-2">
               <div className="flex items-center gap-3 rounded-2xl border-2 border-emerald-200 bg-emerald-50/60 p-3 dark:border-emerald-900 dark:bg-emerald-950/30">
                 <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500 text-white">
-                  <Radar className="size-4.5" />
+                  <Home className="size-4.5" />
                 </div>
                 <p className="text-xs font-bold leading-snug">
-                  <strong>1. Xem đếm ngược Radar:</strong> Mở app liếc 3 giây biết ngay sức khỏe ví &amp; khoản sắp tới hạn.
+                  <strong>1. Xem Trang chủ:</strong> Mở app biết ngay tổng cần đóng tháng này &amp; khoản sắp tới hạn.
                 </p>
               </div>
 
@@ -534,7 +534,7 @@ export function OnboardingWizard({
                   <CheckCircle2 className="size-4.5" />
                 </div>
                 <p className="text-xs font-bold leading-snug">
-                  <strong>2. Bấm &ldquo;Đã đóng / Hủy gói&rdquo;:</strong> Tự động nhảy lịch kỳ sau hoặc dẹp gọn gói Trial khỏi radar.
+                  <strong>2. Bấm &ldquo;Đã đóng / Hủy&rdquo;:</strong> Tự động nhảy lịch kỳ sau hoặc dẹp gọn gói Dùng thử khỏi danh sách.
                 </p>
               </div>
 

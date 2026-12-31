@@ -72,7 +72,7 @@ export interface ProfileDTO {
 export const ITEM_TYPE_LABELS: Record<ItemType, string> = {
   fixed_bill: "Hóa đơn cố định",
   subscription: "Gói đăng ký",
-  trial: "Dùng thử (Trial)",
+  trial: "Dùng thử",
 };
 
 export const BILLING_CYCLE_LABELS: Record<BillingCycle, string> = {

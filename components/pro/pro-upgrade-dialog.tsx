@@ -66,16 +66,16 @@ const FEATURE_HIGHLIGHT_COPY: Record<
       "Xuất file .ics cho Apple Calendar / Samsung Calendar và mở nhanh Google Calendar để điện thoại tự rung chuông nhắc kể cả khi không mở web.",
   },
   recap_csv: {
-    badge: "TingVí Recap & Xuất CSV",
+    badge: "Tổng kết tháng & Xuất CSV",
     headline: "Tổng kết ví cuối tháng cực chất & xuất báo cáo Excel!",
     subtext:
-      "Tải ảnh TingVí Recap 9:16 siêu nét (1080×1920) để khoe Story và tải file CSV lịch sử chi tiêu chuẩn tiếng Việt không lỗi font.",
+      "Tải ảnh Tổng kết tháng 9:16 siêu nét (1080×1920) để khoe Story và tải file CSV lịch sử chi tiêu chuẩn tiếng Việt không lỗi font.",
   },
   sinking_quick_add: {
-    badge: "Quỹ gom dài kỳ & Nhập nhanh",
-    headline: "Gom dần tiền đóng Quý/Năm & gõ 1 dòng tự điền form!",
+    badge: "Tiết kiệm dài kỳ & Thêm nhanh",
+    headline: "Gom dần tiền đóng Quý/Năm & gõ 1 dòng thêm nhanh!",
     subtext:
-      "Chia nhỏ khoản đóng dài kỳ theo từng tháng để không sốc ví, cộng thêm thanh gõ tiếng Việt tự nhiên tự điền form trong 1 giây.",
+      "Chia nhỏ khoản đóng dài kỳ theo từng tháng để không sốc ví, cộng thêm thanh gõ tiếng Việt tự nhiên thêm khoản trong 1 giây.",
   },
   unlimited_groups: {
     badge: "Tạo không giới hạn Nhóm chung",

@@ -5,9 +5,9 @@ import {
   BellRing,
   BookOpen,
   CalendarSync,
+  Home,
   MessageSquareHeart,
   QrCode,
-  Radar,
   RotateCcw,
   ShieldAlert,
   Smartphone,
@@ -38,19 +38,19 @@ interface HelpCenterDialogProps {
 const GUIDE_CARDS = [
   {
     step: "1",
-    title: "Đọc Radar & Sức khỏe ví",
+    title: "Xem Trang chủ & Cần đóng tháng này",
     description:
-      "Thẻ Sức khỏe ví tự đổi màu theo mức chi tháng: Xanh (< 75% an toàn), Cam (75–100% cần chú ý), Đỏ (> 100% hoặc có khoản đến hạn hôm nay). Dùng 3 tab Tất cả / Cá nhân / Chia nhóm để tách riêng chi tiêu của mình và tiền share cùng bạn.",
-    icon: Radar,
+      "Thẻ Cần đóng tháng này tự đổi màu theo mức chi tháng: Xanh (< 75% an toàn), Cam (75–100% cần chú ý), Đỏ (vượt ngân sách hoặc đến hạn hôm nay). Lọc nhanh theo Tất cả / Cá nhân / Nhóm chung.",
+    icon: Home,
     iconBg: "bg-emerald-500 text-white",
     cardBorder:
       "border-emerald-200 bg-emerald-50/50 dark:border-emerald-900 dark:bg-emerald-950/25",
   },
   {
     step: "2",
-    title: "Chặn gói Dùng thử (Trial) quên hủy",
+    title: "Chặn gói Dùng thử quên hủy",
     description:
-      "Chọn loại 'Dùng thử' khi thêm các gói AI, nhạc, phim... TingVí sẽ đưa lên nhóm Khẩn cấp trước 2 ngày và nhắc chuông sớm. Khi không dùng nữa, bấm 'Hủy gói' để mở link hủy rồi chọn 'Đánh dấu đã hủy' trong menu ⋯.",
+      "Chọn loại 'Dùng thử' khi thêm các gói AI, nhạc, phim... TingVí sẽ báo sớm trước 2 ngày. Khi không dùng nữa, bấm 'Hủy' để mở link hủy rồi chọn 'Đánh dấu đã hủy'.",
     icon: ShieldAlert,
     iconBg: "bg-amber-500 text-white",
     cardBorder:

@@ -72,14 +72,14 @@ export function RecapDialog({ open, onOpenChange }: RecapDialogProps) {
       const res = await fetch(url, { cache: "no-store" });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setErrorMessage(json.error || "Không thể tải TingVí Recap.");
+        setErrorMessage(json.error || "Không thể tải Tổng kết tháng.");
         return;
       }
       const typed = json as RecapApiResponse;
       setData(typed);
       setSelectedMonth(typed.selectedMonth);
     } catch {
-      setErrorMessage("Lỗi kết nối máy chủ khi tải TingVí Recap.");
+      setErrorMessage("Lỗi kết nối máy chủ khi tải Tổng kết tháng.");
     } finally {
       setLoading(false);
     }
@@ -137,7 +137,7 @@ export function RecapDialog({ open, onOpenChange }: RecapDialogProps) {
           navigator.canShare({ files: [file] })
         ) {
           await navigator.share({
-            title: `TingVí Recap ${data.monthLabel}`,
+            title: `Tổng kết tháng ${data.monthLabel} — TingVí`,
             text: `Tổng kết ví ${data.monthLabel} cùng TingVí!`,
             files: [file],
           });
@@ -168,7 +168,7 @@ export function RecapDialog({ open, onOpenChange }: RecapDialogProps) {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-lg font-black">
               <Sparkles className="size-5 text-amber-500" />
-              <span>TingVí Recap</span>
+              <span>Tổng kết tháng</span>
             </DialogTitle>
             <DialogDescription className="text-xs font-semibold">
               Thẻ tổng kết cuối tháng tỷ lệ 9:16 sẵn sàng tải ảnh PNG sắc nét (1080×1920) để khoe Story hoặc lưu kỷ niệm!
@@ -229,7 +229,7 @@ export function RecapDialog({ open, onOpenChange }: RecapDialogProps) {
               {/* Đầu thẻ: Badge + Linh vật + Tên */}
               <div className="flex flex-col items-center text-center space-y-1.5">
                 <span className="rounded-full border border-white/30 bg-white/15 px-3 py-0.5 text-[10px] font-black tracking-wider uppercase">
-                  TingVí Recap • {data.monthLabel}
+                  Tổng kết tháng • {data.monthLabel}
                 </span>
 
                 <TingViMascot className="size-16" animated />
@@ -280,7 +280,7 @@ export function RecapDialog({ open, onOpenChange }: RecapDialogProps) {
                   <p className="inline-flex items-center gap-1 text-[10px] font-black text-amber-700">
                     <ShieldCheck className="size-3" />
                     {hasSavedTrials
-                      ? "03 · TIỀN CỨU NHỜ HỦY TRIAL"
+                      ? "03 · TIỀN CỨU NHỜ HỦY DÙNG THỬ"
                       : "03 · KỶ LUẬT ĐÚNG HẠN"}
                   </p>
                   <p className="mt-0.5 text-base font-black tabular-nums leading-tight">

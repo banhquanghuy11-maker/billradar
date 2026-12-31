@@ -6,7 +6,7 @@ import { ProfileSettingsForm } from "@/components/settings/profile-settings-form
 export const metadata: Metadata = {
   title: "Cài đặt",
   description:
-    "Cấu hình hạn mức ví tháng, tài khoản ngân hàng VietQR, Web Push và xuất dữ liệu.",
+    "Hạn mức tháng, tài khoản VietQR, thông báo, cài app và góp ý TingVí.",
 };
 
 export default async function SettingsPage() {
@@ -18,14 +18,8 @@ export default async function SettingsPage() {
   const isAdmin = isAdminEmail(user?.email);
 
   return (
-    <div className="space-y-6 max-w-2xl">
-      <div>
-        <h1 className="text-2xl font-black tracking-tight">Cài đặt</h1>
-        <p className="text-sm font-medium text-muted-foreground">
-          Thiết lập hạn mức ví tháng, tài khoản VietQR, thông báo đẩy Web Push và sao lưu dữ liệu.
-        </p>
-      </div>
-
+    <div className="space-y-5 max-w-2xl">
+      <h1 className="text-xl sm:text-2xl font-black tracking-tight">Cài đặt</h1>
       <ProfileSettingsForm isAdmin={isAdmin} />
     </div>
   );

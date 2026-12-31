@@ -89,13 +89,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="vi" suppressHydrationWarning>
+    <html
+      lang="vi"
+      suppressHydrationWarning
+      className={`${beVietnamPro.variable} ${geistMono.variable}`}
+    >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body
-        className={`${beVietnamPro.variable} ${geistMono.variable} min-h-[100dvh] overflow-x-hidden antialiased`}
-      >
+      <body className="min-h-[100dvh] overflow-x-hidden font-sans antialiased">
         <PwaRegister />
         <OfflineBanner />
         {children}

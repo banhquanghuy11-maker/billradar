@@ -607,7 +607,7 @@ export function ProfileSettingsForm({
               <span>Hạn mức ví tháng & Hồ sơ</span>
             </CardTitle>
             <CardDescription>
-              Hạn mức tháng được dùng để tính thanh &ldquo;An toàn ví&rdquo; (Survival Meter) trên trang Radar.
+              Hạn mức tháng được dùng để tính thanh tiến độ &ldquo;Cần đóng tháng này&rdquo; trên Trang chủ.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -976,31 +976,43 @@ export function ProfileSettingsForm({
         </CardContent>
       </Card>
 
-      {/* 5. Hướng dẫn sử dụng & Tải App */}
+      {/* 5. Góp ý / Báo lỗi nổi bật */}
+      <Card className="border-pink-200/90 bg-gradient-to-r from-pink-50/75 via-card to-emerald-50/50 dark:border-pink-900/60 dark:from-pink-950/25 dark:via-card dark:to-emerald-950/20">
+        <CardHeader className="pb-3">
+          <CardTitle className="flex items-center gap-2 text-base font-black">
+            <MessageSquareHeart className="size-4.5 text-pink-500" />
+            <span>Góp ý / Báo lỗi</span>
+          </CardTitle>
+          <CardDescription className="text-xs sm:text-sm font-semibold text-foreground/80">
+            Phát hiện lỗi hay muốn thêm tính năng gì? Nhắn TingVí sửa liền nhé!
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button
+            type="button"
+            variant="accent"
+            onClick={() =>
+              window.dispatchEvent(new CustomEvent("tingvi:open-feedback"))
+            }
+          >
+            <MessageSquareHeart className="size-4" />
+            Gửi góp ý ngay
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* 6. Hướng dẫn sử dụng & Cài App ra màn hình chính */}
       <Card>
-        <CardHeader>
+        <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-base">
             <HelpCircle className="size-4 text-primary" />
-            <span>Hướng dẫn sử dụng &amp; Tải App</span>
+            <span>Hướng dẫn &amp; Cài App về điện thoại</span>
           </CardTitle>
           <CardDescription>
-            Xem nhanh cách dùng TingVí trong 1 phút, hướng dẫn cài ra màn hình chính iPhone/Android hoặc chạy lại hướng dẫn cho người mới.
+            Cài TingVí ra màn hình chính iPhone/Android để mở nhanh như app gốc, hoặc xem hướng dẫn sử dụng.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2.5">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() =>
-              window.dispatchEvent(
-                new CustomEvent("tingvi:open-help", { detail: { tab: "guide" } })
-              )
-            }
-          >
-            <BookOpen className="size-4 text-emerald-600" />
-            Cách dùng trong 1 phút
-          </Button>
-
           <Button
             type="button"
             variant="secondary"
@@ -1013,7 +1025,20 @@ export function ProfileSettingsForm({
             }
           >
             <Smartphone className="size-4 text-pink-600" />
-            Tải App về điện thoại
+            Cài TingVí về điện thoại
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() =>
+              window.dispatchEvent(
+                new CustomEvent("tingvi:open-help", { detail: { tab: "guide" } })
+              )
+            }
+          >
+            <BookOpen className="size-4 text-emerald-600" />
+            Cách dùng nhanh
           </Button>
 
           <Button
@@ -1028,7 +1053,7 @@ export function ProfileSettingsForm({
             }
           >
             <CalendarSync className="size-4 text-sky-600" />
-            Đồng bộ Lịch iPhone / Android
+            Đồng bộ Lịch
           </Button>
 
           <Button
@@ -1039,18 +1064,7 @@ export function ProfileSettingsForm({
             }
           >
             <RotateCcw className="size-4" />
-            Mở lại hướng dẫn người mới
-          </Button>
-
-          <Button
-            type="button"
-            variant="accent"
-            onClick={() =>
-              window.dispatchEvent(new CustomEvent("tingvi:open-feedback"))
-            }
-          >
-            <MessageSquareHeart className="size-4" />
-            Góp ý / Báo lỗi
+            Hướng dẫn người mới
           </Button>
         </CardContent>
       </Card>

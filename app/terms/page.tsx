@@ -56,7 +56,7 @@ const TERMS_SECTIONS = [
     accent: "text-sky-600 dark:text-sky-400",
     points: [
       "TingVí nỗ lực gửi thông báo nhắc hạn đúng khung giờ bạn chọn, tuy nhiên tốc độ và khả năng nhận thông báo có thể phụ thuộc vào kết nối mạng, cài đặt tiết kiệm pin của điện thoại, chính sách trình duyệt (đặc biệt trên iOS PWA) hoặc bộ lọc thư rác của hộp thư Email.",
-      "Để hạn chế bỏ sót các gói dùng thử có phí cao, bạn nên kiểm tra nhanh màn hình Radar định kỳ.",
+      "Để hạn chế bỏ sót các gói dùng thử có phí cao, bạn nên kiểm tra nhanh Trang chủ định kỳ.",
     ],
   },
   {

@@ -5,6 +5,7 @@ import {
   AlertCircle,
   BarChart3,
   CalendarDays,
+  CalendarSync,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -38,6 +39,7 @@ import {
 import { buildIcsCalendar, triggerIcsDownload } from "@/src/lib/ics";
 import { AddToCalendarMenu } from "@/components/calendar/add-to-calendar-menu";
 import { CalendarSyncGuideDialog } from "@/components/calendar/calendar-sync-guide-dialog";
+import { CalendarSyncSheet } from "@/components/calendar/calendar-sync-sheet";
 import { ProCrownBadge } from "@/components/pro/pro-badge";
 import { usePro } from "@/components/pro/pro-context";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -130,6 +132,8 @@ export function CalendarView() {
   );
   const [qrItem, setQrItem] = React.useState<RecurringItemDTO | null>(null);
   const [syncGuideOpen, setSyncGuideOpen] = React.useState(false);
+  const [calendarSyncSheetOpen, setCalendarSyncSheetOpen] =
+    React.useState(false);
 
   const fetchCalendarData = React.useCallback(async () => {
     setErrorMessage(null);
@@ -287,28 +291,49 @@ export function CalendarView() {
   const categoryData = analytics?.category_breakdown ?? [];
 
   return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-black tracking-tight flex items-center gap-2">
-          {activeTab === "history" ? (
-            <BarChart3 className="size-6 text-primary" />
-          ) : (
-            <CalendarDays className="size-6 text-primary" />
-          )}
-          <span>
-            {activeTab === "history"
-              ? "Thống kê & Lịch sử"
-              : "Lịch & Cơ cấu chi phí"}
-          </span>
-        </h1>
-        <p className="text-xs sm:text-sm font-semibold text-muted-foreground">
-          {activeTab === "history"
-            ? "So sánh chi tiêu 6 tháng gần nhất, phát hiện tháng tăng bất thường và xuất CSV."
-            : "Theo dõi ngày đến hạn từng tháng và tỷ trọng chi tiêu theo danh mục."}
-        </p>
-      </div>
+    <div className="space-y-4">
+      <h1 className="text-xl sm:text-2xl font-black tracking-tight">
+        {activeTab === "history" ? "Thống kê" : "Lịch"}
+      </h1>
 
-      {/* Thanh chuyển đổi 2 tab nổi khối: Lịch tháng & Cơ cấu vs Thống kê & Lịch sử */}
+      {/* Thẻ nổi bật Đồng bộ Lịch điện thoại ngay đầu tab Lịch */}
+      <button
+        type="button"
+        onClick={() => {
+          if (isPro) {
+            setCalendarSyncSheetOpen(true);
+          } else {
+            openUpgradeModal("calendar_sync");
+          }
+        }}
+        className="group flex w-full items-center justify-between gap-3 rounded-2xl border-2 border-sky-300 border-b-4 border-b-sky-400 bg-gradient-to-r from-sky-50 via-white to-emerald-50/90 px-3.5 py-3 text-left shadow-xs transition-all hover:border-sky-400 active:scale-[0.99] cursor-pointer dark:border-sky-800 dark:border-b-sky-900 dark:from-sky-950/45 dark:via-card dark:to-emerald-950/35"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-emerald-500 text-white shadow-xs">
+            <CalendarSync className="size-5" />
+          </span>
+          <div className="min-w-0 space-y-0.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-sm font-black text-foreground">
+                Đồng bộ Lịch điện thoại
+              </span>
+              <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-black text-sky-700 dark:bg-sky-950/70 dark:text-sky-300">
+                iPhone &amp; Android
+              </span>
+              {!isPro && <ProCrownBadge size="xs" />}
+            </div>
+            <p className="truncate text-xs font-semibold text-muted-foreground">
+              {isPro
+                ? "Xuất file .ics hoặc mở nhanh Google Calendar 1 chạm"
+                : "Đưa lịch hóa đơn vào iPhone & Android — từ 5.000đ"}
+            </p>
+          </div>
+        </div>
+
+        <ChevronRight className="size-5 shrink-0 text-sky-600 transition-transform group-hover:translate-x-0.5 dark:text-sky-400" />
+      </button>
+
+      {/* Thanh chuyển đổi 2 tab nổi khối */}
       <div
         role="tablist"
         aria-label="Chế độ xem lịch và thống kê"
@@ -509,7 +534,7 @@ export function CalendarView() {
                   </span>
                   <span className="inline-flex items-center gap-1">
                     <span className="size-2 rounded-full bg-amber-500" />
-                    Sắp đến hạn / Trial
+                    Sắp tới / Dùng thử
                   </span>
                   <span className="inline-flex items-center gap-1">
                     <span className="size-2 rounded-full bg-emerald-500" />
@@ -557,7 +582,7 @@ export function CalendarView() {
                           </p>
                           {item.item_type === "trial" && (
                             <Badge className="bg-amber-500 text-white hover:bg-amber-500 text-[10px]">
-                              Trial
+                              Dùng thử
                             </Badge>
                           )}
                         </div>
@@ -768,6 +793,14 @@ export function CalendarView() {
       <CalendarSyncGuideDialog
         open={syncGuideOpen}
         onOpenChange={setSyncGuideOpen}
+      />
+
+      <CalendarSyncSheet
+        open={calendarSyncSheetOpen}
+        onOpenChange={setCalendarSyncSheetOpen}
+        items={items}
+        reminderHour={profile?.reminder_hour ?? 8}
+        onToast={showToast}
       />
         </div>
       )}
