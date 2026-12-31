@@ -5,11 +5,13 @@ import Link from "next/link";
 import {
   AlertCircle,
   ArrowRight,
+  Award,
   CalendarClock,
   CalendarDays,
   CalendarSync,
   CheckCircle2,
   ChevronRight,
+  Flame,
   List,
   Plus,
   Radar,
@@ -25,6 +27,7 @@ import {
   type SurvivalLevel,
 } from "@/src/lib/billing-date";
 import type { GroupContributionDTO, GroupDTO } from "@/src/lib/groups";
+import type { GamificationSummary } from "@/src/lib/gamification";
 import type { QuickParsedItem } from "@/src/lib/quick-parse";
 import {
   TingViEmptyIllustration,
@@ -44,7 +47,6 @@ import { PayItemDialog } from "@/components/items/pay-item-dialog";
 import { QuickAddBar } from "@/components/items/quick-add-bar";
 import type { ProfileDTO, RecurringItemDTO } from "@/components/items/types";
 import { VietQRModal } from "@/components/items/vietqr-modal";
-import { ProCrownBadge } from "@/components/pro/pro-badge";
 import { usePro } from "@/components/pro/pro-context";
 import {
   getGroupIdFromSpace,
@@ -130,6 +132,8 @@ export function RadarDashboard() {
   const [items, setItems] = React.useState<RecurringItemDTO[]>([]);
   const [groups, setGroups] = React.useState<GroupDTO[]>([]);
   const [profile, setProfile] = React.useState<ProfileDTO | null>(null);
+  const [gamification, setGamification] =
+    React.useState<GamificationSummary | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [toastMessage, setToastMessage] = React.useState<string | null>(null);
@@ -193,6 +197,7 @@ export function RadarDashboard() {
         if (profileJson.profile) {
           setProfile(profileJson.profile);
         }
+        setGamification(profileJson.gamification ?? null);
       }
 
       if (groupsRes.ok) {
@@ -503,25 +508,22 @@ export function RadarDashboard() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3 sm:space-y-5">
       {/* Header gọn gàng + Nút chuyển nhanh Danh sách / Lịch tháng */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+      <div className="space-y-2 sm:flex sm:items-center sm:justify-between sm:gap-3">
+        <div className="hidden sm:block">
           <h1 className="text-2xl font-black tracking-tight flex items-center gap-2">
             <Radar className="size-6 text-primary" />
             <span>Radar</span>
           </h1>
-          <p className="text-xs sm:text-sm font-semibold text-muted-foreground">
-            Nắm trọn tình hình ví chỉ trong 3 giây.
-          </p>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
+        <div className="flex items-center gap-2 sm:justify-end">
           {/* Nút viên thuốc nổi khối chuyển nhanh 2 chế độ: Danh sách | Lịch tháng */}
           <div
             role="tablist"
             aria-label="Chế độ xem Radar"
-            className="inline-flex items-center gap-1 rounded-full border-2 border-border bg-white p-1 shadow-xs dark:bg-card"
+            className="grid h-10 w-full grid-cols-2 items-center gap-1 rounded-xl border-2 border-border bg-white p-1 shadow-xs dark:bg-card sm:inline-grid sm:w-auto sm:rounded-full"
           >
             <button
               type="button"
@@ -529,7 +531,7 @@ export function RadarDashboard() {
               aria-selected={viewMode === "list"}
               onClick={() => setViewMode("list")}
               className={cn(
-                "inline-flex min-h-9 items-center gap-1.5 rounded-full border-2 border-b-4 px-3 py-1 text-xs font-extrabold whitespace-nowrap transition-all active:translate-y-0.5 active:border-b-2 cursor-pointer",
+                "inline-flex h-full min-h-0 items-center justify-center gap-1.5 rounded-lg border-2 px-2 py-1 text-xs font-extrabold whitespace-nowrap transition-all active:scale-[0.98] sm:min-h-9 sm:rounded-full sm:border-b-4 sm:px-3",
                 viewMode === "list"
                   ? "border-emerald-600 border-b-emerald-700 bg-emerald-500 text-white"
                   : "border-transparent border-b-transparent text-muted-foreground hover:text-foreground"
@@ -545,7 +547,7 @@ export function RadarDashboard() {
               aria-selected={viewMode === "calendar"}
               onClick={() => setViewMode("calendar")}
               className={cn(
-                "inline-flex min-h-9 items-center gap-1.5 rounded-full border-2 border-b-4 px-3 py-1 text-xs font-extrabold whitespace-nowrap transition-all active:translate-y-0.5 active:border-b-2 cursor-pointer",
+                "inline-flex h-full min-h-0 items-center justify-center gap-1.5 rounded-lg border-2 px-2 py-1 text-xs font-extrabold whitespace-nowrap transition-all active:scale-[0.98] sm:min-h-9 sm:rounded-full sm:border-b-4 sm:px-3",
                 viewMode === "calendar"
                   ? "border-pink-600 border-b-pink-700 bg-pink-500 text-white"
                   : "border-transparent border-b-transparent text-muted-foreground hover:text-foreground"
@@ -556,7 +558,7 @@ export function RadarDashboard() {
             </button>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="hidden shrink-0 items-center gap-2 sm:flex">
             <Link
               href="/groups"
               className={buttonVariants({
@@ -585,10 +587,43 @@ export function RadarDashboard() {
         onChange={setSpaceFilter}
         groups={groups}
         counts={spaceCounts}
+        className="max-w-full gap-2 rounded-none border-0 bg-transparent p-0 pr-4 shadow-none sm:rounded-2xl sm:border-2 sm:bg-white/95 sm:p-1.5 sm:shadow-xs dark:sm:bg-card"
       />
 
+      {!loading && (
+        <button
+          type="button"
+          onClick={() => {
+            if (isPro) {
+              setCalendarSyncOpen(true);
+            } else {
+              openUpgradeModal("calendar_sync");
+            }
+          }}
+          className="group flex min-h-12 w-full items-center gap-2.5 rounded-2xl border-2 border-sky-300 bg-gradient-to-r from-sky-50 via-white to-emerald-50/90 px-3.5 py-2.5 text-left shadow-xs transition-all hover:border-sky-400 active:scale-[0.99] dark:border-sky-800 dark:from-sky-950/45 dark:via-card dark:to-emerald-950/35"
+        >
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 via-teal-500 to-emerald-500 text-white">
+            <CalendarSync className="size-4.5" />
+          </span>
+          <span className="min-w-0 flex-1 truncate text-xs font-extrabold text-foreground sm:text-sm">
+            Đồng bộ Lịch điện thoại
+          </span>
+          {isPro ? (
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+          ) : (
+            <span className="shrink-0 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-black text-sky-700 dark:bg-sky-950/70 dark:text-sky-300">
+              PRO
+            </span>
+          )}
+        </button>
+      )}
+
       {/* Thanh Nhập nhanh 1 dòng (Quick Add Parser) */}
-      <QuickAddBar onApply={openQuickParsedAdd} />
+      <QuickAddBar
+        compact
+        buttonLabel="Điền"
+        onApply={openQuickParsedAdd}
+      />
 
       {toastMessage && (
         <Alert className="rounded-2xl border-2 border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
@@ -613,18 +648,18 @@ export function RadarDashboard() {
         <WalletHealthSkeleton />
       ) : (
         <Card className={cn("overflow-hidden", healthTheme.cardClass)}>
-          <CardContent className="p-4 sm:p-5">
-            <div className="space-y-4">
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0 flex-1 space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
+          <CardContent className="p-3.5 sm:p-5">
+            <div className="space-y-3 sm:space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] font-extrabold uppercase tracking-wide text-muted-foreground sm:text-xs">
                       Sức khỏe ví tháng này • {currentSpaceLabel}
                     </span>
                     <Badge
                       variant="outline"
                       className={cn(
-                        "rounded-full border-2 px-2.5 py-0.5 text-[11px] font-extrabold",
+                        "rounded-full border px-2 py-0.5 text-[10px] font-extrabold",
                         healthTheme.badgeClass
                       )}
                     >
@@ -632,19 +667,19 @@ export function RadarDashboard() {
                     </Badge>
                   </div>
 
-                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                  <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
                     <span
                       className={cn(
-                        "text-2xl sm:text-3xl font-black tracking-tight tabular-nums whitespace-nowrap",
+                        "text-xl font-black tracking-tight tabular-nums whitespace-nowrap sm:text-3xl",
                         healthTheme.amountClass
                       )}
                     >
                       {formatVND(walletHealth.monthlyBurn)}
                     </span>
-                    <span className="text-sm font-bold text-muted-foreground tabular-nums whitespace-nowrap">
+                    <span className="text-xs font-bold text-muted-foreground tabular-nums whitespace-nowrap sm:text-sm">
                       / {formatVND(walletHealth.budgetLimit)}
                     </span>
-                    <span className="text-xs font-extrabold text-foreground/75 tabular-nums whitespace-nowrap">
+                    <span className="text-[11px] font-extrabold text-foreground/75 tabular-nums whitespace-nowrap">
                       ({walletHealth.budgetPercent}%)
                     </span>
                   </div>
@@ -654,14 +689,14 @@ export function RadarDashboard() {
                 <div className="shrink-0">
                   <TingViHealthMascot
                     mood={walletHealth.mood}
-                    className="size-20 sm:size-24"
+                    className="size-16 sm:size-24"
                   />
                 </div>
               </div>
 
               {/* Thanh tiến trình bo tròn */}
-              <div className="space-y-1.5">
-                <div className="relative h-4 w-full overflow-hidden rounded-full border-2 border-black/5 bg-white/80 dark:bg-slate-800">
+              <div className="space-y-1">
+                <div className="relative h-3 w-full overflow-hidden rounded-full border border-black/5 bg-white/80 dark:bg-slate-800 sm:h-4 sm:border-2">
                   <div
                     className={cn(
                       "h-full rounded-full transition-all duration-500",
@@ -675,15 +710,15 @@ export function RadarDashboard() {
                   />
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
-                  <span className="inline-flex flex-wrap items-center gap-1.5 text-foreground">
-                    <CalendarClock className="size-4 text-amber-500 shrink-0" />
-                    <span>Cần chuẩn bị 7 ngày tới:</span>
+                <div className="flex items-center justify-between gap-2 text-[11px] font-bold sm:text-xs">
+                  <span className="inline-flex min-w-0 items-center gap-1.5 text-foreground">
+                    <CalendarClock className="size-3.5 shrink-0 text-amber-500" />
+                    <span className="shrink-0">7 ngày tới:</span>
                     <strong className="font-black tabular-nums whitespace-nowrap">
                       {formatVND(walletHealth.due7dTotal)}
                     </strong>
                     {walletHealth.due7dCount > 0 && (
-                      <span className="text-muted-foreground font-semibold whitespace-nowrap">
+                      <span className="hidden text-muted-foreground font-semibold whitespace-nowrap sm:inline">
                         ({walletHealth.due7dCount} khoản)
                       </span>
                     )}
@@ -691,7 +726,7 @@ export function RadarDashboard() {
 
                   <Link
                     href="/settings"
-                    className="text-primary font-extrabold hover:underline"
+                    className="hidden shrink-0 text-primary font-extrabold hover:underline sm:inline"
                   >
                     Đổi hạn mức
                   </Link>
@@ -702,70 +737,39 @@ export function RadarDashboard() {
               {(walletHealth.collectibleFromFriends > 0 ||
                 walletHealth.activeTrialsCount > 0 ||
                 walletHealth.dueTodayOrOverdueCount > 0) && (
-                <div className="flex flex-wrap gap-2 pt-0.5">
+                <div className="flex flex-nowrap gap-1.5 overflow-x-auto no-scrollbar pt-0.5">
                   {walletHealth.dueTodayOrOverdueCount > 0 && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-1 text-[11px] font-extrabold text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
-                      🔔 {walletHealth.dueTodayOrOverdueCount} khoản cần xử lý ngay hôm nay
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-100 px-2 py-1 text-[10px] font-extrabold text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
+                      🔔 {walletHealth.dueTodayOrOverdueCount} cần xử lý
                     </span>
                   )}
                   {walletHealth.collectibleFromFriends > 0 && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-pink-100 px-2.5 py-1 text-[11px] font-extrabold text-pink-700 dark:bg-pink-950/60 dark:text-pink-300">
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-pink-100 px-2 py-1 text-[10px] font-extrabold text-pink-700 dark:bg-pink-950/60 dark:text-pink-300">
                       <Users className="size-3" />
-                      Thu lại từ nhóm: {formatVND(walletHealth.collectibleFromFriends)}
+                      Thu {formatVND(walletHealth.collectibleFromFriends)}
                     </span>
                   )}
                   {walletHealth.activeTrialsCount > 0 && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-extrabold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100 px-2 py-1 text-[10px] font-extrabold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
                       <Timer className="size-3" />
-                      {walletHealth.activeTrialsCount} gói Trial đang đếm ngược
+                      {walletHealth.activeTrialsCount} Trial
                     </span>
                   )}
                 </div>
               )}
+              <div className="flex items-center gap-3 border-t border-border/60 pt-2 text-[10px] font-extrabold text-muted-foreground">
+                <span className="inline-flex items-center gap-1">
+                  <Flame className="size-3.5 fill-amber-400 text-amber-500" />
+                  {gamification?.currentStreak ?? 0} streak
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Award className="size-3.5 text-emerald-500" />
+                  {gamification?.unlockedBadgesCount ?? 0} huy hiệu
+                </span>
+              </div>
             </div>
           </CardContent>
         </Card>
-      )}
-
-      {/* NÚT NỔI ƯU TIÊN NGAY DƯỚI THẺ SỨC KHỎE VÍ: ĐỒNG BỘ LỊCH ĐIỆN THOẠI */}
-      {!loading && (
-        <button
-          type="button"
-          onClick={() => {
-            if (isPro) {
-              setCalendarSyncOpen(true);
-            } else {
-              openUpgradeModal("calendar_sync");
-            }
-          }}
-          className="group flex w-full items-center justify-between gap-3 rounded-3xl border-2 border-sky-300 border-b-4 border-b-sky-500 bg-gradient-to-r from-sky-50 via-white to-emerald-50/90 px-4 py-3.5 text-left shadow-sm transition-all hover:border-sky-400 hover:shadow-md active:translate-y-0.5 active:border-b-2 cursor-pointer dark:border-sky-800 dark:border-b-sky-900 dark:from-sky-950/45 dark:via-card dark:to-emerald-950/35"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-500 via-teal-500 to-emerald-500 text-white shadow-sm ring-2 ring-sky-200 dark:ring-sky-800">
-              <CalendarSync className="size-6" />
-            </span>
-            <div className="min-w-0 space-y-0.5">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-sm sm:text-base font-black text-foreground">
-                  Đồng bộ Lịch điện thoại
-                </span>
-                <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-black text-sky-700 dark:bg-sky-950/70 dark:text-sky-300">
-                  iPhone &amp; Android
-                </span>
-                {!isPro && <ProCrownBadge size="xs" />}
-              </div>
-              <p className="truncate text-xs font-semibold text-muted-foreground">
-                {isPro
-                  ? "Xuất file .ics hoặc mở nhanh Google Calendar 1 chạm — nhắc kể cả khi không mở web"
-                  : "Đưa toàn bộ lịch hóa đơn vào Apple & Google Calendar — mở khóa TingVí Pro chỉ từ 5.000đ"}
-              </p>
-            </div>
-          </div>
-
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-sky-500 text-white shadow-xs transition-transform group-hover:translate-x-0.5">
-            <ChevronRight className="size-5" />
-          </span>
-        </button>
       )}
 
       {/* CHẾ ĐỘ XEM LỊCH THÁNG HOẶC DANH SÁCH RADAR (ĐỒNG BỘ THEO KHÔNG GIAN ĐANG CHỌN) */}
@@ -956,7 +960,7 @@ export function RadarDashboard() {
         type="button"
         onClick={openQuickAdd}
         aria-label="Thêm nhanh khoản chi"
-        className="fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-30 flex size-14 items-center justify-center rounded-2xl border-2 border-emerald-600 border-b-4 border-b-emerald-700 bg-emerald-500 text-white shadow-lg transition-all active:translate-y-1 active:border-b-0 md:hidden cursor-pointer"
+        className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] z-30 flex size-13 items-center justify-center rounded-2xl border-2 border-emerald-600 border-b-4 border-b-emerald-700 bg-emerald-500 text-white shadow-md transition-all active:scale-[0.97] active:translate-y-0.5 active:border-b-2 md:hidden cursor-pointer"
       >
         <Plus className="size-6 stroke-[2.75]" />
       </button>

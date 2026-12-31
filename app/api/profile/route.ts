@@ -10,6 +10,27 @@ import type { Database } from "@/types/database";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+async function loadOptional<T>(
+  label: string,
+  request: () => PromiseLike<{
+    data: T | null;
+    error: { message: string } | null;
+  }>,
+  fallback: T
+): Promise<T> {
+  try {
+    const { data, error } = await request();
+    if (error) {
+      console.error(`[GET /api/profile] ${label} query error:`, error);
+      return fallback;
+    }
+    return data ?? fallback;
+  } catch (error) {
+    console.error(`[GET /api/profile] ${label} query failed:`, error);
+    return fallback;
+  }
+}
+
 function extractGoogleAvatar(user: {
   user_metadata?: Record<string, unknown>;
 }): string | null {
@@ -55,7 +76,15 @@ export async function GET() {
       return NextResponse.json({ error: "Chưa đăng nhập." }, { status: 401 });
     }
 
-    const admin = createAdminClient();
+    let admin: ReturnType<typeof createAdminClient> | typeof supabase = supabase;
+    try {
+      admin = createAdminClient();
+    } catch (adminError) {
+      console.warn(
+        "[GET /api/profile] Service role unavailable; using authenticated client:",
+        adminError
+      );
+    }
     const googleAvatarUrl = extractGoogleAvatar(user);
     const authName = extractAuthName(user);
 
@@ -65,58 +94,39 @@ export async function GET() {
       .eq("id", user.id)
       .maybeSingle();
 
-    let profileRow = existingProfile;
-
     if (error) {
-      return NextResponse.json(
-        { error: "Không thể tải thông tin hồ sơ.", details: error.message },
-        { status: 500 }
-      );
+      console.error("[GET /api/profile] profiles query error:", error);
     }
 
-    // Tự khởi tạo profile nếu tài khoản chưa có dòng profiles
-    if (!profileRow) {
-      const { data: created, error: createError } = await admin
-        .from("profiles")
-        .upsert(
-          {
-            id: user.id,
-            full_name: authName,
-            display_name: authName,
-            avatar_url: googleAvatarUrl,
-          },
-          { onConflict: "id" }
-        )
-        .select("*")
-        .single();
+    const profileRow = error ? null : existingProfile;
 
-      if (createError || !created) {
-        return NextResponse.json(
-          {
-            error: "Không thể khởi tạo hồ sơ người dùng.",
-            details: createError?.message,
-          },
-          { status: 500 }
-        );
-      }
-      profileRow = created;
-    }
-
-    // Tải song song dữ liệu tính gamification (chuỗi lửa + 6 huy hiệu) & danh sách nhóm đang tham gia
-    const [paymentsRes, accessibleItems, membershipsRes] = await Promise.all([
-      admin
-        .from("payment_logs")
-        .select("paid_at, due_date_snapshot")
-        .eq("user_id", user.id),
-      fetchAccessibleRecurringItems(admin, user.id).catch(() => []),
-      admin
-        .from("group_members")
-        .select("group_id, role")
-        .eq("user_id", user.id),
+    // Mỗi phần dữ liệu phụ là tùy chọn để một bảng/cột lỗi không làm hỏng hồ sơ.
+    const [payments, accessibleItems, memberships] = await Promise.all([
+      loadOptional(
+        "payment_logs",
+        () =>
+          admin
+            .from("payment_logs")
+            .select("paid_at, due_date_snapshot")
+            .eq("user_id", user.id),
+        []
+      ),
+      fetchAccessibleRecurringItems(admin, user.id).catch((itemsError) => {
+        console.error("[GET /api/profile] recurring_items query failed:", itemsError);
+        return [];
+      }),
+      loadOptional(
+        "group_members",
+        () =>
+          admin
+            .from("group_members")
+            .select("group_id, role")
+            .eq("user_id", user.id),
+        []
+      ),
     ]);
 
-    const memberships = membershipsRes.data ?? [];
-    const groupIds = memberships.map((m) => m.group_id);
+    const groupIds = memberships.map((membership) => membership.group_id);
 
     let myGroups: Array<{
       id: string;
@@ -127,85 +137,125 @@ export async function GET() {
     }> = [];
 
     if (groupIds.length > 0) {
-      const [groupsRes, allMembersRes] = await Promise.all([
-        admin
-          .from("groups")
-          .select("id, name, icon")
-          .in("id", groupIds)
-          .order("created_at", { ascending: false }),
-        admin
-          .from("group_members")
-          .select("group_id")
-          .in("group_id", groupIds),
+      const [groupRows, allMembers] = await Promise.all([
+        loadOptional(
+          "groups",
+          () =>
+            admin
+              .from("groups")
+              .select("id, name, icon")
+              .in("id", groupIds)
+              .order("created_at", { ascending: false }),
+          []
+        ),
+        loadOptional(
+          "group_members (counts)",
+          () =>
+            admin
+              .from("group_members")
+              .select("group_id")
+              .in("group_id", groupIds),
+          []
+        ),
       ]);
 
       const countMap = new Map<string, number>();
-      for (const m of allMembersRes.data ?? []) {
-        countMap.set(m.group_id, (countMap.get(m.group_id) ?? 0) + 1);
+      for (const member of allMembers) {
+        countMap.set(
+          member.group_id,
+          (countMap.get(member.group_id) ?? 0) + 1
+        );
       }
       const roleMap = new Map(
-        memberships.map((m) => [m.group_id, normalizeGroupRole(m.role)])
+        memberships.map((membership) => [
+          membership.group_id,
+          normalizeGroupRole(membership.role),
+        ])
       );
 
-      myGroups = (groupsRes.data ?? []).map((g) => ({
-        id: g.id,
-        name: g.name,
-        icon: g.icon,
-        role: roleMap.get(g.id) ?? "member",
-        member_count: countMap.get(g.id) ?? 1,
+      myGroups = groupRows.map((group) => ({
+        id: group.id,
+        name: group.name,
+        icon: group.icon,
+        role: roleMap.get(group.id) ?? "member",
+        member_count: countMap.get(group.id) ?? 1,
       }));
     }
 
     const hasBankConfig = Boolean(
-      profileRow.bank_bin &&
+      profileRow?.bank_bin &&
         profileRow.bank_account_no &&
         profileRow.bank_account_name
     );
 
     const gamification = computeGamification({
-      payments: paymentsRes.data ?? [],
-      items: accessibleItems.map((i) => ({
-        item_type: i.item_type,
-        status: i.status,
-        next_due_date: i.next_due_date,
+      payments,
+      items: accessibleItems.map((item) => ({
+        item_type: item.item_type,
+        status: item.status,
+        next_due_date: item.next_due_date,
       })),
       groupsCount: memberships.length,
       hasBankConfig,
     });
 
+    const authPlan =
+      typeof user.app_metadata?.plan === "string"
+        ? user.app_metadata.plan
+        : typeof user.user_metadata?.plan === "string"
+          ? user.user_metadata.plan
+          : null;
+    const authProExpiresAt =
+      typeof user.app_metadata?.pro_expires_at === "string"
+        ? user.app_metadata.pro_expires_at
+        : typeof user.user_metadata?.pro_expires_at === "string"
+          ? user.user_metadata.pro_expires_at
+          : null;
+
     const resolvedDisplayName =
-      profileRow.display_name?.trim() ||
-      profileRow.full_name?.trim() ||
+      profileRow?.display_name?.trim() ||
+      profileRow?.full_name?.trim() ||
       authName ||
       user.email?.split("@")[0] ||
       "Bạn";
 
     const isPro = isUserPro(
       {
-        plan: profileRow.plan,
-        pro_expires_at: profileRow.pro_expires_at,
+        plan: profileRow?.plan ?? authPlan,
+        pro_expires_at: profileRow?.pro_expires_at ?? authProExpiresAt,
       },
       user.email
     );
 
     return NextResponse.json({
       profile: {
-        ...profileRow,
-        display_name: profileRow.display_name ?? profileRow.full_name ?? authName,
+        ...(profileRow ?? {}),
+        id: user.id,
+        full_name: profileRow?.full_name ?? authName,
+        display_name:
+          profileRow?.display_name ?? profileRow?.full_name ?? authName,
         resolved_display_name: resolvedDisplayName,
-        monthly_budget_limit: Number(profileRow.monthly_budget_limit),
+        bio: profileRow?.bio ?? null,
+        avatar_url: profileRow?.avatar_url ?? googleAvatarUrl,
+        bank_bin: profileRow?.bank_bin ?? null,
+        bank_account_no: profileRow?.bank_account_no ?? null,
+        bank_account_name: profileRow?.bank_account_name ?? null,
+        monthly_budget_limit: Number(
+          profileRow?.monthly_budget_limit ?? 5_000_000
+        ),
         reminder_hour:
-          typeof profileRow.reminder_hour === "number"
+          typeof profileRow?.reminder_hour === "number"
             ? profileRow.reminder_hour
             : 8,
-        cover_theme: profileRow.cover_theme || "emerald",
-        share_bank_in_groups: Boolean(profileRow.share_bank_in_groups),
+        cover_theme: profileRow?.cover_theme || "emerald",
+        share_bank_in_groups: Boolean(profileRow?.share_bank_in_groups),
         plan: isPro ? "pro" : "free",
-        pro_expires_at: profileRow.pro_expires_at ?? null,
+        pro_expires_at: profileRow?.pro_expires_at ?? authProExpiresAt,
         is_pro: isPro,
+        created_at: profileRow?.created_at ?? user.created_at,
       },
       google_avatar_url: googleAvatarUrl,
-      joined_at: user.created_at || profileRow.created_at,
+      joined_at: user.created_at || profileRow?.created_at,
       gamification,
       groups: myGroups,
     });
@@ -308,7 +358,7 @@ export async function PATCH(request: Request) {
       .from("profiles")
       .upsert(upsertPayload, { onConflict: "id" })
       .select("*")
-      .single();
+      .maybeSingle();
 
     if (error || !data) {
       const missingReminderCol =

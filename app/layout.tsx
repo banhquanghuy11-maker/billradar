@@ -1,14 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { Geist_Mono, Nunito } from "next/font/google";
+import { Be_Vietnam_Pro, Geist_Mono } from "next/font/google";
 import { getSiteMetadataUrl } from "@/lib/app-url";
 import { OfflineBanner } from "@/components/pwa/offline-banner";
 import { PwaRegister } from "@/components/pwa/pwa-register";
 import "./globals.css";
 
-const nunito = Nunito({
-  variable: "--font-nunito",
+const beVietnamPro = Be_Vietnam_Pro({
+  variable: "--font-be-vietnam-pro",
   subsets: ["latin", "vietnamese"],
-  weight: ["500", "600", "700", "800", "900"],
+  weight: ["400", "500", "600", "700", "800", "900"],
   display: "swap",
 });
 
@@ -94,7 +94,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body
-        className={`${nunito.variable} ${geistMono.variable} min-h-[100dvh] overflow-x-hidden antialiased`}
+        className={`${beVietnamPro.variable} ${geistMono.variable} min-h-[100dvh] overflow-x-hidden antialiased`}
       >
         <PwaRegister />
         <OfflineBanner />

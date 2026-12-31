@@ -570,7 +570,7 @@ export function ItemsManager() {
         type="button"
         onClick={openCreateDialog}
         aria-label="Thêm khoản chi mới"
-        className="fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-30 flex size-14 items-center justify-center rounded-2xl border-2 border-emerald-600 border-b-4 border-b-emerald-700 bg-emerald-500 text-white shadow-lg transition-all active:translate-y-1 active:border-b-0 md:hidden cursor-pointer"
+        className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] z-30 flex size-13 items-center justify-center rounded-2xl border-2 border-emerald-600 border-b-4 border-b-emerald-700 bg-emerald-500 text-white shadow-md transition-all active:scale-[0.97] active:translate-y-0.5 active:border-b-2 md:hidden cursor-pointer"
       >
         <Plus className="size-6 stroke-[2.75]" />
       </button>

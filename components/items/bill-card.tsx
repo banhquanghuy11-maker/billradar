@@ -58,13 +58,13 @@ function getCountdownDisplay(daysLeft: number, status: ItemStatus) {
   }
   if (daysLeft < 0) {
     return {
-      text: `Quá hạn ${Math.abs(daysLeft)} ngày!`,
+      text: "Quá hạn",
       className: "text-rose-600 dark:text-rose-400",
     };
   }
   if (daysLeft === 0) {
     return {
-      text: "Hôm nay!",
+      text: "Hôm nay",
       className: "text-rose-600 dark:text-rose-400",
     };
   }
@@ -299,7 +299,7 @@ export function BillCard({
     <div
       data-slot="card"
       className={cn(
-        "group relative flex flex-col gap-2.5 rounded-2xl border-2 bg-card p-3 sm:p-3.5 shadow-[0_4px_0_0_rgba(15,23,42,0.05)] transition-all hover:border-slate-300 dark:hover:border-slate-600",
+        "group relative flex flex-col gap-2.5 rounded-2xl border-2 bg-card p-2.5 pr-2 sm:p-3.5 shadow-[0_4px_0_0_rgba(15,23,42,0.05)] transition-all active:scale-[0.99] hover:border-slate-300 dark:hover:border-slate-600",
         isActive &&
           item.days_left <= 0 &&
           "border-rose-300 bg-rose-50/45 dark:border-rose-900 dark:bg-rose-950/20",
@@ -318,7 +318,7 @@ export function BillCard({
             onClick={() => onOpenDetail(item)}
             aria-label={`Xem chi tiết ${item.name}`}
             className={cn(
-              "flex size-11 sm:size-12 shrink-0 items-center justify-center rounded-2xl shadow-sm ring-2 ring-black/5 transition-transform group-hover:scale-105 cursor-pointer",
+              "flex size-11 sm:size-12 shrink-0 items-center justify-center rounded-2xl shadow-sm ring-2 ring-black/5 transition-transform active:scale-[0.98] group-hover:scale-105 cursor-pointer",
               visual.bgClass
             )}
           >
@@ -328,10 +328,10 @@ export function BillCard({
           <button
             type="button"
             onClick={() => onOpenDetail(item)}
-            className="min-w-0 flex-1 text-left space-y-1 cursor-pointer focus:outline-none"
+            className="min-w-0 flex-1 space-y-1 pr-1 text-left transition-transform active:scale-[0.99] cursor-pointer focus:outline-none"
           >
             <div className="flex flex-wrap items-center gap-1.5">
-              <h3 className="truncate text-[15px] font-extrabold text-foreground leading-snug">
+              <h3 className="max-w-full truncate text-[15px] font-extrabold text-foreground leading-snug">
                 {item.name}
               </h3>
 
@@ -339,7 +339,7 @@ export function BillCard({
               {isGroupItem && item.group_name ? (
                 <Badge className="rounded-full bg-pink-100 text-pink-700 border border-pink-200 hover:bg-pink-100 px-2 py-0 text-[10px] font-extrabold gap-1 whitespace-nowrap dark:bg-pink-950/60 dark:text-pink-300 dark:border-pink-800">
                   <GroupIconGlyph icon={item.group_icon} className="size-2.5" />
-                  <span>
+                  <span className="max-w-[120px] truncate sm:max-w-[150px]">
                     {item.group_name} · {item.split_count} người
                   </span>
                 </Badge>

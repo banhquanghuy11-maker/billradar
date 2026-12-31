@@ -27,6 +27,7 @@ export function ThemeQuickToggle({ className }: { className?: string }) {
       }
       className={cn(
         "inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border-2 border-slate-200 border-b-4 border-b-slate-300 bg-white text-slate-700 transition-all hover:bg-amber-50 hover:border-amber-200 hover:text-amber-600 active:translate-y-0.5 active:border-b-2 cursor-pointer dark:border-slate-700 dark:border-b-slate-800 dark:bg-card dark:text-amber-300 dark:hover:bg-slate-800",
+        "size-9 min-h-9 min-w-9 active:scale-[0.98] sm:size-11 sm:min-h-11 sm:min-w-11",
         className
       )}
     >

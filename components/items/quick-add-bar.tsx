@@ -43,7 +43,7 @@ interface QuickAddBarProps {
 export function QuickAddBar({
   onApply,
   compact = false,
-  buttonLabel = "Điền form",
+  buttonLabel = "Điền",
   className,
 }: QuickAddBarProps) {
   const { isPro, openUpgradeModal } = usePro();
@@ -92,22 +92,31 @@ export function QuickAddBar({
   return (
     <div
       className={cn(
-        "rounded-2xl border-2 border-emerald-200/90 bg-gradient-to-r from-emerald-50/70 via-card to-pink-50/40 p-2.5 sm:p-3 space-y-2.5 dark:border-emerald-900/70 dark:from-emerald-950/25 dark:via-card dark:to-pink-950/15",
+        "rounded-2xl border-2 border-emerald-200/90 bg-gradient-to-r from-emerald-50/70 via-card to-pink-50/40 p-2 sm:p-3 space-y-2.5 dark:border-emerald-900/70 dark:from-emerald-950/25 dark:via-card dark:to-pink-950/15",
         className
       )}
     >
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="relative flex-1 min-w-0">
+      <div
+        className={cn(
+          "flex gap-2 sm:items-center",
+          compact ? "items-center" : "flex-col sm:flex-row"
+        )}
+      >
+        <div className="relative min-w-0 flex-1">
           <Sparkles className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-amber-500" />
           <Input
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder={ROTATING_PLACEHOLDERS[placeholderIndex]}
+            placeholder={
+              compact
+                ? "VD: 4G 90k ngày 12"
+                : ROTATING_PLACEHOLDERS[placeholderIndex]
+            }
             aria-label="Nhập nhanh khoản chi 1 dòng"
             className={cn(
-              "pl-9 bg-white dark:bg-slate-900/90",
-              compact && "min-h-10"
+              "min-w-0 bg-white pl-9 dark:bg-slate-900/90",
+              compact && "h-9 min-h-9 px-2.5 pl-8 text-xs"
             )}
           />
         </div>
@@ -123,16 +132,19 @@ export function QuickAddBar({
             }
             applyCurrent();
           }}
-          className="shrink-0"
+          className={cn(
+            "shrink-0 active:scale-[0.98] transition-transform",
+            compact && "h-9 min-h-9 gap-1 px-2.5 text-xs"
+          )}
         >
           <span>{buttonLabel}</span>
-          {!isPro && <ProCrownBadge size="xs" />}
+          {!isPro && !compact && <ProCrownBadge size="xs" />}
           <ArrowRight className="size-4" />
         </Button>
       </div>
 
       {/* Các thẻ chip xem trước trực tiếp ngay khi gõ */}
-      {parsed && (
+      {parsed && !compact && (
         <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-extrabold">
           <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-100/90 px-2.5 py-0.5 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-200">
             <Tag className="size-3" />

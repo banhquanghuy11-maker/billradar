@@ -50,7 +50,7 @@ export function SpaceTabs({
       role="tablist"
       aria-label="Không gian quản lý"
       className={cn(
-        "flex items-center gap-1.5 overflow-x-auto no-scrollbar rounded-2xl border-2 border-border bg-white/95 p-1.5 shadow-xs dark:bg-card",
+        "flex flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar rounded-2xl border-2 border-border bg-white/95 p-1.5 shadow-xs dark:bg-card",
         className
       )}
     >
@@ -61,7 +61,7 @@ export function SpaceTabs({
         aria-selected={value === "all"}
         onClick={() => onChange("all")}
         className={cn(
-          "inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border-2 border-b-4 px-3.5 py-2 text-xs sm:text-sm font-extrabold whitespace-nowrap transition-all select-none active:translate-y-0.5 active:border-b-2 cursor-pointer",
+          "inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border-2 border-b-2 px-3 py-1.5 text-xs font-extrabold whitespace-nowrap transition-all select-none active:scale-[0.98] active:translate-y-0.5 sm:min-h-11 sm:border-b-4 sm:px-3.5 sm:py-2 sm:text-sm cursor-pointer",
           value === "all"
             ? "border-emerald-600 border-b-emerald-700 bg-emerald-500 text-white shadow-xs"
             : "border-transparent border-b-transparent bg-transparent text-muted-foreground hover:bg-muted/70 hover:text-foreground"
@@ -90,7 +90,7 @@ export function SpaceTabs({
         aria-selected={value === "personal"}
         onClick={() => onChange("personal")}
         className={cn(
-          "inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border-2 border-b-4 px-3.5 py-2 text-xs sm:text-sm font-extrabold whitespace-nowrap transition-all select-none active:translate-y-0.5 active:border-b-2 cursor-pointer",
+          "inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border-2 border-b-2 px-3 py-1.5 text-xs font-extrabold whitespace-nowrap transition-all select-none active:scale-[0.98] active:translate-y-0.5 sm:min-h-11 sm:border-b-4 sm:px-3.5 sm:py-2 sm:text-sm cursor-pointer",
           value === "personal"
             ? "border-sky-600 border-b-sky-700 bg-sky-500 text-white shadow-xs"
             : "border-transparent border-b-transparent bg-transparent text-muted-foreground hover:bg-muted/70 hover:text-foreground"
@@ -126,7 +126,7 @@ export function SpaceTabs({
             aria-selected={active}
             onClick={() => onChange(filterKey)}
             className={cn(
-              "inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border-2 border-b-4 px-3.5 py-2 text-xs sm:text-sm font-extrabold whitespace-nowrap transition-all select-none active:translate-y-0.5 active:border-b-2 cursor-pointer",
+              "inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border-2 border-b-2 px-3 py-1.5 text-xs font-extrabold whitespace-nowrap transition-all select-none active:scale-[0.98] active:translate-y-0.5 sm:min-h-11 sm:border-b-4 sm:px-3.5 sm:py-2 sm:text-sm cursor-pointer",
               active
                 ? "border-pink-600 border-b-pink-700 bg-pink-500 text-white shadow-xs"
                 : "border-transparent border-b-transparent bg-transparent text-muted-foreground hover:bg-muted/70 hover:text-foreground"
@@ -153,7 +153,7 @@ export function SpaceTabs({
       {/* Nút chip "+ Nhóm" ở cuối dải tab để mở nhanh tạo / gia nhập nhóm */}
       <Link
         href="/groups"
-        className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-xl border-2 border-dashed border-pink-300 bg-pink-50/70 px-3 py-1.5 text-xs font-extrabold text-pink-700 whitespace-nowrap transition-colors hover:bg-pink-100 dark:border-pink-800 dark:bg-pink-950/35 dark:text-pink-300 dark:hover:bg-pink-950/60"
+        className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-xl border-2 border-dashed border-pink-300 bg-pink-50/70 px-3 py-1 text-xs font-extrabold text-pink-700 whitespace-nowrap transition-all hover:bg-pink-100 active:scale-[0.98] dark:border-pink-800 dark:bg-pink-950/35 dark:text-pink-300 dark:hover:bg-pink-950/60"
         title="Tạo mới hoặc nhập mã gia nhập Nhóm chung"
       >
         <Plus className="size-3.5 shrink-0" />

@@ -31,41 +31,48 @@ export async function GET() {
     }
 
     const admin = createAdminClient();
-    const [proStatus, ordersRes] = await Promise.all([
-      getServerUserProStatus(admin, user.id, user.email),
-      admin
+    const proStatus = await getServerUserProStatus(admin, user.id, user.email);
+    const paymentConfig = getProPaymentConfig();
+    let orders: ProOrderDTO[] = [];
+
+    try {
+      const { data: orderRows, error: ordersError } = await admin
         .from("pro_orders")
         .select("*")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false })
-        .limit(10),
-    ]);
+        .limit(10);
 
-    const paymentConfig = getProPaymentConfig();
-
-    const orders: ProOrderDTO[] = (ordersRes.data ?? []).map((row) => {
-      const plan = getProPlan(row.plan_code);
-      const amount = Number(row.amount);
-      return {
-        id: row.id,
-        user_id: row.user_id,
-        plan_code: plan?.code ?? "pro_year",
-        plan_name: plan?.name ?? row.plan_code,
-        amount,
-        transfer_code: row.transfer_code,
-        status: normalizeProOrderStatus(row.status),
-        user_note: row.user_note,
-        admin_note: row.admin_note,
-        approved_at: row.approved_at,
-        created_at: row.created_at,
-        updated_at: row.updated_at,
-        qr_url: buildProPaymentVietQRUrl({
-          amount,
-          transferCode: row.transfer_code,
-          config: paymentConfig,
-        }),
-      };
-    });
+      if (ordersError) {
+        console.error("[GET /api/pro/status] pro_orders query error:", ordersError);
+      } else {
+        orders = (orderRows ?? []).map((row) => {
+          const plan = getProPlan(row.plan_code);
+          const amount = Number(row.amount);
+          return {
+            id: row.id,
+            user_id: row.user_id,
+            plan_code: plan?.code ?? "pro_year",
+            plan_name: plan?.name ?? row.plan_code,
+            amount,
+            transfer_code: row.transfer_code,
+            status: normalizeProOrderStatus(row.status),
+            user_note: row.user_note,
+            admin_note: row.admin_note,
+            approved_at: row.approved_at,
+            created_at: row.created_at,
+            updated_at: row.updated_at,
+            qr_url: buildProPaymentVietQRUrl({
+              amount,
+              transferCode: row.transfer_code,
+              config: paymentConfig,
+            }),
+          };
+        });
+      }
+    } catch (ordersError) {
+      console.error("[GET /api/pro/status] pro_orders query failed:", ordersError);
+    }
 
     return NextResponse.json({
       isPro: proStatus.isPro,

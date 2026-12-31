@@ -229,7 +229,7 @@ function AppShellInner({ user, children }: AppShellProps) {
       onClick={() => openUpgradeModal(null)}
       aria-label={isPro ? "Xem gói TingVí Pro của bạn" : "Nâng cấp TingVí Pro"}
       className={cn(
-        "inline-flex min-h-11 items-center justify-center gap-1 rounded-full border-2 border-b-4 px-2.5 sm:px-3 text-xs font-black transition-all active:translate-y-0.5 active:border-b-2 cursor-pointer",
+        "inline-flex min-h-9 items-center justify-center gap-1 rounded-full border-2 border-b-4 px-2.5 py-1 text-xs font-black transition-all active:scale-[0.98] active:translate-y-0.5 active:border-b-2 sm:min-h-11 sm:px-3",
         isPro
           ? "border-amber-400 border-b-amber-500 bg-gradient-to-r from-amber-300 via-yellow-300 to-orange-300 text-amber-950"
           : "border-amber-400 border-b-amber-600 bg-gradient-to-r from-amber-400 via-orange-400 to-pink-500 text-white shadow-xs hover:brightness-105"
@@ -237,11 +237,13 @@ function AppShellInner({ user, children }: AppShellProps) {
     >
       <Crown
         className={cn(
-          "size-4 shrink-0",
+          "size-3.5 shrink-0 sm:size-4",
           isPro ? "fill-amber-950/20" : "fill-yellow-200/40"
         )}
       />
-      <span className="whitespace-nowrap">{isPro ? "PRO" : "Lên Pro"}</span>
+      <span className="whitespace-nowrap">
+        {isPro ? "PRO" : <><span className="sm:hidden">PRO</span><span className="hidden sm:inline">Lên Pro</span></>}
+      </span>
     </button>
   );
 
@@ -250,7 +252,7 @@ function AppShellInner({ user, children }: AppShellProps) {
       type="button"
       onClick={() => openHelpCenter("guide")}
       aria-label="Mở trung tâm hướng dẫn sử dụng"
-      className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border-2 border-slate-200 border-b-4 border-b-slate-300 bg-white px-2.5 sm:px-3 text-xs font-extrabold text-slate-700 transition-all hover:bg-emerald-50 hover:border-emerald-200 hover:text-emerald-700 active:translate-y-0.5 active:border-b-2 cursor-pointer dark:border-slate-700 dark:border-b-slate-800 dark:bg-card dark:text-slate-200"
+      className="inline-flex size-9 min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-full border-2 border-slate-200 border-b-4 border-b-slate-300 bg-white px-0 sm:size-auto sm:min-h-11 sm:min-w-11 sm:px-3 text-xs font-extrabold text-slate-700 transition-all hover:bg-emerald-50 hover:border-emerald-200 hover:text-emerald-700 active:scale-[0.98] active:translate-y-0.5 active:border-b-2 cursor-pointer dark:border-slate-700 dark:border-b-slate-800 dark:bg-card dark:text-slate-200"
     >
       <HelpCircle className="size-4.5 text-primary shrink-0" />
       <span className="hidden sm:inline whitespace-nowrap">Hướng dẫn</span>
@@ -263,7 +265,7 @@ function AppShellInner({ user, children }: AppShellProps) {
         render={
           <button
             type="button"
-            className="inline-flex min-h-11 max-w-[126px] sm:max-w-[220px] items-center gap-1.5 sm:gap-2 rounded-full border-2 border-slate-200 border-b-4 border-b-slate-300 bg-white py-1 pr-2 sm:pr-2.5 pl-1 text-left transition-all hover:bg-slate-50 active:translate-y-0.5 active:border-b-2 cursor-pointer dark:border-slate-700 dark:border-b-slate-800 dark:bg-card"
+            className="inline-flex min-h-11 max-w-[126px] sm:max-w-[220px] items-center gap-1.5 sm:gap-2 rounded-full border-2 border-slate-200 border-b-4 border-b-slate-300 bg-white py-1 pr-2 sm:pr-2.5 pl-1 text-left transition-all hover:bg-slate-50 active:scale-[0.98] active:translate-y-0.5 active:border-b-2 cursor-pointer dark:border-slate-700 dark:border-b-slate-800 dark:bg-card max-sm:size-11 max-sm:min-h-11 max-sm:min-w-11 max-sm:justify-center max-sm:p-0"
             aria-label="Mở menu tài khoản"
           />
         }
@@ -273,10 +275,10 @@ function AppShellInner({ user, children }: AppShellProps) {
           fallbackGoogleAvatar={user.googleAvatarUrl}
           displayName={displayName}
           seed={user.id}
-          size="sm"
+          size="md"
           streakCount={user.streakCount ?? 0}
         />
-        <div className="min-w-0 leading-tight">
+        <div className="hidden min-w-0 leading-tight sm:block">
           <p className="truncate text-xs font-extrabold text-foreground">
             Chào {shortName} 👋
           </p>
@@ -284,7 +286,7 @@ function AppShellInner({ user, children }: AppShellProps) {
             {user.email}
           </p>
         </div>
-        <ChevronDown className="size-3.5 text-muted-foreground shrink-0" />
+        <ChevronDown className="hidden size-3.5 text-muted-foreground shrink-0 sm:block" />
       </DropdownMenuTrigger>
 
       <DropdownMenuContent
@@ -446,10 +448,11 @@ function AppShellInner({ user, children }: AppShellProps) {
       {/* Main content area */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Sticky Topbar (Cả Mobile & Desktop, hỗ trợ safe-area-inset-top) */}
-        <header className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-2 border-b-2 bg-background/95 px-3 pt-[env(safe-area-inset-top,0px)] backdrop-blur-md sm:px-4 md:px-8">
+        <header className="sticky top-0 z-30 flex h-14 min-h-14 items-center justify-between gap-2 border-b-2 bg-background/95 px-3 pt-[env(safe-area-inset-top,0px)] backdrop-blur-md sm:h-16 sm:min-h-16 sm:px-4 md:px-8">
           {/* Mobile: Logo TingVí gọn 1 hàng */}
-          <Link href="/" className="shrink-0 md:hidden">
-            <TingViLogo size="sm" />
+          <Link href="/" className="flex shrink-0 items-center gap-1.5 md:hidden">
+            <TingViMascot className="size-8" />
+            <span className="text-[17px] font-black tracking-tight text-foreground">TingVí</span>
           </Link>
 
           {/* Desktop: Lời chào cá nhân hóa */}
@@ -465,7 +468,7 @@ function AppShellInner({ user, children }: AppShellProps) {
           </div>
 
           {/* Nút Vương miện Pro + Đổi Sáng/Tối + Hướng dẫn (?) cạnh thẻ tài khoản */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0 sm:gap-2">
             {proCrownButton}
             <ThemeQuickToggle />
             {helpTriggerButton}
@@ -473,7 +476,7 @@ function AppShellInner({ user, children }: AppShellProps) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-3.5 py-4 pb-[calc(7.5rem+env(safe-area-inset-bottom,0px))] sm:px-4 sm:py-5 md:px-8 md:py-7 md:pb-8">
+        <main className="mx-auto w-full max-w-5xl flex-1 px-3.5 py-4 pb-[calc(8rem+env(safe-area-inset-bottom,0px))] sm:px-4 sm:py-5 md:px-8 md:py-7 md:pb-8">
           {/* Cảnh báo nếu mở từ trình duyệt nội bộ Zalo / Messenger / Facebook */}
           <InAppBrowserBanner />
           {/* Banner gọn nhẹ gợi ý cài App (tự ẩn khi đã chạy standalone) */}
