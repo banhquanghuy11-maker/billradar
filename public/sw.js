@@ -1,4 +1,4 @@
-// BillRadar Service Worker — Web Push & Notification Click Handler
+// TingVí Service Worker — Web Push & Notification Click Handler
 
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());
@@ -10,10 +10,10 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("push", (event) => {
   let payload = {
-    title: "BillRadar — Nhắc hạn thanh toán",
+    title: "TingVí — Nhắc hạn thanh toán",
     body: "Bạn có khoản chi định kỳ sắp đến hạn.",
     url: "/",
-    tag: "billradar-reminder",
+    tag: "tingvi-reminder",
     icon: "/icons/icon-192.png",
     badge: "/icons/icon-192.png",
   };
@@ -37,9 +37,9 @@ self.addEventListener("push", (event) => {
     body: payload.body,
     icon: payload.icon || "/icons/icon-192.png",
     badge: payload.badge || "/icons/icon-192.png",
-    tag: payload.tag || "billradar-reminder",
+    tag: payload.tag || "tingvi-reminder",
     renotify: true,
-    vibrate: [150, 75, 150],
+    vibrate: [120, 60, 120],
     data: {
       url: payload.url || "/",
     },

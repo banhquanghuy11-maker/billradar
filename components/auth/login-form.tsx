@@ -1,18 +1,25 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertCircle,
+  BellRing,
   CheckCircle2,
   Eye,
   EyeOff,
   Loader2,
-  Radar,
+  QrCode,
+  ShieldAlert,
   ShieldCheck,
+  Smartphone,
+  Sparkles,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { loginSchema, registerSchema } from "@/lib/validations/auth";
+import { TingViMascot } from "@/components/brand/tingvi-mascot";
+import { HelpCenterDialog } from "@/components/help/help-center-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -49,11 +56,7 @@ function mapAuthError(message: string): string {
 
 function GoogleIcon() {
   return (
-    <svg
-      aria-hidden="true"
-      className="size-4"
-      viewBox="0 0 24 24"
-    >
+    <svg aria-hidden="true" className="size-5 shrink-0" viewBox="0 0 24 24">
       <path
         d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
         fill="#4285F4"
@@ -74,13 +77,45 @@ function GoogleIcon() {
   );
 }
 
+const FEATURE_HIGHLIGHTS = [
+  {
+    title: "Báo trước ngày trừ tiền",
+    description: "Nhắc tiền trọ, điện nước, 4G đúng lịch để ví luôn chủ động.",
+    icon: BellRing,
+    cardBg:
+      "border-emerald-200 bg-emerald-50/80 dark:border-emerald-900 dark:bg-emerald-950/30",
+    iconBg: "bg-emerald-500 text-white shadow-xs",
+  },
+  {
+    title: "Chia bill VietQR 1 chạm",
+    description: "Tự tính phần mỗi bạn, tạo mã QR miễn phí & copy dán Zalo.",
+    icon: QrCode,
+    cardBg:
+      "border-pink-200 bg-pink-50/80 dark:border-pink-900 dark:bg-pink-950/30",
+    iconBg: "bg-pink-500 text-white shadow-xs",
+  },
+  {
+    title: "Chặn gói Trial quên hủy",
+    description: "Đếm ngược gói dùng thử, mở ngay link hủy trước giờ bị trừ oan.",
+    icon: ShieldAlert,
+    cardBg:
+      "border-amber-200 bg-amber-50/80 dark:border-amber-900 dark:bg-amber-950/30",
+    iconBg: "bg-amber-500 text-white shadow-xs",
+  },
+];
+
 export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = searchParams.get("next") || "/";
+  const safeNextPath =
+    nextPath.startsWith("/") && !nextPath.startsWith("//") ? nextPath : "/";
+  const isJoinInviteRedirect = safeNextPath.startsWith("/join/");
   const callbackError = searchParams.get("error");
+  const accountDeleted = searchParams.get("account_deleted") === "1";
 
   const [activeTab, setActiveTab] = React.useState<"login" | "register">("login");
+  const [installGuideOpen, setInstallGuideOpen] = React.useState(false);
   const [isLoading, setIsLoading] = React.useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = React.useState(false);
   const [showPassword, setShowPassword] = React.useState(false);
@@ -90,7 +125,11 @@ export function LoginForm() {
       ? "Đăng nhập Google không thành công hoặc phiên đã hết hạn. Vui lòng thử lại."
       : null
   );
-  const [successMessage, setSuccessMessage] = React.useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = React.useState<string | null>(
+    accountDeleted
+      ? "Tài khoản và toàn bộ dữ liệu TingVí của bạn đã được xóa vĩnh viễn."
+      : null
+  );
 
   const [loginEmail, setLoginEmail] = React.useState("");
   const [loginPassword, setLoginPassword] = React.useState("");
@@ -159,7 +198,7 @@ export function LoginForm() {
     setIsLoading(true);
     try {
       const supabase = createClient();
-      const redirectTo = `${window.location.origin}/auth/callback?next=/`;
+      const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNextPath)}`;
       const { data, error } = await supabase.auth.signUp({
         email: parsed.data.email,
         password: parsed.data.password,
@@ -177,7 +216,7 @@ export function LoginForm() {
       }
 
       if (data.session) {
-        router.push("/");
+        router.push(safeNextPath);
         router.refresh();
         return;
       }
@@ -224,217 +263,348 @@ export function LoginForm() {
   }
 
   return (
-    <div className="w-full max-w-md space-y-6">
-      <div className="flex flex-col items-center text-center space-y-2">
-        <div className="flex size-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
-          <Radar className="size-6" />
-        </div>
-        <h1 className="text-2xl font-bold tracking-tight">BillRadar</h1>
-        <p className="text-sm text-muted-foreground max-w-xs">
-          Quản lý tiền trọ, chia gói dùng chung và chặn trừ tiền oan gói dùng thử.
-        </p>
-      </div>
-
-      <Card className="border-border/80 shadow-sm">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-lg">
-            {activeTab === "login" ? "Chào mừng trở lại" : "Tạo tài khoản mới"}
-          </CardTitle>
-          <CardDescription>
-            {activeTab === "login"
-              ? "Đăng nhập để kiểm tra lịch đến hạn và an toàn ví của bạn."
-              : "Bắt đầu theo dõi toàn bộ khoản chi định kỳ chỉ trong 30 giây."}
-          </CardDescription>
-        </CardHeader>
-
-        <CardContent className="space-y-4">
-          {errorMessage && (
-            <Alert variant="destructive">
-              <AlertCircle className="size-4" />
-              <AlertTitle>Có lỗi xảy ra</AlertTitle>
-              <AlertDescription>{errorMessage}</AlertDescription>
-            </Alert>
-          )}
-
-          {successMessage && (
-            <Alert className="border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200">
-              <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />
-              <AlertTitle>Thành công</AlertTitle>
-              <AlertDescription>{successMessage}</AlertDescription>
-            </Alert>
-          )}
-
-          <Tabs
-            value={activeTab}
-            onValueChange={(value) => {
-              setActiveTab(value === "register" ? "register" : "login");
-              setErrorMessage(null);
-            }}
-          >
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="login">Đăng nhập</TabsTrigger>
-              <TabsTrigger value="register">Đăng ký</TabsTrigger>
-            </TabsList>
-
-            <TabsContent value="login" className="pt-3">
-              <form onSubmit={handleLoginSubmit} className="space-y-3.5" noValidate>
-                <div className="space-y-1.5">
-                  <Label htmlFor="login-email">Email</Label>
-                  <Input
-                    id="login-email"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="ban@example.com"
-                    value={loginEmail}
-                    onChange={(e) => setLoginEmail(e.target.value)}
-                    disabled={isLoading || isGoogleLoading}
-                    required
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="login-password">Mật khẩu</Label>
-                  <div className="relative">
-                    <Input
-                      id="login-password"
-                      type={showPassword ? "text" : "password"}
-                      autoComplete="current-password"
-                      placeholder="Nhập mật khẩu"
-                      value={loginPassword}
-                      onChange={(e) => setLoginPassword(e.target.value)}
-                      disabled={isLoading || isGoogleLoading}
-                      className="pr-10"
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((prev) => !prev)}
-                      className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground hover:text-foreground"
-                      aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                    >
-                      {showPassword ? (
-                        <EyeOff className="size-4" />
-                      ) : (
-                        <Eye className="size-4" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-                <Button
-                  type="submit"
-                  size="lg"
-                  className="w-full"
-                  disabled={isLoading || isGoogleLoading}
-                >
-                  {isLoading && <Loader2 className="size-4 animate-spin" />}
-                  Đăng nhập
-                </Button>
-              </form>
-            </TabsContent>
-
-            <TabsContent value="register" className="pt-3">
-              <form onSubmit={handleRegisterSubmit} className="space-y-3.5" noValidate>
-                <div className="space-y-1.5">
-                  <Label htmlFor="register-fullname">Họ và tên</Label>
-                  <Input
-                    id="register-fullname"
-                    type="text"
-                    autoComplete="name"
-                    placeholder="Nguyễn Minh Anh"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    disabled={isLoading || isGoogleLoading}
-                    required
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="register-email">Email</Label>
-                  <Input
-                    id="register-email"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="ban@example.com"
-                    value={registerEmail}
-                    onChange={(e) => setRegisterEmail(e.target.value)}
-                    disabled={isLoading || isGoogleLoading}
-                    required
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="register-password">Mật khẩu</Label>
-                  <Input
-                    id="register-password"
-                    type={showPassword ? "text" : "password"}
-                    autoComplete="new-password"
-                    placeholder="Tối thiểu 6 ký tự"
-                    value={registerPassword}
-                    onChange={(e) => setRegisterPassword(e.target.value)}
-                    disabled={isLoading || isGoogleLoading}
-                    required
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="register-confirm-password">Xác nhận mật khẩu</Label>
-                  <Input
-                    id="register-confirm-password"
-                    type={showPassword ? "text" : "password"}
-                    autoComplete="new-password"
-                    placeholder="Nhập lại mật khẩu"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    disabled={isLoading || isGoogleLoading}
-                    required
-                  />
-                </div>
-
-                <Button
-                  type="submit"
-                  size="lg"
-                  className="w-full"
-                  disabled={isLoading || isGoogleLoading}
-                >
-                  {isLoading && <Loader2 className="size-4 animate-spin" />}
-                  Tạo tài khoản miễn phí
-                </Button>
-              </form>
-            </TabsContent>
-          </Tabs>
-
-          <div className="relative py-1">
-            <div className="absolute inset-0 flex items-center">
-              <Separator />
+    <div className="relative z-10 w-full max-w-4xl space-y-6">
+      <div className="grid items-center gap-6 lg:grid-cols-12 lg:gap-8">
+        {/* Cột giới thiệu: Linh vật TingVí + Slogan + 3 thẻ minh họa */}
+        <div className="space-y-5 lg:col-span-6">
+          <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
+            <div className="mb-3 inline-flex items-center gap-1.5 rounded-full border-2 border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-extrabold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
+              <Sparkles className="size-3.5 text-amber-500" />
+              <span>Trợ lý tiền định kỳ siêu gọn</span>
             </div>
-            <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-card px-2 text-muted-foreground">Hoặc</span>
+
+            <div className="flex flex-col items-center gap-3 sm:flex-row lg:items-center">
+              <div className="flex size-24 items-center justify-center rounded-3xl border-2 border-emerald-200 bg-gradient-to-br from-emerald-50 via-white to-pink-50 p-2 shadow-[0_6px_0_0_rgba(16,185,129,0.16)] dark:border-emerald-800 dark:from-emerald-950/60 dark:to-pink-950/40">
+                <TingViMascot className="size-20" animated />
+              </div>
+
+              <div className="space-y-1">
+                <h1 className="text-4xl font-black tracking-tight text-foreground">
+                  Ting<span className="text-primary">Ví</span>
+                </h1>
+                <p className="text-base font-extrabold text-pink-600 dark:text-pink-400">
+                  Nhắc kịp hạn, ví luôn an toàn
+                </p>
+              </div>
             </div>
           </div>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="lg"
-            className="w-full"
-            onClick={handleGoogleLogin}
-            disabled={isLoading || isGoogleLoading}
-          >
-            {isGoogleLoading ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : (
-              <GoogleIcon />
-            )}
-            Tiếp tục với Google
-          </Button>
-        </CardContent>
-      </Card>
+          {/* 3 thẻ minh họa sinh động */}
+          <div className="grid gap-2.5 sm:grid-cols-3 lg:grid-cols-1">
+            {FEATURE_HIGHLIGHTS.map((feature) => {
+              const Icon = feature.icon;
+              return (
+                <div
+                  key={feature.title}
+                  className={`flex items-start gap-3 rounded-2xl border-2 p-3 transition-transform hover:-translate-y-0.5 ${feature.cardBg}`}
+                >
+                  <div
+                    className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${feature.iconBg}`}
+                  >
+                    <Icon className="size-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-extrabold text-foreground">
+                      {feature.title}
+                    </p>
+                    <p className="text-xs font-medium text-muted-foreground leading-snug">
+                      {feature.description}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
 
-      <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-        <ShieldCheck className="size-3.5 text-primary" />
-        Dữ liệu của bạn được bảo vệ riêng biệt bằng Supabase RLS.
-      </p>
+        {/* Cột đăng nhập: Nút Google nổi khối ở trên, Email/Password gọn gàng bên dưới */}
+        <div className="lg:col-span-6">
+          <Card className="border-2 border-slate-200 shadow-[0_8px_0_0_rgba(15,23,42,0.06)] dark:border-slate-700">
+            <CardHeader className="pb-2 text-center">
+              <CardTitle className="text-xl font-black">
+                Bắt đầu với TingVí
+              </CardTitle>
+              <CardDescription>
+                Vào ví chỉ trong 1 chạm — miễn phí và đồng bộ mọi thiết bị.
+              </CardDescription>
+            </CardHeader>
+
+            <CardContent className="space-y-4">
+              {isJoinInviteRedirect && (
+                <Alert className="rounded-2xl border-2 border-pink-200 bg-pink-50/90 text-pink-900 dark:border-pink-900 dark:bg-pink-950/40 dark:text-pink-200">
+                  <Sparkles className="size-4 text-pink-600 dark:text-pink-400" />
+                  <AlertTitle className="font-extrabold">
+                    Lời mời tham gia Nhóm chung
+                  </AlertTitle>
+                  <AlertDescription className="text-xs font-semibold">
+                    Đăng nhập (hoặc tạo tài khoản mới) để tự động quay lại trang gia nhập nhóm ngay nhé!
+                  </AlertDescription>
+                </Alert>
+              )}
+
+              {errorMessage && (
+                <Alert variant="destructive" className="rounded-2xl border-2">
+                  <AlertCircle className="size-4" />
+                  <AlertTitle>Có lỗi xảy ra</AlertTitle>
+                  <AlertDescription>{errorMessage}</AlertDescription>
+                </Alert>
+              )}
+
+              {successMessage && (
+                <Alert className="rounded-2xl border-2 border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200">
+                  <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />
+                  <AlertTitle>Thành công</AlertTitle>
+                  <AlertDescription>{successMessage}</AlertDescription>
+                </Alert>
+              )}
+
+              {/* Nút Google nổi khối lớn ưu tiên cho mobile */}
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                className="h-13 w-full rounded-2xl border-2 border-slate-200 border-b-4 border-b-slate-300 bg-white text-base font-extrabold text-slate-800 hover:bg-slate-50 active:border-b-0 active:translate-y-1 dark:bg-slate-900 dark:text-slate-100"
+                onClick={handleGoogleLogin}
+                disabled={isLoading || isGoogleLoading}
+              >
+                {isGoogleLoading ? (
+                  <Loader2 className="size-5 animate-spin" />
+                ) : (
+                  <GoogleIcon />
+                )}
+                <span>Đăng nhập nhanh với Google</span>
+              </Button>
+
+              <div className="relative py-1">
+                <div className="absolute inset-0 flex items-center">
+                  <Separator />
+                </div>
+                <div className="relative flex justify-center text-xs font-bold uppercase">
+                  <span className="bg-card px-2.5 text-muted-foreground">
+                    Hoặc dùng Email
+                  </span>
+                </div>
+              </div>
+
+              <Tabs
+                value={activeTab}
+                onValueChange={(value) => {
+                  setActiveTab(value === "register" ? "register" : "login");
+                  setErrorMessage(null);
+                }}
+              >
+                <TabsList className="grid h-10 w-full grid-cols-2 rounded-xl p-1">
+                  <TabsTrigger value="login" className="rounded-lg font-bold">
+                    Đăng nhập
+                  </TabsTrigger>
+                  <TabsTrigger value="register" className="rounded-lg font-bold">
+                    Đăng ký
+                  </TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="login" className="pt-3">
+                  <form
+                    onSubmit={handleLoginSubmit}
+                    className="space-y-3"
+                    noValidate
+                  >
+                    <div className="space-y-1.5">
+                      <Label htmlFor="login-email" className="font-bold">
+                        Email
+                      </Label>
+                      <Input
+                        id="login-email"
+                        type="email"
+                        autoComplete="email"
+                        placeholder="ban@example.com"
+                        value={loginEmail}
+                        onChange={(e) => setLoginEmail(e.target.value)}
+                        disabled={isLoading || isGoogleLoading}
+                        required
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="login-password" className="font-bold">
+                        Mật khẩu
+                      </Label>
+                      <div className="relative">
+                        <Input
+                          id="login-password"
+                          type={showPassword ? "text" : "password"}
+                          autoComplete="current-password"
+                          placeholder="Nhập mật khẩu"
+                          value={loginPassword}
+                          onChange={(e) => setLoginPassword(e.target.value)}
+                          disabled={isLoading || isGoogleLoading}
+                          className="pr-10"
+                          required
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((prev) => !prev)}
+                          className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground hover:text-foreground"
+                          aria-label={
+                            showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"
+                          }
+                        >
+                          {showPassword ? (
+                            <EyeOff className="size-4" />
+                          ) : (
+                            <Eye className="size-4" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    <Button
+                      type="submit"
+                      size="lg"
+                      className="w-full"
+                      disabled={isLoading || isGoogleLoading}
+                    >
+                      {isLoading && <Loader2 className="size-4 animate-spin" />}
+                      Đăng nhập
+                    </Button>
+                  </form>
+                </TabsContent>
+
+                <TabsContent value="register" className="pt-3">
+                  <form
+                    onSubmit={handleRegisterSubmit}
+                    className="space-y-3"
+                    noValidate
+                  >
+                    <div className="space-y-1.5">
+                      <Label htmlFor="register-fullname" className="font-bold">
+                        Họ và tên
+                      </Label>
+                      <Input
+                        id="register-fullname"
+                        type="text"
+                        autoComplete="name"
+                        placeholder="Nguyễn Minh Anh"
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        disabled={isLoading || isGoogleLoading}
+                        required
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="register-email" className="font-bold">
+                        Email
+                      </Label>
+                      <Input
+                        id="register-email"
+                        type="email"
+                        autoComplete="email"
+                        placeholder="ban@example.com"
+                        value={registerEmail}
+                        onChange={(e) => setRegisterEmail(e.target.value)}
+                        disabled={isLoading || isGoogleLoading}
+                        required
+                      />
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="register-password" className="font-bold">
+                          Mật khẩu
+                        </Label>
+                        <Input
+                          id="register-password"
+                          type={showPassword ? "text" : "password"}
+                          autoComplete="new-password"
+                          placeholder="Tối thiểu 6 ký tự"
+                          value={registerPassword}
+                          onChange={(e) => setRegisterPassword(e.target.value)}
+                          disabled={isLoading || isGoogleLoading}
+                          required
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label
+                          htmlFor="register-confirm-password"
+                          className="font-bold"
+                        >
+                          Xác nhận mật khẩu
+                        </Label>
+                        <Input
+                          id="register-confirm-password"
+                          type={showPassword ? "text" : "password"}
+                          autoComplete="new-password"
+                          placeholder="Nhập lại mật khẩu"
+                          value={confirmPassword}
+                          onChange={(e) => setConfirmPassword(e.target.value)}
+                          disabled={isLoading || isGoogleLoading}
+                          required
+                        />
+                      </div>
+                    </div>
+
+                    <Button
+                      type="submit"
+                      variant="accent"
+                      size="lg"
+                      className="w-full"
+                      disabled={isLoading || isGoogleLoading}
+                    >
+                      {isLoading && <Loader2 className="size-4 animate-spin" />}
+                      Tạo tài khoản TingVí
+                    </Button>
+                  </form>
+                </TabsContent>
+              </Tabs>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      {/* Chân trang gọn với biểu tượng TingVí + liên kết Cách tải app */}
+      <footer className="flex flex-col items-center gap-2 pt-2 text-xs font-semibold text-muted-foreground">
+        <button
+          type="button"
+          onClick={() => setInstallGuideOpen(true)}
+          className="inline-flex items-center gap-1.5 rounded-full border-2 border-emerald-200 bg-emerald-50/80 px-3.5 py-1.5 text-xs font-extrabold text-emerald-700 transition-colors hover:bg-emerald-100 cursor-pointer dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300"
+        >
+          <Smartphone className="size-3.5" />
+          Cách tải app về điện thoại
+        </button>
+
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <TingViMascot className="size-5" />
+          <span>TingVí</span>
+          <span>•</span>
+          <span className="inline-flex items-center gap-1">
+            <ShieldCheck className="size-3.5 text-primary" />
+            Bảo vệ dữ liệu riêng tư bằng Supabase RLS
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] font-bold">
+          <Link
+            href="/privacy"
+            className="text-muted-foreground hover:text-primary hover:underline"
+          >
+            Chính sách bảo mật
+          </Link>
+          <span aria-hidden="true">•</span>
+          <Link
+            href="/terms"
+            className="text-muted-foreground hover:text-primary hover:underline"
+          >
+            Điều khoản sử dụng
+          </Link>
+        </div>
+      </footer>
+
+      <HelpCenterDialog
+        open={installGuideOpen}
+        onOpenChange={setInstallGuideOpen}
+        initialTab="install"
+      />
     </div>
   );
 }

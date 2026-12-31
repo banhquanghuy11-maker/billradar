@@ -1,9 +1,11 @@
-name: Daily BillRadar Reminders (08:00 VN)
+name: TingVí Reminders Cron (7 khung giờ VN)
 
 on:
   schedule:
-    # 01:00 UTC = 08:00 sáng giờ Việt Nam (Asia/Ho_Chi_Minh, UTC+7)
-    - cron: "0 1 * * *"
+    # 7 khung giờ nhắc theo giờ Việt Nam (UTC+7):
+    # 00 UTC = 07:00 VN | 01 UTC = 08:00 VN | 02 UTC = 09:00 VN | 05 UTC = 12:00 VN
+    # 11 UTC = 18:00 VN | 13 UTC = 20:00 VN | 14 UTC = 21:00 VN
+    - cron: "0 0,1,2,5,11,13,14 * * *"
   workflow_dispatch:
 
 jobs:

@@ -13,6 +13,6 @@ export const config = {
      * - _next/image (tối ưu hóa hình ảnh)
      * - favicon.ico, manifest, và các định dạng ảnh/icon phổ biến
      */
-    "/((?!_next/static|_next/image|favicon.ico|manifest\\.json|sw\\.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|webmanifest)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest\\.json|sw\\.js|opengraph-image|twitter-image|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|webmanifest)$).*)",
   ],
 };

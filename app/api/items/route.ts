@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  enrichRecurringItems,
+  fetchAccessibleRecurringItems,
+  isUserInGroup,
+} from "@/lib/groups/server";
 import {
   calculateAmountToCollect,
-  calculateDaysLeft,
-  calculateMyShare,
   calculateTotalMonthlyBurn,
-  getRadarStatus,
   parseISODate,
 } from "@/src/lib/billing-date";
 import {
@@ -15,6 +18,7 @@ import {
   itemTypeSchema,
 } from "@/src/lib/validators";
 
+export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 function formatSupabaseErrorMessage(
@@ -50,55 +54,40 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const statusParam = searchParams.get("status");
     const typeParam = searchParams.get("item_type");
+    const groupIdParam = searchParams.get("group_id")?.trim() ?? "";
     const searchParam = searchParams.get("search")?.trim() ?? "";
 
-    let query = supabase
-      .from("recurring_items")
-      .select("*")
-      .eq("user_id", user.id)
-      .order("next_due_date", { ascending: true })
-      .order("created_at", { ascending: false });
+    const filters: {
+      status?: "active" | "paused" | "cancelled";
+      item_type?: "fixed_bill" | "subscription" | "trial";
+    } = {};
 
     if (statusParam && statusParam !== "all") {
       const parsedStatus = itemStatusSchema.safeParse(statusParam);
       if (parsedStatus.success) {
-        query = query.eq("status", parsedStatus.data);
+        filters.status = parsedStatus.data;
       }
     }
 
     if (typeParam && typeParam !== "all") {
       const parsedType = itemTypeSchema.safeParse(typeParam);
       if (parsedType.success) {
-        query = query.eq("item_type", parsedType.data);
+        filters.item_type = parsedType.data;
       }
     }
 
-    const { data, error } = await query;
+    const admin = createAdminClient();
+    const allRows = await fetchAccessibleRecurringItems(admin, user.id, filters);
 
-    if (error) {
-      console.error("[GET /api/items] Supabase query error:", {
-        code: error.code,
-        message: error.message,
-        details: error.details,
-        hint: error.hint,
-      });
-      return NextResponse.json(
-        {
-          error: formatSupabaseErrorMessage(
-            "Không thể tải danh sách khoản chi",
-            error
-          ),
-          code: error.code ?? null,
-          details: error.details ?? error.message,
-          hint: error.hint ?? null,
-        },
-        { status: 500 }
-      );
+    let scopedRows = allRows;
+    if (groupIdParam === "personal") {
+      scopedRows = scopedRows.filter((item) => !item.group_id);
+    } else if (groupIdParam && groupIdParam !== "all") {
+      scopedRows = scopedRows.filter((item) => item.group_id === groupIdParam);
     }
 
-    const rows = data ?? [];
     const filtered = searchParam
-      ? rows.filter((item) => {
+      ? scopedRows.filter((item) => {
           const q = searchParam.toLowerCase();
           return (
             item.name.toLowerCase().includes(q) ||
@@ -106,26 +95,12 @@ export async function GET(request: Request) {
             (item.payment_source?.toLowerCase().includes(q) ?? false)
           );
         })
-      : rows;
+      : scopedRows;
 
-    const enriched = filtered.map((item) => {
-      const amount = Number(item.amount);
-      const daysLeft = calculateDaysLeft(item.next_due_date);
-      const myShare = calculateMyShare(amount, item.split_count);
-      const amountToCollect = calculateAmountToCollect(amount, item.split_count);
-
-      return {
-        ...item,
-        amount,
-        days_left: daysLeft,
-        radar_status: getRadarStatus(daysLeft),
-        my_share: myShare,
-        amount_to_collect: amountToCollect,
-      };
-    });
+    const enriched = await enrichRecurringItems(admin, filtered, user.id);
 
     const monthlyBurn = calculateTotalMonthlyBurn(
-      rows.map((item) => ({
+      scopedRows.map((item) => ({
         amount: Number(item.amount),
         split_count: item.split_count,
         billing_cycle: item.billing_cycle,
@@ -135,7 +110,7 @@ export async function GET(request: Request) {
       }))
     );
 
-    const totalToCollect = rows
+    const totalToCollect = scopedRows
       .filter((item) => item.status === "active" && item.split_count > 1)
       .reduce(
         (sum, item) =>
@@ -146,8 +121,8 @@ export async function GET(request: Request) {
     return NextResponse.json({
       items: enriched,
       summary: {
-        total_count: rows.length,
-        active_count: rows.filter((i) => i.status === "active").length,
+        total_count: scopedRows.length,
+        active_count: scopedRows.filter((i) => i.status === "active").length,
         monthly_burn: monthlyBurn,
         total_to_collect: totalToCollect,
       },
@@ -200,9 +175,21 @@ export async function POST(request: Request) {
     const input = parsed.data;
     const dueParts = parseISODate(input.next_due_date);
     const anchorDay = input.anchor_day ?? dueParts.day;
+    const admin = createAdminClient();
 
-    // Đảm bảo user luôn có bản ghi trong profiles (phòng trường hợp user đăng ký trước khi chạy trigger SQL
-    // hoặc FK bảng recurring_items tham chiếu tới profiles)
+    // Nếu tạo khoản chi gắn với Nhóm chung -> xác minh user thuộc nhóm đó
+    const targetGroupId = input.group_id ?? null;
+    if (targetGroupId) {
+      const memberOk = await isUserInGroup(admin, targetGroupId, user.id);
+      if (!memberOk) {
+        return NextResponse.json(
+          { error: "Bạn không phải thành viên của nhóm đã chọn." },
+          { status: 403 }
+        );
+      }
+    }
+
+    // Đảm bảo user luôn có bản ghi trong profiles
     const fallbackFullName =
       typeof user.user_metadata?.full_name === "string"
         ? user.user_metadata.full_name
@@ -210,28 +197,17 @@ export async function POST(request: Request) {
           ? user.user_metadata.name
           : null;
 
-    const { error: profileUpsertError } = await supabase
-      .from("profiles")
-      .upsert(
-        {
-          id: user.id,
-          full_name: fallbackFullName,
-        },
-        { onConflict: "id", ignoreDuplicates: true }
-      );
-
-    if (profileUpsertError) {
-      console.error("[POST /api/items] Failed to ensure profile row:", {
-        userId: user.id,
-        code: profileUpsertError.code,
-        message: profileUpsertError.message,
-        details: profileUpsertError.details,
-        hint: profileUpsertError.hint,
-      });
-    }
+    await admin.from("profiles").upsert(
+      {
+        id: user.id,
+        full_name: fallbackFullName,
+      },
+      { onConflict: "id", ignoreDuplicates: true }
+    );
 
     const insertPayload = {
       user_id: user.id,
+      group_id: targetGroupId,
       name: input.name,
       category: input.category,
       item_type: input.item_type,
@@ -254,7 +230,7 @@ export async function POST(request: Request) {
       notes: input.notes ?? null,
     };
 
-    const { data, error } = await supabase
+    const { data, error } = await admin
       .from("recurring_items")
       .insert(insertPayload)
       .select("*")
@@ -284,22 +260,9 @@ export async function POST(request: Request) {
       );
     }
 
-    const amount = Number(data.amount);
-    const daysLeft = calculateDaysLeft(data.next_due_date);
+    const [enriched] = await enrichRecurringItems(admin, [data], user.id);
 
-    return NextResponse.json(
-      {
-        item: {
-          ...data,
-          amount,
-          days_left: daysLeft,
-          radar_status: getRadarStatus(daysLeft),
-          my_share: calculateMyShare(amount, data.split_count),
-          amount_to_collect: calculateAmountToCollect(amount, data.split_count),
-        },
-      },
-      { status: 201 }
-    );
+    return NextResponse.json({ item: enriched }, { status: 201 });
   } catch (err) {
     console.error("[POST /api/items] Unexpected error:", err);
     return NextResponse.json(

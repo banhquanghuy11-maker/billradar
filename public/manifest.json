@@ -1,13 +1,13 @@
 {
-  "name": "BillRadar — Radar Tiền Định Kỳ & Gia Hạn",
-  "short_name": "BillRadar",
-  "description": "Quản lý tiền trọ, điện nước, gói đăng ký chung và chặn trừ tiền oan gói dùng thử.",
+  "name": "TingVí — Nhắc kịp hạn, ví luôn an toàn",
+  "short_name": "TingVí",
+  "description": "Quản lý tiền trọ, điện nước, chia bill VietQR và chặn trừ tiền oan gói dùng thử.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#ffffff",
-  "theme_color": "#059669",
+  "background_color": "#FFFDF9",
+  "theme_color": "#FFFDF9",
   "lang": "vi",
   "icons": [
     {
@@ -20,13 +20,47 @@
       "src": "/icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "/icons/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "+ Thêm khoản chi",
+      "short_name": "Thêm khoản",
+      "description": "Thêm nhanh khoản chi định kỳ hoặc gói dùng thử mới",
+      "url": "/items?action=add",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Xem Radar",
+      "short_name": "Radar",
+      "description": "Kiểm tra Sức khỏe ví và các khoản sắp đến hạn",
+      "url": "/",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }

@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { fetchAccessibleRecurringItems } from "@/lib/groups/server";
 import {
   calculateAmountToCollect,
   calculateDaysLeft,
@@ -9,6 +11,7 @@ import {
   getSurvivalLevel,
 } from "@/src/lib/billing-date";
 
+export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const DEFAULT_MONTHLY_BUDGET_LIMIT = 5_000_000;
@@ -28,30 +31,16 @@ export async function GET() {
       );
     }
 
-    const [profileRes, itemsRes] = await Promise.all([
-      supabase
+    const admin = createAdminClient();
+    const [profileRes, items] = await Promise.all([
+      admin
         .from("profiles")
         .select("monthly_budget_limit, default_currency, timezone")
         .eq("id", user.id)
         .maybeSingle(),
-      supabase
-        .from("recurring_items")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("next_due_date", { ascending: true }),
+      fetchAccessibleRecurringItems(admin, user.id),
     ]);
 
-    if (itemsRes.error) {
-      return NextResponse.json(
-        {
-          error: "Không thể tải dữ liệu phân tích.",
-          details: itemsRes.error.message,
-        },
-        { status: 500 }
-      );
-    }
-
-    const items = itemsRes.data ?? [];
     const activeItems = items.filter((item) => item.status === "active");
 
     const budgetLimit = profileRes.data

@@ -1,0 +1,142 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { dissolveGroupSafely } from "@/lib/groups/server";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function POST(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id: groupId } = await context.params;
+
+    const supabase = await createClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return NextResponse.json(
+        { error: "Vui lòng đăng nhập." },
+        { status: 401 }
+      );
+    }
+
+    const admin = createAdminClient();
+    const { data: members, error: membersError } = await admin
+      .from("group_members")
+      .select("id, user_id, role, joined_at")
+      .eq("group_id", groupId)
+      .order("joined_at", { ascending: true });
+
+    if (membersError) {
+      return NextResponse.json(
+        { error: `Không thể kiểm tra thành viên nhóm: ${membersError.message}` },
+        { status: 500 }
+      );
+    }
+
+    const list = members ?? [];
+    const currentMember = list.find((m) => m.user_id === user.id);
+
+    if (!currentMember) {
+      return NextResponse.json(
+        { error: "Bạn không còn là thành viên của nhóm này." },
+        { status: 404 }
+      );
+    }
+
+    const remainingMembers = list.filter((m) => m.user_id !== user.id);
+
+    // Nếu là trưởng nhóm rời đi:
+    // - Nếu không còn thành viên nào -> giải tán luôn nhóm
+    // - Nếu còn thành viên -> chuyển quyền trưởng nhóm cho người gia nhập sớm nhất
+    if (currentMember.role === "owner") {
+      if (remainingMembers.length === 0) {
+        await dissolveGroupSafely(admin, groupId);
+        return NextResponse.json({
+          ok: true,
+          groupDeleted: true,
+          message:
+            "Bạn đã rời và giải tán nhóm vì không còn thành viên nào khác.",
+        });
+      }
+
+      const nextOwner = remainingMembers[0];
+
+      const { error: promoteError } = await admin
+        .from("group_members")
+        .update({ role: "owner" })
+        .eq("id", nextOwner.id);
+
+      if (promoteError) {
+        return NextResponse.json(
+          {
+            error: `Không thể chuyển quyền trưởng nhóm: ${promoteError.message}`,
+          },
+          { status: 500 }
+        );
+      }
+
+      await admin
+        .from("groups")
+        .update({
+          created_by: nextOwner.user_id,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", groupId);
+
+      const { error: removeSelfError } = await admin
+        .from("group_members")
+        .delete()
+        .eq("id", currentMember.id);
+
+      if (removeSelfError) {
+        return NextResponse.json(
+          { error: `Không thể rời nhóm: ${removeSelfError.message}` },
+          { status: 500 }
+        );
+      }
+
+      return NextResponse.json({
+        ok: true,
+        groupDeleted: false,
+        newOwnerId: nextOwner.user_id,
+        message:
+          "Bạn đã rời nhóm và quyền trưởng nhóm đã được chuyển cho thành viên tham gia sớm nhất.",
+      });
+    }
+
+    // Thành viên thường rời nhóm
+    const { error: deleteError } = await admin
+      .from("group_members")
+      .delete()
+      .eq("id", currentMember.id);
+
+    if (deleteError) {
+      return NextResponse.json(
+        { error: `Không thể rời nhóm: ${deleteError.message}` },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({
+      ok: true,
+      groupDeleted: false,
+      message: "Bạn đã rời khỏi nhóm thành công.",
+    });
+  } catch (err) {
+    console.error("[POST /api/groups/[id]/leave] Error:", err);
+    return NextResponse.json(
+      {
+        error:
+          err instanceof Error ? err.message : "Đã xảy ra lỗi khi rời nhóm.",
+      },
+      { status: 500 }
+    );
+  }
+}

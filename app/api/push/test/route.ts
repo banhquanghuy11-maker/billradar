@@ -1,10 +1,18 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isWebPushConfigured, sendWebPush } from "@/lib/notifications/push";
+import {
+  checkUserAndIpRateLimit,
+  RATE_LIMIT_MESSAGE_VI,
+} from "@/lib/security/rate-limit";
 
+export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function POST() {
+const PUSH_TEST_LIMIT = 3;
+const PUSH_TEST_WINDOW_MS = 10 * 60 * 1000; // 10 phút
+
+export async function POST(request: Request) {
   try {
     const supabase = await createClient();
     const {
@@ -14,6 +22,30 @@ export async function POST() {
 
     if (authError || !user) {
       return NextResponse.json({ error: "Chưa đăng nhập." }, { status: 401 });
+    }
+
+    // Giới hạn tần suất gửi thử thông báo: tối đa 3 lần / 10 phút mỗi người dùng
+    const rate = checkUserAndIpRateLimit({
+      namespace: "push_test",
+      userId: user.id,
+      request,
+      limit: PUSH_TEST_LIMIT,
+      windowMs: PUSH_TEST_WINDOW_MS,
+    });
+
+    if (!rate.allowed) {
+      return NextResponse.json(
+        {
+          error: RATE_LIMIT_MESSAGE_VI,
+          retry_after_seconds: rate.retryAfterSeconds,
+        },
+        {
+          status: 429,
+          headers: {
+            "Retry-After": String(rate.retryAfterSeconds),
+          },
+        }
+      );
     }
 
     if (!isWebPushConfigured()) {
@@ -55,10 +87,10 @@ export async function POST() {
 
     for (const sub of subscriptions) {
       const result = await sendWebPush(sub, {
-        title: "BillRadar — Thông báo thử nghiệm",
+        title: "TingVí — Thông báo thử nghiệm",
         body: "Thông báo đẩy đã hoạt động! Bạn sẽ nhận cảnh báo sớm trước khi đến hạn đóng tiền hoặc hết Free Trial.",
         url: "/",
-        tag: "billradar-test",
+        tag: "tingvi-test",
       });
 
       if (result.ok) {

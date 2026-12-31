@@ -1,111 +1,59 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import {
   AlertCircle,
-  Ban,
-  CalendarClock,
+  BarChart3,
   CheckCircle2,
-  CreditCard,
-  ExternalLink,
-  MoreHorizontal,
-  PauseCircle,
-  Pencil,
-  PlayCircle,
   Plus,
-  QrCode,
   Search,
-  Sparkles,
-  Trash2,
   Users,
   Wallet,
 } from "lucide-react";
 import { cn } from "cn";
 import type { ItemStatus, ItemType } from "@/types/database";
 import {
-  formatDisplayDate,
+  calculateAmountToCollect,
+  calculateTotalMonthlyBurn,
   formatVND,
-  type RadarStatus,
 } from "@/src/lib/billing-date";
-import { STUDENT_PRESETS, type StudentPreset } from "@/src/lib/presets";
+import type { GroupContributionDTO, GroupDTO } from "@/src/lib/groups";
+import { TingViEmptyIllustration } from "@/components/brand/tingvi-illustrations";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  getGroupIdFromSpace,
+  makeGroupSpaceFilter,
+  matchesSpaceFilter,
+  SpaceTabs,
+  type SpaceFilter,
+} from "@/components/shared/space-tabs";
+import { BillCardListSkeleton } from "@/components/shared/tingvi-skeletons";
+import { BillCard } from "./bill-card";
+import { ItemDetailDialog } from "./item-detail-dialog";
 import { ItemFormDialog } from "./item-form-dialog";
 import { PayItemDialog } from "./pay-item-dialog";
-import {
-  BILLING_CYCLE_LABELS,
-  ITEM_STATUS_LABELS,
-  ITEM_TYPE_LABELS,
-  type ItemsSummaryDTO,
-  type ProfileDTO,
-  type RecurringItemDTO,
-} from "./types";
+import type { ProfileDTO, RecurringItemDTO } from "./types";
 import { VietQRModal } from "./vietqr-modal";
-
-function getRadarBadgeProps(status: RadarStatus, daysLeft: number) {
-  if (status === "overdue") {
-    return {
-      label: `Quá hạn ${Math.abs(daysLeft)} ngày`,
-      className:
-        "bg-red-700 text-white hover:bg-red-700 border-transparent",
-    };
-  }
-  if (status === "urgent") {
-    return {
-      label:
-        daysLeft === 0
-          ? "Đến hạn hôm nay"
-          : `Còn ${daysLeft} ngày`,
-      className:
-        "bg-red-100 text-red-700 border-red-200 dark:bg-red-950/60 dark:text-red-300 dark:border-red-900",
-    };
-  }
-  if (status === "upcoming") {
-    return {
-      label: `Còn ${daysLeft} ngày`,
-      className:
-        "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-900",
-    };
-  }
-  return {
-    label: `Còn ${daysLeft} ngày`,
-    className:
-      "bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-900",
-  };
-}
 
 export function ItemsManager() {
   const [items, setItems] = React.useState<RecurringItemDTO[]>([]);
-  const [summary, setSummary] = React.useState<ItemsSummaryDTO>({
-    total_count: 0,
-    active_count: 0,
-    monthly_burn: 0,
-    total_to_collect: 0,
-  });
+  const [groups, setGroups] = React.useState<GroupDTO[]>([]);
   const [profile, setProfile] = React.useState<ProfileDTO | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [feedbackMessage, setFeedbackMessage] = React.useState<string | null>(
     null
   );
+  const [togglingItemId, setTogglingItemId] = React.useState<string | null>(
+    null
+  );
 
+  const [spaceFilter, setSpaceFilter] = React.useState<SpaceFilter>("all");
   const [searchQuery, setSearchQuery] = React.useState("");
   const [typeFilter, setTypeFilter] = React.useState<ItemType | "all">("all");
   const [statusFilter, setStatusFilter] = React.useState<ItemStatus | "all">(
@@ -116,9 +64,7 @@ export function ItemsManager() {
   const [editingItem, setEditingItem] = React.useState<RecurringItemDTO | null>(
     null
   );
-  const [selectedPreset, setSelectedPreset] =
-    React.useState<StudentPreset | null>(null);
-
+  const [detailItemId, setDetailItemId] = React.useState<string | null>(null);
   const [payingItem, setPayingItem] = React.useState<RecurringItemDTO | null>(
     null
   );
@@ -127,9 +73,10 @@ export function ItemsManager() {
   const fetchData = React.useCallback(async () => {
     setErrorMessage(null);
     try {
-      const [itemsRes, profileRes] = await Promise.all([
+      const [itemsRes, profileRes, groupsRes] = await Promise.all([
         fetch("/api/items", { cache: "no-store" }),
         fetch("/api/profile", { cache: "no-store" }),
+        fetch("/api/groups", { cache: "no-store" }),
       ]);
 
       const itemsJson = await itemsRes.json();
@@ -141,15 +88,17 @@ export function ItemsManager() {
       }
 
       setItems(itemsJson.items ?? []);
-      if (itemsJson.summary) {
-        setSummary(itemsJson.summary);
-      }
 
       if (profileRes.ok) {
         const profileJson = await profileRes.json();
         if (profileJson.profile) {
           setProfile(profileJson.profile);
         }
+      }
+
+      if (groupsRes.ok) {
+        const groupsJson = await groupsRes.json();
+        setGroups(groupsJson.groups ?? []);
       }
     } catch {
       setErrorMessage("Lỗi kết nối máy chủ khi tải dữ liệu.");
@@ -162,6 +111,29 @@ export function ItemsManager() {
     void fetchData();
   }, [fetchData]);
 
+  React.useEffect(() => {
+    const handleRefresh = () => {
+      void fetchData();
+    };
+    window.addEventListener("tingvi:data-updated", handleRefresh);
+    return () =>
+      window.removeEventListener("tingvi:data-updated", handleRefresh);
+  }, [fetchData]);
+
+  // Hỗ trợ shortcut PWA Android "/items?action=add" mở thẳng form thêm khoản chi
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("action") === "add") {
+      setEditingItem(null);
+      setFormOpen(true);
+      params.delete("action");
+      const nextUrl = params.toString()
+        ? `${window.location.pathname}?${params.toString()}`
+        : window.location.pathname;
+      window.history.replaceState({}, "", nextUrl);
+    }
+  }, []);
+
   function showToast(message: string) {
     setFeedbackMessage(message);
     setTimeout(() => {
@@ -169,14 +141,12 @@ export function ItemsManager() {
     }, 3500);
   }
 
-  function openCreateDialog(preset?: StudentPreset) {
+  function openCreateDialog() {
     setEditingItem(null);
-    setSelectedPreset(preset ?? null);
     setFormOpen(true);
   }
 
   function openEditDialog(item: RecurringItemDTO) {
-    setSelectedPreset(null);
     setEditingItem(item);
     setFormOpen(true);
   }
@@ -228,122 +198,263 @@ export function ItemsManager() {
     }
   }
 
+  async function handleToggleContribution(item: RecurringItemDTO) {
+    if (!item.group_id) return;
+    setTogglingItemId(item.id);
+    setErrorMessage(null);
+    try {
+      const res = await fetch("/api/groups/contributions/toggle", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          item_id: item.id,
+          due_date: item.next_due_date,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErrorMessage(
+          data.error || "Không thể cập nhật trạng thái đóng phần của bạn."
+        );
+        return;
+      }
+
+      const nextContribs = (data.contributions ?? []) as GroupContributionDTO[];
+      setItems((prev) =>
+        prev.map((row) =>
+          row.id === item.id
+            ? {
+                ...row,
+                group_contributions: nextContribs,
+                my_contributed: Boolean(data.contributed),
+              }
+            : row
+        )
+      );
+      showToast(
+        data.message ||
+          (data.contributed
+            ? `Đã tích bạn đã đóng phần "${item.name}"!`
+            : `Đã bỏ tích đóng tiền "${item.name}".`)
+      );
+    } catch {
+      setErrorMessage("Lỗi kết nối khi cập nhật trạng thái đóng tiền.");
+    } finally {
+      setTogglingItemId(null);
+    }
+  }
+
+  const statusMatchedItems = React.useMemo(
+    () =>
+      items.filter(
+        (item) => statusFilter === "all" || item.status === statusFilter
+      ),
+    [items, statusFilter]
+  );
+
+  const spaceCounts = React.useMemo(() => {
+    const counts: Record<string, number> = {
+      all: statusMatchedItems.length,
+      personal: statusMatchedItems.filter((i) => !i.group_id).length,
+    };
+    for (const g of groups) {
+      counts[makeGroupSpaceFilter(g.id)] = statusMatchedItems.filter(
+        (i) => i.group_id === g.id
+      ).length;
+    }
+    return counts;
+  }, [statusMatchedItems, groups]);
+
+  const selectedGroupId = getGroupIdFromSpace(spaceFilter);
+  const detailItem = React.useMemo(
+    () => items.find((i) => i.id === detailItemId) ?? null,
+    [items, detailItemId]
+  );
+
+  const scopedSummary = React.useMemo(() => {
+    const activeScoped = items.filter(
+      (item) => item.status === "active" && matchesSpaceFilter(item, spaceFilter)
+    );
+
+    const monthlyBurn = calculateTotalMonthlyBurn(
+      activeScoped.map((item) => ({
+        amount: item.amount,
+        split_count: item.split_count,
+        billing_cycle: item.billing_cycle,
+        custom_interval_days: item.custom_interval_days,
+        item_type: item.item_type,
+        status: item.status,
+      }))
+    );
+
+    const totalToCollect = activeScoped
+      .filter((item) => item.split_count > 1)
+      .reduce(
+        (sum, item) =>
+          sum + calculateAmountToCollect(item.amount, item.split_count),
+        0
+      );
+
+    const budgetLimit = profile?.monthly_budget_limit ?? 5_000_000;
+    const budgetPercent =
+      budgetLimit > 0
+        ? Math.round((monthlyBurn / budgetLimit) * 1000) / 10
+        : monthlyBurn > 0
+          ? 100
+          : 0;
+
+    return {
+      monthlyBurn,
+      totalToCollect,
+      activeCount: activeScoped.length,
+      budgetLimit,
+      budgetPercent,
+    };
+  }, [items, profile, spaceFilter]);
+
   const filteredItems = React.useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return items.filter((item) => {
       if (statusFilter !== "all" && item.status !== statusFilter) return false;
+      if (!matchesSpaceFilter(item, spaceFilter)) return false;
       if (typeFilter !== "all" && item.item_type !== typeFilter) return false;
       if (!q) return true;
       return (
         item.name.toLowerCase().includes(q) ||
         item.category.toLowerCase().includes(q) ||
+        (item.group_name?.toLowerCase().includes(q) ?? false) ||
         (item.payment_source?.toLowerCase().includes(q) ?? false)
       );
     });
-  }, [items, searchQuery, typeFilter, statusFilter]);
+  }, [items, searchQuery, spaceFilter, typeFilter, statusFilter]);
+
+  const barColor =
+    scopedSummary.budgetPercent > 100
+      ? "bg-rose-500"
+      : scopedSummary.budgetPercent >= 75
+        ? "bg-amber-500"
+        : "bg-emerald-500";
 
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Khoản chi</h1>
-          <p className="text-sm text-muted-foreground">
-            Quản lý tiền trọ, điện nước, gói chia nhóm và gói dùng thử.
+          <h1 className="text-2xl font-black tracking-tight">Khoản chi</h1>
+          <p className="text-xs sm:text-sm font-semibold text-muted-foreground">
+            Quản lý toàn bộ khoản cố định, chia nhóm và gói dùng thử.
           </p>
         </div>
-        <Button onClick={() => openCreateDialog()} className="shrink-0">
-          <Plus className="size-4" />
-          <span className="hidden sm:inline">Thêm khoản chi</span>
-          <span className="sm:hidden">Thêm</span>
-        </Button>
+        <div className="flex items-center gap-2 shrink-0">
+          <Link
+            href="/calendar?tab=history"
+            className={buttonVariants({
+              variant: "outline",
+              size: "sm",
+              className: "shrink-0",
+            })}
+            title="Xem biểu đồ chi tiêu 6 tháng & xuất CSV"
+          >
+            <BarChart3 className="size-4 text-pink-500" />
+            <span className="hidden sm:inline">Thống kê &amp; CSV</span>
+          </Link>
+          <Button onClick={openCreateDialog} className="shrink-0">
+            <Plus className="size-4" />
+            <span className="hidden sm:inline">Thêm khoản chi</span>
+            <span className="sm:hidden">Thêm</span>
+          </Button>
+        </div>
       </div>
 
-      {/* Thẻ tóm tắt */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <Card className="col-span-2 sm:col-span-1">
-          <CardHeader className="pb-1.5">
-            <CardDescription className="flex items-center gap-1.5 text-xs">
-              <Wallet className="size-3.5 text-primary" />
-              Chi cố định tháng (phần bạn)
-            </CardDescription>
-            <CardTitle className="text-xl font-bold text-primary">
-              {loading ? (
-                <Skeleton className="h-7 w-28" />
-              ) : (
-                formatVND(summary.monthly_burn)
-              )}
-            </CardTitle>
-          </CardHeader>
-        </Card>
+      {/* Thanh chuyển đổi không gian: Tất cả / Cá nhân / Các nhóm chung / + Nhóm */}
+      <SpaceTabs
+        value={spaceFilter}
+        onChange={setSpaceFilter}
+        groups={groups}
+        counts={spaceCounts}
+      />
 
-        <Card>
-          <CardHeader className="pb-1.5">
-            <CardDescription className="flex items-center gap-1.5 text-xs">
-              <Users className="size-3.5 text-blue-600" />
-              Cần thu lại từ nhóm
-            </CardDescription>
-            <CardTitle className="text-xl font-bold">
-              {loading ? (
-                <Skeleton className="h-7 w-24" />
-              ) : (
-                formatVND(summary.total_to_collect)
-              )}
-            </CardTitle>
-          </CardHeader>
-        </Card>
+      {/* Dải tóm tắt siêu gọn theo không gian đang chọn */}
+      <Card className="border-emerald-200/80 bg-gradient-to-r from-emerald-50/60 via-white to-pink-50/40 dark:border-emerald-900/60 dark:from-emerald-950/20 dark:via-card dark:to-pink-950/10">
+        <CardContent className="p-4 space-y-2.5">
+          {loading ? (
+            <Skeleton className="h-12 w-full rounded-xl" />
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <Wallet className="size-4.5 text-emerald-500 shrink-0" />
+                  <span className="text-xs font-bold text-muted-foreground">
+                    Phần bạn/tháng:
+                  </span>
+                  <span className="text-lg font-black text-emerald-600 dark:text-emerald-400 tabular-nums whitespace-nowrap">
+                    {formatVND(scopedSummary.monthlyBurn)}
+                  </span>
+                  <span className="text-xs font-bold text-muted-foreground tabular-nums whitespace-nowrap">
+                    ({scopedSummary.budgetPercent}%)
+                  </span>
+                </div>
 
-        <Card>
-          <CardHeader className="pb-1.5">
-            <CardDescription className="flex items-center gap-1.5 text-xs">
-              <CalendarClock className="size-3.5 text-amber-600" />
-              Đang theo dõi
-            </CardDescription>
-            <CardTitle className="text-xl font-bold">
-              {loading ? (
-                <Skeleton className="h-7 w-16" />
-              ) : (
-                `${summary.active_count} khoản`
-              )}
-            </CardTitle>
-          </CardHeader>
-        </Card>
-      </div>
+                {scopedSummary.totalToCollect > 0 && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-pink-100 px-2.5 py-1 text-xs font-extrabold text-pink-700 tabular-nums whitespace-nowrap dark:bg-pink-950/60 dark:text-pink-300">
+                    <Users className="size-3.5" />
+                    Thu lại từ nhóm: {formatVND(scopedSummary.totalToCollect)}
+                  </span>
+                )}
+              </div>
 
-      {/* Feedback / Error banners */}
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
+                <div
+                  className={cn(
+                    "h-full rounded-full transition-all duration-500",
+                    barColor
+                  )}
+                  style={{
+                    width: `${Math.min(100, Math.max(0, scopedSummary.budgetPercent))}%`,
+                  }}
+                />
+              </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
+
       {feedbackMessage && (
-        <Alert className="border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
+        <Alert className="rounded-2xl border-2 border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
           <CheckCircle2 className="size-4 text-emerald-600" />
-          <AlertDescription>{feedbackMessage}</AlertDescription>
+          <AlertDescription className="font-bold">
+            {feedbackMessage}
+          </AlertDescription>
         </Alert>
       )}
 
       {errorMessage && (
-        <Alert variant="destructive">
+        <Alert variant="destructive" className="rounded-2xl border-2">
           <AlertCircle className="size-4" />
-          <AlertDescription>{errorMessage}</AlertDescription>
+          <AlertDescription className="font-bold">
+            {errorMessage}
+          </AlertDescription>
         </Alert>
       )}
 
       {/* Bộ lọc & Tìm kiếm */}
       <div className="space-y-3">
         <div className="relative">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Tìm tên khoản chi, danh mục, nguồn thanh toán (MoMo, Visa...)"
+            placeholder="Tìm tên khoản chi, danh mục, nguồn tiền..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9"
+            className="pl-10"
           />
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          {/* Lọc theo loại */}
-          <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5 max-w-full">
             {(
               [
                 { value: "all", label: "Tất cả" },
-                { value: "fixed_bill", label: "Hóa đơn cố định" },
+                { value: "fixed_bill", label: "Hóa đơn" },
                 { value: "subscription", label: "Gói đăng ký" },
                 { value: "trial", label: "Dùng thử" },
               ] as const
@@ -353,9 +464,9 @@ export function ItemsManager() {
                 type="button"
                 onClick={() => setTypeFilter(chip.value)}
                 className={cn(
-                  "shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                  "min-h-9 shrink-0 rounded-full border-2 px-3.5 py-1 text-xs font-extrabold whitespace-nowrap transition-colors cursor-pointer",
                   typeFilter === chip.value
-                    ? "border-primary bg-primary text-primary-foreground"
+                    ? "border-emerald-600 bg-emerald-500 text-white"
                     : "border-border bg-card text-muted-foreground hover:text-foreground"
                 )}
               >
@@ -364,8 +475,7 @@ export function ItemsManager() {
             ))}
           </div>
 
-          {/* Lọc theo trạng thái */}
-          <div className="flex gap-1">
+          <div className="flex gap-1 rounded-xl border-2 bg-white p-0.5 dark:bg-card">
             {(
               [
                 { value: "active", label: "Hoạt động" },
@@ -378,7 +488,7 @@ export function ItemsManager() {
                 type="button"
                 onClick={() => setStatusFilter(st.value)}
                 className={cn(
-                  "rounded-md px-2 py-1 text-xs font-medium transition-colors",
+                  "min-h-9 rounded-lg px-2.5 py-1 text-xs font-extrabold whitespace-nowrap transition-colors cursor-pointer",
                   statusFilter === st.value
                     ? "bg-muted text-foreground"
                     : "text-muted-foreground hover:text-foreground"
@@ -391,287 +501,87 @@ export function ItemsManager() {
         </div>
       </div>
 
-      {/* Danh sách khoản chi */}
+      {/* Danh sách thẻ 3 lớp siêu gọn */}
       {loading ? (
-        <div className="grid gap-3 md:grid-cols-2">
-          {[1, 2, 3, 4].map((i) => (
-            <Card key={i}>
-              <CardContent className="p-4 space-y-3">
-                <Skeleton className="h-5 w-40" />
-                <Skeleton className="h-4 w-28" />
-                <Skeleton className="h-8 w-full" />
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+        <BillCardListSkeleton count={4} />
       ) : items.length === 0 ? (
         <Card className="border-dashed">
-          <CardHeader className="text-center">
-            <div className="mx-auto flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary mb-1">
-              <Sparkles className="size-5" />
+          <CardContent className="flex flex-col items-center gap-3 py-8 text-center">
+            <TingViEmptyIllustration variant="all" className="h-28 w-40" />
+            <div className="space-y-1">
+              <h2 className="text-base font-black">
+                Chưa có khoản chi định kỳ nào
+              </h2>
+              <p className="text-xs font-medium text-muted-foreground max-w-xs mx-auto">
+                Thêm khoản chi đầu tiên chỉ trong 5 giây để TingVí bắt đầu canh lịch cho bạn!
+              </p>
             </div>
-            <CardTitle className="text-base">
-              Chưa có khoản chi định kỳ nào
-            </CardTitle>
-            <CardDescription>
-              Bắt đầu cực nhanh bằng 1 trong 7 mẫu sinh viên phổ biến bên dưới:
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-wrap justify-center gap-2 pb-6">
-            {STUDENT_PRESETS.map((preset) => (
-              <Button
-                key={preset.id}
-                variant="outline"
-                size="sm"
-                onClick={() => openCreateDialog(preset)}
-              >
-                <Plus className="size-3.5" />
-                {preset.label}
-              </Button>
-            ))}
+            <Button size="lg" onClick={openCreateDialog} className="mt-1">
+              <Plus className="size-4" />
+              Thêm khoản đầu tiên
+            </Button>
           </CardContent>
         </Card>
       ) : filteredItems.length === 0 ? (
-        <Card>
-          <CardContent className="py-10 text-center text-sm text-muted-foreground">
-            Không tìm thấy khoản chi nào khớp với bộ lọc hiện tại.
+        <Card className="border-dashed">
+          <CardContent className="flex flex-col items-center gap-3 py-8 text-center">
+            <TingViEmptyIllustration
+              variant={selectedGroupId ? "group" : "all"}
+              className="h-24 w-36"
+            />
+            <p className="text-sm font-extrabold text-foreground">
+              {selectedGroupId && !searchQuery
+                ? "Nhóm này chưa có khoản chi nào!"
+                : "Không tìm thấy khoản chi nào khớp bộ lọc."}
+            </p>
+            {selectedGroupId && !searchQuery && (
+              <Button variant="accent" size="sm" onClick={openCreateDialog}>
+                <Plus className="size-3.5" />
+                Thêm khoản đầu tiên
+              </Button>
+            )}
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-3 md:grid-cols-2">
-          {filteredItems.map((item) => {
-            const radarBadge = getRadarBadgeProps(
-              item.radar_status,
-              item.days_left
-            );
-            const isTrialUrgent =
-              item.item_type === "trial" &&
-              item.status === "active" &&
-              item.days_left <= 2;
-
-            return (
-              <Card
-                key={item.id}
-                className={cn(
-                  "flex flex-col justify-between transition-shadow hover:shadow-sm",
-                  isTrialUrgent &&
-                    "border-red-300 bg-red-50/30 dark:border-red-900 dark:bg-red-950/15",
-                  item.status !== "active" && "opacity-75"
-                )}
-              >
-                <CardContent className="p-4 space-y-3">
-                  {/* Top row: Title + Urgency badge + Menu */}
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <h2 className="truncate font-semibold text-base">
-                          {item.name}
-                        </h2>
-                        {item.item_type === "trial" && (
-                          <Badge className="bg-amber-500 text-white hover:bg-amber-500 text-[10px]">
-                            Free Trial
-                          </Badge>
-                        )}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                        <span>{item.category}</span>
-                        <span>•</span>
-                        <span>{ITEM_TYPE_LABELS[item.item_type]}</span>
-                        {item.is_variable_amount && (
-                          <Badge variant="outline" className="text-[10px] py-0">
-                            Biến động
-                          </Badge>
-                        )}
-                        {item.split_count > 1 && (
-                          <Badge
-                            variant="secondary"
-                            className="text-[10px] py-0 gap-1"
-                          >
-                            <Users className="size-2.5" />
-                            Chia {item.split_count}
-                          </Badge>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-1 shrink-0">
-                      {item.status === "active" ? (
-                        <Badge
-                          variant="outline"
-                          className={cn("text-[11px]", radarBadge.className)}
-                        >
-                          {radarBadge.label}
-                        </Badge>
-                      ) : (
-                        <Badge variant="secondary" className="text-[11px]">
-                          {ITEM_STATUS_LABELS[item.status]}
-                        </Badge>
-                      )}
-
-                      <DropdownMenu>
-                        <DropdownMenuTrigger
-                          render={
-                            <Button
-                              variant="ghost"
-                              size="icon-sm"
-                              aria-label="Tùy chọn khoản chi"
-                            />
-                          }
-                        >
-                          <MoreHorizontal className="size-4" />
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem
-                            onClick={() => openEditDialog(item)}
-                          >
-                            <Pencil className="size-4" />
-                            Chỉnh sửa
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() =>
-                              void handleUpdateStatus(
-                                item,
-                                item.status === "active" ? "paused" : "active"
-                              )
-                            }
-                          >
-                            {item.status === "active" ? (
-                              <>
-                                <PauseCircle className="size-4" />
-                                Tạm dừng
-                              </>
-                            ) : (
-                              <>
-                                <PlayCircle className="size-4" />
-                                Kích hoạt lại
-                              </>
-                            )}
-                          </DropdownMenuItem>
-                          {item.status !== "cancelled" && (
-                            <DropdownMenuItem
-                              onClick={() =>
-                                void handleUpdateStatus(item, "cancelled")
-                              }
-                            >
-                              <Ban className="size-4" />
-                              Đánh dấu đã hủy
-                            </DropdownMenuItem>
-                          )}
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            variant="destructive"
-                            onClick={() => void handleDelete(item)}
-                          >
-                            <Trash2 className="size-4" />
-                            Xóa khoản chi
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </div>
-                  </div>
-
-                  {/* Amount & Due Date */}
-                  <div className="flex items-end justify-between gap-2 rounded-lg bg-muted/40 px-3 py-2.5">
-                    <div>
-                      <p className="text-[11px] text-muted-foreground">
-                        {item.split_count > 1
-                          ? "Phần của bạn"
-                          : "Số tiền mỗi kỳ"}
-                      </p>
-                      <p className="text-lg font-bold tracking-tight">
-                        {formatVND(item.my_share)}
-                      </p>
-                      {item.split_count > 1 && (
-                        <p className="text-[11px] text-muted-foreground">
-                          Tổng {formatVND(item.amount)} • Thu lại{" "}
-                          <span className="font-medium text-foreground">
-                            {formatVND(item.amount_to_collect)}
-                          </span>
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="text-right text-xs space-y-0.5">
-                      <p className="font-medium">
-                        Hạn: {formatDisplayDate(item.next_due_date)}
-                      </p>
-                      <p className="text-muted-foreground">
-                        {item.billing_cycle === "custom_days" &&
-                        item.custom_interval_days
-                          ? `Mỗi ${item.custom_interval_days} ngày`
-                          : BILLING_CYCLE_LABELS[item.billing_cycle]}
-                      </p>
-                      {item.payment_source && (
-                        <p className="inline-flex items-center justify-end gap-1 text-[11px] text-muted-foreground">
-                          <CreditCard className="size-3" />
-                          {item.payment_source}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Action Buttons */}
-                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                    <Button
-                      size="sm"
-                      className="flex-1"
-                      onClick={() => setPayingItem(item)}
-                      disabled={item.status !== "active"}
-                    >
-                      <CheckCircle2 className="size-3.5" />
-                      Đã đóng
-                    </Button>
-
-                    {item.split_count > 1 && (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        className="flex-1"
-                        onClick={() => setQrItem(item)}
-                      >
-                        <QrCode className="size-3.5" />
-                        Thu tiền QR
-                      </Button>
-                    )}
-
-                    {item.item_type === "trial" && item.cancel_url && (
-                      <a
-                        href={item.cancel_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={buttonVariants({
-                          size: "sm",
-                          variant: "destructive",
-                        })}
-                      >
-                        <ExternalLink className="size-3.5" />
-                        Hủy ngay
-                      </a>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
+        <div className="space-y-2.5">
+          {filteredItems.map((item) => (
+            <BillCard
+              key={item.id}
+              item={item}
+              togglingContribution={togglingItemId === item.id}
+              onOpenDetail={(target) => setDetailItemId(target.id)}
+              onPay={setPayingItem}
+              onToggleContribution={(target) =>
+                void handleToggleContribution(target)
+              }
+              onOpenQR={setQrItem}
+              onEdit={openEditDialog}
+              onUpdateStatus={(target, status) =>
+                void handleUpdateStatus(target, status)
+              }
+              onDelete={(target) => void handleDelete(target)}
+            />
+          ))}
         </div>
       )}
 
-      {/* Nút + nổi cho mobile */}
+      {/* Nút + nổi 3D cho mobile (tự tránh safe-area-inset-bottom) */}
       <button
         type="button"
-        onClick={() => openCreateDialog()}
+        onClick={openCreateDialog}
         aria-label="Thêm khoản chi mới"
-        className="fixed right-4 bottom-20 z-30 flex size-13 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform active:scale-95 md:hidden"
+        className="fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-30 flex size-14 items-center justify-center rounded-2xl border-2 border-emerald-600 border-b-4 border-b-emerald-700 bg-emerald-500 text-white shadow-lg transition-all active:translate-y-1 active:border-b-0 md:hidden cursor-pointer"
       >
-        <Plus className="size-6" />
+        <Plus className="size-6 stroke-[2.75]" />
       </button>
 
-      {/* Dialog thêm/sửa khoản chi với Student Presets */}
+      {/* Dialog thêm/sửa 5 giây */}
       <ItemFormDialog
         open={formOpen}
         onOpenChange={setFormOpen}
         editingItem={editingItem}
-        initialPreset={selectedPreset}
+        groups={groups}
+        defaultGroupId={selectedGroupId}
         onSaved={() => {
           showToast(
             editingItem
@@ -680,6 +590,25 @@ export function ItemsManager() {
           );
           void fetchData();
         }}
+      />
+
+      {/* Ngăn kéo/Hộp thoại chi tiết & lịch sử thanh toán */}
+      <ItemDetailDialog
+        item={detailItem}
+        open={Boolean(detailItem)}
+        reminderHour={profile?.reminder_hour ?? 8}
+        onOpenChange={(open) => {
+          if (!open) setDetailItemId(null);
+        }}
+        onPay={setPayingItem}
+        onToggleContribution={(target) => void handleToggleContribution(target)}
+        onOpenQR={setQrItem}
+        onEdit={openEditDialog}
+        onUpdateStatus={(target, status) =>
+          void handleUpdateStatus(target, status)
+        }
+        onDelete={(target) => void handleDelete(target)}
+        onToast={showToast}
       />
 
       {/* Dialog xác nhận đã đóng tiền */}
@@ -695,7 +624,7 @@ export function ItemsManager() {
         }}
       />
 
-      {/* Modal Thu tiền VietQR */}
+      {/* Thẻ chia tiền VietQR */}
       <VietQRModal
         item={qrItem}
         profile={profile}

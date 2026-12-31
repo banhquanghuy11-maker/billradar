@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { parseISODate } from "@/src/lib/billing-date";
+import {
+  COVER_THEME_KEYS,
+  isValidAvatarValue,
+} from "@/src/lib/avatar-presets";
+import { ALLOWED_REMINDER_HOURS, parseISODate } from "@/src/lib/billing-date";
 
 export const itemTypeSchema = z.enum(["fixed_bill", "subscription", "trial"]);
 
@@ -163,6 +167,16 @@ export const createRecurringItemSchema = z
     cancel_url: optionalCancelUrlSchema,
     status: itemStatusSchema.default("active"),
     notes: optionalNullableTrimmedString(500),
+    group_id: z.preprocess(emptyStringToNull, uuidSchema.nullable().optional()),
+    sinking_saved_amount: z.preprocess(
+      emptyToUndefined,
+      z.coerce
+        .number()
+        .refine((v) => Number.isFinite(v), "Số tiền đã gom không hợp lệ")
+        .min(0, "Số tiền đã gom không được âm")
+        .max(1_000_000_000_000, "Số tiền đã gom quá lớn")
+        .optional()
+    ),
   })
   .superRefine((data, ctx) => {
     if (
@@ -226,6 +240,16 @@ export const updateRecurringItemSchema = z
     cancel_url: optionalCancelUrlSchema,
     status: itemStatusSchema.optional(),
     notes: optionalNullableTrimmedString(500),
+    group_id: z.preprocess(emptyStringToNull, uuidSchema.nullable().optional()),
+    sinking_saved_amount: z.preprocess(
+      emptyToUndefined,
+      z.coerce
+        .number()
+        .refine((v) => Number.isFinite(v), "Số tiền đã gom không hợp lệ")
+        .min(0, "Số tiền đã gom không được âm")
+        .max(1_000_000_000_000, "Số tiền đã gom quá lớn")
+        .optional()
+    ),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: "Không có trường dữ liệu nào cần cập nhật",
@@ -251,6 +275,21 @@ export const payRecurringItemSchema = z.object({
 export const updateProfileSchema = z
   .object({
     full_name: optionalNullableTrimmedString(100),
+    display_name: optionalNullableTrimmedString(60),
+    bio: optionalNullableTrimmedString(120),
+    avatar_url: z.preprocess(
+      emptyStringToNull,
+      z
+        .string()
+        .max(500, "Đường dẫn ảnh đại diện quá dài")
+        .refine((val) => isValidAvatarValue(val), {
+          message: "Ảnh đại diện không hợp lệ",
+        })
+        .nullable()
+        .optional()
+    ),
+    cover_theme: z.enum(COVER_THEME_KEYS).optional(),
+    share_bank_in_groups: z.boolean().optional(),
     monthly_budget_limit: z.coerce
       .number()
       .refine((v) => Number.isFinite(v), "Hạn mức ví không hợp lệ")
@@ -264,6 +303,18 @@ export const updateProfileSchema = z
     bank_account_name: optionalNullableTrimmedString(100),
     email_notifications: z.boolean().optional(),
     push_notifications: z.boolean().optional(),
+    reminder_hour: z.coerce
+      .number()
+      .int("Khung giờ nhắc phải là số nguyên")
+      .refine(
+        (hour) =>
+          (ALLOWED_REMINDER_HOURS as readonly number[]).includes(hour),
+        {
+          message:
+            "Khung giờ nhắc phải thuộc danh sách: 07:00, 08:00, 09:00, 12:00, 18:00, 20:00, 21:00",
+        }
+      )
+      .optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: "Không có thông tin hồ sơ nào cần cập nhật",

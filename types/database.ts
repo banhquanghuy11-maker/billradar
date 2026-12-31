@@ -19,6 +19,8 @@ export type ItemStatus = "active" | "paused" | "cancelled";
 
 export type NotificationChannel = "push" | "email";
 
+export type GroupRole = "owner" | "member";
+
 export interface Database {
   public: {
     Tables: {
@@ -26,42 +28,63 @@ export interface Database {
         Row: {
           id: string;
           full_name: string | null;
+          display_name: string | null;
+          bio: string | null;
+          avatar_url: string | null;
+          cover_theme: string;
+          share_bank_in_groups: boolean;
           monthly_budget_limit: number;
           default_currency: string;
           timezone: string;
+          default_remind_days: number;
           bank_bin: string | null;
           bank_account_no: string | null;
           bank_account_name: string | null;
           email_notifications: boolean;
           push_notifications: boolean;
+          reminder_hour: number;
           created_at: string;
           updated_at: string;
         };
         Insert: {
           id: string;
           full_name?: string | null;
+          display_name?: string | null;
+          bio?: string | null;
+          avatar_url?: string | null;
+          cover_theme?: string;
+          share_bank_in_groups?: boolean;
           monthly_budget_limit?: number;
           default_currency?: string;
           timezone?: string;
+          default_remind_days?: number;
           bank_bin?: string | null;
           bank_account_no?: string | null;
           bank_account_name?: string | null;
           email_notifications?: boolean;
           push_notifications?: boolean;
+          reminder_hour?: number;
           created_at?: string;
           updated_at?: string;
         };
         Update: {
           id?: string;
           full_name?: string | null;
+          display_name?: string | null;
+          bio?: string | null;
+          avatar_url?: string | null;
+          cover_theme?: string;
+          share_bank_in_groups?: boolean;
           monthly_budget_limit?: number;
           default_currency?: string;
           timezone?: string;
+          default_remind_days?: number;
           bank_bin?: string | null;
           bank_account_no?: string | null;
           bank_account_name?: string | null;
           email_notifications?: boolean;
           push_notifications?: boolean;
+          reminder_hour?: number;
           created_at?: string;
           updated_at?: string;
         };
@@ -88,6 +111,8 @@ export interface Database {
           cancel_url: string | null;
           status: ItemStatus;
           notes: string | null;
+          group_id: string | null;
+          sinking_saved_amount: number;
           created_at: string;
           updated_at: string;
         };
@@ -111,6 +136,8 @@ export interface Database {
           cancel_url?: string | null;
           status?: ItemStatus;
           notes?: string | null;
+          group_id?: string | null;
+          sinking_saved_amount?: number;
           created_at?: string;
           updated_at?: string;
         };
@@ -134,6 +161,8 @@ export interface Database {
           cancel_url?: string | null;
           status?: ItemStatus;
           notes?: string | null;
+          group_id?: string | null;
+          sinking_saved_amount?: number;
           created_at?: string;
           updated_at?: string;
         };
@@ -250,6 +279,116 @@ export interface Database {
             columns: ["item_id"];
             isOneToOne: false;
             referencedRelation: "recurring_items";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      groups: {
+        Row: {
+          id: string;
+          name: string;
+          description: string | null;
+          icon: string;
+          invite_code: string;
+          created_by: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          description?: string | null;
+          icon?: string;
+          invite_code: string;
+          created_by: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          name?: string;
+          description?: string | null;
+          icon?: string;
+          invite_code?: string;
+          created_by?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      group_members: {
+        Row: {
+          id: string;
+          group_id: string;
+          user_id: string;
+          role: string;
+          joined_at: string;
+        };
+        Insert: {
+          id?: string;
+          group_id: string;
+          user_id: string;
+          role?: string;
+          joined_at?: string;
+        };
+        Update: {
+          id?: string;
+          group_id?: string;
+          user_id?: string;
+          role?: string;
+          joined_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "group_members_group_id_fkey";
+            columns: ["group_id"];
+            isOneToOne: false;
+            referencedRelation: "groups";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      group_item_contributions: {
+        Row: {
+          id: string;
+          item_id: string;
+          group_id: string;
+          user_id: string;
+          due_date: string;
+          amount: number;
+          paid_at: string;
+        };
+        Insert: {
+          id?: string;
+          item_id: string;
+          group_id: string;
+          user_id: string;
+          due_date: string;
+          amount?: number;
+          paid_at?: string;
+        };
+        Update: {
+          id?: string;
+          item_id?: string;
+          group_id?: string;
+          user_id?: string;
+          due_date?: string;
+          amount?: number;
+          paid_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "group_item_contributions_item_id_fkey";
+            columns: ["item_id"];
+            isOneToOne: false;
+            referencedRelation: "recurring_items";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "group_item_contributions_group_id_fkey";
+            columns: ["group_id"];
+            isOneToOne: false;
+            referencedRelation: "groups";
             referencedColumns: ["id"];
           },
         ];

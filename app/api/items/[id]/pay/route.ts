@@ -1,18 +1,15 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import {
-  calculateAmountToCollect,
-  calculateDaysLeft,
-  calculateMyShare,
-  calculateNextDueDate,
-  getRadarStatus,
-} from "@/src/lib/billing-date";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { canUserAccessItem, enrichRecurringItems } from "@/lib/groups/server";
+import { calculateMyShare, calculateNextDueDate } from "@/src/lib/billing-date";
 import {
   formatZodError,
   payRecurringItemSchema,
   uuidSchema,
 } from "@/src/lib/validators";
 
+export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 type RouteContext = {
@@ -61,11 +58,11 @@ export async function POST(request: Request, context: RouteContext) {
       return NextResponse.json(formatZodError(parsed.error), { status: 400 });
     }
 
-    const { data: item, error: fetchError } = await supabase
+    const admin = createAdminClient();
+    const { data: item, error: fetchError } = await admin
       .from("recurring_items")
       .select("*")
       .eq("id", parsedId.data)
-      .eq("user_id", user.id)
       .maybeSingle();
 
     if (fetchError) {
@@ -75,7 +72,7 @@ export async function POST(request: Request, context: RouteContext) {
       );
     }
 
-    if (!item) {
+    if (!item || !(await canUserAccessItem(admin, item, user.id))) {
       return NextResponse.json(
         { error: "Không tìm thấy khoản chi." },
         { status: 404 }
@@ -92,7 +89,7 @@ export async function POST(request: Request, context: RouteContext) {
       item.custom_interval_days
     );
 
-    const { data: paymentLog, error: logError } = await supabase
+    const { data: paymentLog, error: logError } = await admin
       .from("payment_logs")
       .insert({
         item_id: item.id,
@@ -109,28 +106,27 @@ export async function POST(request: Request, context: RouteContext) {
 
     if (logError || !paymentLog) {
       return NextResponse.json(
-        { error: "Không thể ghi nhận lịch sử thanh toán.", details: logError?.message },
+        {
+          error: "Không thể ghi nhận lịch sử thanh toán.",
+          details: logError?.message,
+        },
         { status: 500 }
       );
     }
 
-    const { data: updatedItem, error: updateError } = await supabase
+    // Đẩy ngày đến hạn sang chu kỳ mới & tự reset Quỹ gom dài kỳ (sinking_saved_amount) về 0 cho chu kỳ mới
+    const { data: updatedItem, error: updateError } = await admin
       .from("recurring_items")
       .update({
         next_due_date: nextDueDate,
+        sinking_saved_amount: 0,
       })
       .eq("id", item.id)
-      .eq("user_id", user.id)
       .select("*")
       .single();
 
     if (updateError || !updatedItem) {
-      // Hoàn tác payment_log vừa chèn nếu không cập nhật được next_due_date
-      await supabase
-        .from("payment_logs")
-        .delete()
-        .eq("id", paymentLog.id)
-        .eq("user_id", user.id);
+      await admin.from("payment_logs").delete().eq("id", paymentLog.id);
 
       return NextResponse.json(
         {
@@ -141,21 +137,10 @@ export async function POST(request: Request, context: RouteContext) {
       );
     }
 
-    const amount = Number(updatedItem.amount);
-    const daysLeft = calculateDaysLeft(updatedItem.next_due_date);
+    const [enriched] = await enrichRecurringItems(admin, [updatedItem], user.id);
 
     return NextResponse.json({
-      item: {
-        ...updatedItem,
-        amount,
-        days_left: daysLeft,
-        radar_status: getRadarStatus(daysLeft),
-        my_share: calculateMyShare(amount, updatedItem.split_count),
-        amount_to_collect: calculateAmountToCollect(
-          amount,
-          updatedItem.split_count
-        ),
-      },
+      item: enriched,
       payment_log: {
         ...paymentLog,
         paid_amount: Number(paymentLog.paid_amount),

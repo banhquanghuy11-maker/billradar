@@ -2,6 +2,42 @@ import type { BillingCycle, ItemStatus, ItemType } from "@/types/database";
 
 export const DEFAULT_TIMEZONE = "Asia/Ho_Chi_Minh";
 
+export const ALLOWED_REMINDER_HOURS = [7, 8, 9, 12, 18, 20, 21] as const;
+export type AllowedReminderHour = (typeof ALLOWED_REMINDER_HOURS)[number];
+export const DEFAULT_REMINDER_HOUR: AllowedReminderHour = 8;
+
+/**
+ * Lấy giờ hiện tại (0..23) theo múi giờ Việt Nam Asia/Ho_Chi_Minh (UTC+7).
+ */
+export function getCurrentHourInHoChiMinh(now: Date = new Date()): number {
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    timeZone: DEFAULT_TIMEZONE,
+    hour: "2-digit",
+    hour12: false,
+  });
+  const hourPart = formatter
+    .formatToParts(now)
+    .find((p) => p.type === "hour")?.value;
+  const parsed = Number(hourPart);
+  if (!Number.isFinite(parsed)) return 0;
+  return parsed === 24 ? 0 : parsed;
+}
+
+/**
+ * Kiểm tra khung giờ nhắc của người dùng có khớp giờ hiện tại theo giờ VN không.
+ * Hỗ trợ dung sai cùng khung giờ khi GitHub Actions chạy trễ vài phút trong giờ đó.
+ */
+export function isReminderHourMatch(
+  userReminderHour: number | null | undefined,
+  currentVnHour: number
+): boolean {
+  const effectiveHour =
+    typeof userReminderHour === "number" && Number.isInteger(userReminderHour)
+      ? userReminderHour
+      : DEFAULT_REMINDER_HOUR;
+  return effectiveHour === currentVnHour;
+}
+
 export type RadarStatus = "overdue" | "urgent" | "upcoming" | "safe";
 
 export type SurvivalLevel = "safe" | "warning" | "danger";

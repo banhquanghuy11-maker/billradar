@@ -3,12 +3,15 @@
 import * as React from "react";
 import {
   AlertCircle,
+  BarChart3,
   CalendarDays,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   CreditCard,
+  Download,
   ExternalLink,
+  HelpCircle,
   PieChart as PieChartIcon,
   QrCode,
   Users,
@@ -32,6 +35,9 @@ import {
   getTodayInHoChiMinh,
   parseISODate,
 } from "@/src/lib/billing-date";
+import { buildIcsCalendar, triggerIcsDownload } from "@/src/lib/ics";
+import { AddToCalendarMenu } from "@/components/calendar/add-to-calendar-menu";
+import { CalendarSyncGuideDialog } from "@/components/calendar/calendar-sync-guide-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -51,6 +57,9 @@ import {
 } from "@/components/items/types";
 import { VietQRModal } from "@/components/items/vietqr-modal";
 import type { AnalyticsDTO } from "@/components/radar/radar-dashboard";
+import { SpendingHistorySection } from "@/components/history/spending-history-section";
+
+type CalendarPageTab = "calendar" | "history";
 
 const WEEKDAY_HEADERS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 
@@ -82,6 +91,29 @@ export function CalendarView() {
   const [viewYear, setViewYear] = React.useState(todayParts.year);
   const [viewMonth, setViewMonth] = React.useState(todayParts.month);
   const [selectedDate, setSelectedDate] = React.useState<string>(todayISO);
+  const [activeTab, setActiveTab] = React.useState<CalendarPageTab>("calendar");
+
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("tab") === "history") {
+      setActiveTab("history");
+    }
+  }, []);
+
+  function handleSwitchTab(nextTab: CalendarPageTab) {
+    setActiveTab(nextTab);
+    try {
+      const url = new URL(window.location.href);
+      if (nextTab === "history") {
+        url.searchParams.set("tab", "history");
+      } else {
+        url.searchParams.delete("tab");
+      }
+      window.history.replaceState({}, "", url.pathname + url.search);
+    } catch {
+      // Bỏ qua
+    }
+  }
 
   const [items, setItems] = React.useState<RecurringItemDTO[]>([]);
   const [analytics, setAnalytics] = React.useState<AnalyticsDTO | null>(null);
@@ -94,6 +126,7 @@ export function CalendarView() {
     null
   );
   const [qrItem, setQrItem] = React.useState<RecurringItemDTO | null>(null);
+  const [syncGuideOpen, setSyncGuideOpen] = React.useState(false);
 
   const fetchCalendarData = React.useCallback(async () => {
     setErrorMessage(null);
@@ -166,6 +199,21 @@ export function CalendarView() {
     setSelectedDate(todayISO);
   }
 
+  function handleExportAllIcs() {
+    const activeItems = items.filter((it) => it.status === "active");
+    if (activeItems.length === 0) {
+      showToast("Chưa có khoản chi đang hoạt động nào để xuất file lịch (.ics).");
+      return;
+    }
+    const ics = buildIcsCalendar(activeItems, {
+      reminderHour: profile?.reminder_hour ?? 8,
+    });
+    triggerIcsDownload(ics, "tingvi-lich-chi-tieu.ics");
+    showToast(
+      `Đã tải tingvi-lich-chi-tieu.ics (${activeItems.length} khoản) — mở tệp để thêm vào lịch điện thoại!`
+    );
+  }
+
   // Ánh xạ ngày YYYY-MM-DD -> danh sách các khoản đến hạn trong tháng đang xem
   const occurrencesByDate = React.useMemo(() => {
     const map = new Map<string, RecurringItemDTO[]>();
@@ -232,16 +280,70 @@ export function CalendarView() {
   const categoryData = analytics?.category_breakdown ?? [];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-          <CalendarDays className="size-6 text-primary" />
-          <span>Lịch & Cơ cấu chi phí</span>
+        <h1 className="text-2xl font-black tracking-tight flex items-center gap-2">
+          {activeTab === "history" ? (
+            <BarChart3 className="size-6 text-primary" />
+          ) : (
+            <CalendarDays className="size-6 text-primary" />
+          )}
+          <span>
+            {activeTab === "history"
+              ? "Thống kê & Lịch sử"
+              : "Lịch & Cơ cấu chi phí"}
+          </span>
         </h1>
-        <p className="text-sm text-muted-foreground">
-          Theo dõi ngày đến hạn từng tháng và tỷ trọng chi tiêu theo danh mục.
+        <p className="text-xs sm:text-sm font-semibold text-muted-foreground">
+          {activeTab === "history"
+            ? "So sánh chi tiêu 6 tháng gần nhất, phát hiện tháng tăng bất thường và xuất CSV."
+            : "Theo dõi ngày đến hạn từng tháng và tỷ trọng chi tiêu theo danh mục."}
         </p>
       </div>
+
+      {/* Thanh chuyển đổi 2 tab nổi khối: Lịch tháng & Cơ cấu vs Thống kê & Lịch sử */}
+      <div
+        role="tablist"
+        aria-label="Chế độ xem lịch và thống kê"
+        className="grid grid-cols-2 gap-1.5 rounded-2xl border-2 border-border bg-white/95 p-1.5 shadow-xs dark:bg-card"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "calendar"}
+          onClick={() => handleSwitchTab("calendar")}
+          className={cn(
+            "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border-2 border-b-4 px-3 py-2 text-xs sm:text-sm font-extrabold whitespace-nowrap transition-all active:translate-y-0.5 active:border-b-2 cursor-pointer",
+            activeTab === "calendar"
+              ? "border-emerald-600 border-b-emerald-700 bg-emerald-500 text-white"
+              : "border-transparent border-b-transparent text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+          )}
+        >
+          <CalendarDays className="size-4 shrink-0" />
+          <span>Lịch &amp; Cơ cấu</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "history"}
+          onClick={() => handleSwitchTab("history")}
+          className={cn(
+            "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border-2 border-b-4 px-3 py-2 text-xs sm:text-sm font-extrabold whitespace-nowrap transition-all active:translate-y-0.5 active:border-b-2 cursor-pointer",
+            activeTab === "history"
+              ? "border-pink-600 border-b-pink-700 bg-pink-500 text-white"
+              : "border-transparent border-b-transparent text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+          )}
+        >
+          <BarChart3 className="size-4 shrink-0" />
+          <span>Thống kê &amp; Lịch sử</span>
+        </button>
+      </div>
+
+      {activeTab === "history" ? (
+        <SpendingHistorySection />
+      ) : (
+        <div className="space-y-6">
 
       {toastMessage && (
         <Alert className="border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
@@ -302,6 +404,28 @@ export function CalendarView() {
                   <ChevronRight className="size-4" />
                 </Button>
               </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={handleExportAllIcs}
+              >
+                <Download className="size-3.5 text-emerald-600" />
+                Xuất toàn bộ lịch (.ics)
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                onClick={() => setSyncGuideOpen(true)}
+                className="text-muted-foreground hover:text-foreground"
+              >
+                <HelpCircle className="size-3.5 text-sky-500" />
+                Cách thêm vào lịch iPhone / Android
+              </Button>
             </div>
           </CardHeader>
 
@@ -488,6 +612,13 @@ export function CalendarView() {
                           Mở link hủy
                         </a>
                       )}
+                      <AddToCalendarMenu
+                        item={item}
+                        overrideDueDate={selectedDate}
+                        reminderHour={profile?.reminder_hour ?? 8}
+                        size="xs"
+                        onToast={showToast}
+                      />
                     </div>
                   </div>
                 );
@@ -545,9 +676,14 @@ export function CalendarView() {
                         "Chi phí/tháng",
                       ]}
                       contentStyle={{
-                        borderRadius: "0.75rem",
+                        borderRadius: "1rem",
                         fontSize: "12px",
+                        backgroundColor: "var(--popover)",
+                        borderColor: "var(--border)",
+                        color: "var(--popover-foreground)",
                       }}
+                      itemStyle={{ color: "var(--popover-foreground)" }}
+                      labelStyle={{ color: "var(--popover-foreground)" }}
                     />
                   </PieChart>
                 </ResponsiveContainer>
@@ -620,6 +756,13 @@ export function CalendarView() {
           showToast("Đã lưu tài khoản ngân hàng VietQR!");
         }}
       />
+
+      <CalendarSyncGuideDialog
+        open={syncGuideOpen}
+        onOpenChange={setSyncGuideOpen}
+      />
+        </div>
+      )}
     </div>
   );
 }

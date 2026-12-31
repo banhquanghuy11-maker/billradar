@@ -121,14 +121,14 @@ export async function GET(request: Request) {
         status: 200,
         headers: {
           "Content-Type": "text/csv; charset=utf-8",
-          "Content-Disposition": `attachment; filename="billradar-${today}.csv"`,
+          "Content-Disposition": `attachment; filename="tingvi-${today}.csv"`,
         },
       });
     }
 
     const exportPayload = {
       exported_at: new Date().toISOString(),
-      app: "BillRadar",
+      app: "TingVí",
       profile: profileRes.data ?? null,
       recurring_items: items,
       payment_logs: logs,
@@ -138,7 +138,7 @@ export async function GET(request: Request) {
       status: 200,
       headers: {
         "Content-Type": "application/json; charset=utf-8",
-        "Content-Disposition": `attachment; filename="billradar-${today}.json"`,
+        "Content-Disposition": `attachment; filename="tingvi-${today}.json"`,
       },
     });
   } catch (err) {

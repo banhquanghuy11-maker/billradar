@@ -28,7 +28,7 @@
    ```bash
    cp .env.example .env.local
    ```
-   Điền các thông số từ Supabase (`Project Settings → API`), Resend và khóa VAPID. Để tạo cặp khóa VAPID miễn phí:
+   Điền các thông số từ Supabase (`Project Settings → API`), Gmail SMTP (`GMAIL_USER`, `GMAIL_APP_PASSWORD`) và khóa VAPID. Để tạo cặp khóa VAPID miễn phí:
    ```bash
    npx web-push generate-vapid-keys
    ```
@@ -96,8 +96,9 @@ Dự án sử dụng `Dockerfile` multi-stage (`node:22-alpine`, user non-root `
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Tùy chọn | Khóa công khai Web Push VAPID |
 | `VAPID_PRIVATE_KEY` | Tùy chọn | Khóa bí mật Web Push VAPID |
 | `VAPID_SUBJECT` | Tùy chọn | Email hoặc URL liên hệ VAPID (vd: `mailto:you@example.com`) |
-| `RESEND_API_KEY` | Tùy chọn | API Key của Resend để gửi email nhắc hạn |
-| `RESEND_FROM_EMAIL` | Tùy chọn | Địa chỉ người gửi email (mặc định `BillRadar <onboarding@resend.dev>`) |
+| `GMAIL_USER` | Tùy chọn | Địa chỉ Gmail dùng để gửi email nhắc hạn qua Gmail SMTP |
+| `GMAIL_APP_PASSWORD` | Tùy chọn | Mật khẩu ứng dụng 16 ký tự của Gmail (App Password) |
+| `ADMIN_EMAIL` | Tùy chọn | Email quản trị viên cho trang `/admin` (nhiều email cách nhau bằng dấu phẩy) |
 
 > Nhớ thêm `${NEXT_PUBLIC_APP_URL}/auth/callback` vào **Supabase → Authentication → Redirect URLs** sau khi deploy.
 

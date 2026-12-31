@@ -1,5 +1,6 @@
 import type { BillingCycle, ItemStatus, ItemType } from "@/types/database";
 import type { RadarStatus } from "@/src/lib/billing-date";
+import type { GroupContributionDTO } from "@/src/lib/groups";
 
 export interface RecurringItemDTO {
   id: string;
@@ -21,6 +22,14 @@ export interface RecurringItemDTO {
   cancel_url: string | null;
   status: ItemStatus;
   notes: string | null;
+  sinking_saved_amount: number;
+  group_id: string | null;
+  group_name: string | null;
+  group_icon: string | null;
+  group_member_count: number;
+  group_contributions: GroupContributionDTO[];
+  my_contributed: boolean;
+  is_owner: boolean;
   created_at: string;
   updated_at: string;
   days_left: number;
@@ -39,6 +48,11 @@ export interface ItemsSummaryDTO {
 export interface ProfileDTO {
   id: string;
   full_name: string | null;
+  display_name?: string | null;
+  bio?: string | null;
+  avatar_url?: string | null;
+  cover_theme?: string;
+  share_bank_in_groups?: boolean;
   monthly_budget_limit: number;
   default_currency: string;
   timezone: string;
@@ -47,6 +61,7 @@ export interface ProfileDTO {
   bank_account_name: string | null;
   email_notifications: boolean;
   push_notifications: boolean;
+  reminder_hour?: number;
   created_at: string;
   updated_at: string;
 }

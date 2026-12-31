@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import {
-  calculateAmountToCollect,
-  calculateDaysLeft,
-  calculateMyShare,
-  getRadarStatus,
-  parseISODate,
-} from "@/src/lib/billing-date";
+  canUserAccessItem,
+  enrichRecurringItems,
+  isUserInGroup,
+} from "@/lib/groups/server";
+import { parseISODate } from "@/src/lib/billing-date";
 import {
   formatZodError,
   updateRecurringItemSchema,
@@ -14,6 +14,7 @@ import {
 } from "@/src/lib/validators";
 import type { Database } from "@/types/database";
 
+export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 type RouteContext = {
@@ -25,7 +26,10 @@ export async function GET(_request: Request, context: RouteContext) {
     const { id } = await context.params;
     const parsedId = uuidSchema.safeParse(id);
     if (!parsedId.success) {
-      return NextResponse.json({ error: "ID khoản chi không hợp lệ." }, { status: 400 });
+      return NextResponse.json(
+        { error: "ID khoản chi không hợp lệ." },
+        { status: 400 }
+      );
     }
 
     const supabase = await createClient();
@@ -38,11 +42,11 @@ export async function GET(_request: Request, context: RouteContext) {
       return NextResponse.json({ error: "Chưa đăng nhập." }, { status: 401 });
     }
 
-    const { data, error } = await supabase
+    const admin = createAdminClient();
+    const { data, error } = await admin
       .from("recurring_items")
       .select("*")
       .eq("id", parsedId.data)
-      .eq("user_id", user.id)
       .maybeSingle();
 
     if (error) {
@@ -52,31 +56,22 @@ export async function GET(_request: Request, context: RouteContext) {
       );
     }
 
-    if (!data) {
+    if (!data || !(await canUserAccessItem(admin, data, user.id))) {
       return NextResponse.json(
         { error: "Không tìm thấy khoản chi." },
         { status: 404 }
       );
     }
 
-    const amount = Number(data.amount);
-    const daysLeft = calculateDaysLeft(data.next_due_date);
-
-    return NextResponse.json({
-      item: {
-        ...data,
-        amount,
-        days_left: daysLeft,
-        radar_status: getRadarStatus(daysLeft),
-        my_share: calculateMyShare(amount, data.split_count),
-        amount_to_collect: calculateAmountToCollect(amount, data.split_count),
-      },
-    });
+    const [enriched] = await enrichRecurringItems(admin, [data], user.id);
+    return NextResponse.json({ item: enriched });
   } catch (err) {
     return NextResponse.json(
       {
         error:
-          err instanceof Error ? err.message : "Đã xảy ra lỗi khi tải khoản chi.",
+          err instanceof Error
+            ? err.message
+            : "Đã xảy ra lỗi khi tải khoản chi.",
       },
       { status: 500 }
     );
@@ -88,7 +83,10 @@ export async function PATCH(request: Request, context: RouteContext) {
     const { id } = await context.params;
     const parsedId = uuidSchema.safeParse(id);
     if (!parsedId.success) {
-      return NextResponse.json({ error: "ID khoản chi không hợp lệ." }, { status: 400 });
+      return NextResponse.json(
+        { error: "ID khoản chi không hợp lệ." },
+        { status: 400 }
+      );
     }
 
     const supabase = await createClient();
@@ -116,11 +114,11 @@ export async function PATCH(request: Request, context: RouteContext) {
       return NextResponse.json(formatZodError(parsed.error), { status: 400 });
     }
 
-    const { data: existing, error: fetchError } = await supabase
+    const admin = createAdminClient();
+    const { data: existing, error: fetchError } = await admin
       .from("recurring_items")
       .select("*")
       .eq("id", parsedId.data)
-      .eq("user_id", user.id)
       .maybeSingle();
 
     if (fetchError) {
@@ -130,7 +128,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       );
     }
 
-    if (!existing) {
+    if (!existing || !(await canUserAccessItem(admin, existing, user.id))) {
       return NextResponse.json(
         { error: "Không tìm thấy khoản chi cần cập nhật." },
         { status: 404 }
@@ -138,6 +136,17 @@ export async function PATCH(request: Request, context: RouteContext) {
     }
 
     const input = parsed.data;
+
+    if (input.group_id !== undefined && input.group_id !== null) {
+      const memberOk = await isUserInGroup(admin, input.group_id, user.id);
+      if (!memberOk) {
+        return NextResponse.json(
+          { error: "Bạn không phải thành viên của nhóm đã chọn." },
+          { status: 403 }
+        );
+      }
+    }
+
     const nextBillingCycle = input.billing_cycle ?? existing.billing_cycle;
     const nextCustomInterval =
       input.custom_interval_days !== undefined
@@ -212,12 +221,20 @@ export async function PATCH(request: Request, context: RouteContext) {
     if (input.notes !== undefined) {
       updatePayload.notes = input.notes;
     }
+    if (input.group_id !== undefined) {
+      updatePayload.group_id = input.group_id;
+    }
+    if (input.sinking_saved_amount !== undefined) {
+      updatePayload.sinking_saved_amount = Math.max(
+        0,
+        Math.round(input.sinking_saved_amount)
+      );
+    }
 
-    const { data, error } = await supabase
+    const { data, error } = await admin
       .from("recurring_items")
       .update(updatePayload)
       .eq("id", parsedId.data)
-      .eq("user_id", user.id)
       .select("*")
       .single();
 
@@ -243,19 +260,8 @@ export async function PATCH(request: Request, context: RouteContext) {
       );
     }
 
-    const amount = Number(data.amount);
-    const daysLeft = calculateDaysLeft(data.next_due_date);
-
-    return NextResponse.json({
-      item: {
-        ...data,
-        amount,
-        days_left: daysLeft,
-        radar_status: getRadarStatus(daysLeft),
-        my_share: calculateMyShare(amount, data.split_count),
-        amount_to_collect: calculateAmountToCollect(amount, data.split_count),
-      },
-    });
+    const [enriched] = await enrichRecurringItems(admin, [data], user.id);
+    return NextResponse.json({ item: enriched });
   } catch (err) {
     console.error("[PATCH /api/items/[id]] Unexpected error:", err);
     return NextResponse.json(
@@ -275,7 +281,10 @@ export async function DELETE(_request: Request, context: RouteContext) {
     const { id } = await context.params;
     const parsedId = uuidSchema.safeParse(id);
     if (!parsedId.success) {
-      return NextResponse.json({ error: "ID khoản chi không hợp lệ." }, { status: 400 });
+      return NextResponse.json(
+        { error: "ID khoản chi không hợp lệ." },
+        { status: 400 }
+      );
     }
 
     const supabase = await createClient();
@@ -288,13 +297,24 @@ export async function DELETE(_request: Request, context: RouteContext) {
       return NextResponse.json({ error: "Chưa đăng nhập." }, { status: 401 });
     }
 
-    const { data, error } = await supabase
+    const admin = createAdminClient();
+    const { data: existing } = await admin
+      .from("recurring_items")
+      .select("id, user_id, group_id")
+      .eq("id", parsedId.data)
+      .maybeSingle();
+
+    if (!existing || !(await canUserAccessItem(admin, existing, user.id))) {
+      return NextResponse.json(
+        { error: "Không tìm thấy khoản chi để xóa." },
+        { status: 404 }
+      );
+    }
+
+    const { error } = await admin
       .from("recurring_items")
       .delete()
-      .eq("id", parsedId.data)
-      .eq("user_id", user.id)
-      .select("id")
-      .maybeSingle();
+      .eq("id", parsedId.data);
 
     if (error) {
       return NextResponse.json(
@@ -303,14 +323,7 @@ export async function DELETE(_request: Request, context: RouteContext) {
       );
     }
 
-    if (!data) {
-      return NextResponse.json(
-        { error: "Không tìm thấy khoản chi để xóa." },
-        { status: 404 }
-      );
-    }
-
-    return NextResponse.json({ deleted: true, id: data.id });
+    return NextResponse.json({ deleted: true, id: parsedId.data });
   } catch (err) {
     return NextResponse.json(
       {

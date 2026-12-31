@@ -16,9 +16,10 @@ export async function GET() {
   if (!supabaseUrl || !supabaseKey) {
     return NextResponse.json(
       {
+        ok: false,
+        db: "not_configured",
         status: "error",
         app: "ok",
-        database: "not_configured",
         message: "Thiếu cấu hình biến môi trường Supabase.",
         latencyMs: Date.now() - startedAt,
         timestamp,
@@ -35,9 +36,10 @@ export async function GET() {
       },
     });
 
+    // Truy vấn cực nhẹ (HEAD + count) để UptimeRobot giữ Supabase Free luôn hoạt động, tránh ngủ đông sau 7 ngày
     const { error } = await supabase
       .from("profiles")
-      .select("id", { head: true, count: "exact" });
+      .select("id", { count: "exact", head: true });
 
     const latencyMs = Date.now() - startedAt;
 
@@ -47,9 +49,10 @@ export async function GET() {
 
       return NextResponse.json(
         {
+          ok: false,
+          db: isMissingTable ? "schema_missing" : "disconnected",
           status: "error",
           app: "ok",
-          database: isMissingTable ? "schema_missing" : "error",
           code: error.code ?? null,
           message: isMissingTable
             ? "Kết nối Supabase thành công nhưng chưa chạy migration 001_init_schema.sql."
@@ -63,9 +66,10 @@ export async function GET() {
 
     return NextResponse.json(
       {
+        ok: true,
+        db: "connected",
         status: "ok",
         app: "ok",
-        database: "connected",
         latencyMs,
         timestamp,
       },
@@ -74,9 +78,10 @@ export async function GET() {
   } catch (err) {
     return NextResponse.json(
       {
+        ok: false,
+        db: "disconnected",
         status: "error",
         app: "ok",
-        database: "unreachable",
         message:
           err instanceof Error
             ? err.message

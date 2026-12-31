@@ -19,7 +19,7 @@ function getDateAfterDaysInHoChiMinh(daysAhead: number): string {
   return `${y}-${m}-${d}`;
 }
 
-test.describe("BillRadar Core Flow E2E", () => {
+test.describe("TingVí Core Flow E2E", () => {
   test("chưa đăng nhập truy cập / sẽ chuyển hướng sang /login và /api/health hoạt động", async ({
     page,
     request,
@@ -31,9 +31,9 @@ test.describe("BillRadar Core Flow E2E", () => {
 
     await page.goto("/");
     await expect(page).toHaveURL(/\/login/);
-    await expect(page.getByRole("heading", { name: "BillRadar" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "TingVí" })).toBeVisible();
     await expect(
-      page.getByRole("button", { name: /Tiếp tục với Google/i })
+      page.getByRole("button", { name: /Đăng nhập nhanh với Google/i })
     ).toBeVisible();
   });
 
@@ -57,23 +57,33 @@ test.describe("BillRadar Core Flow E2E", () => {
     await page.locator("#login-password").fill(password!);
     await page.getByRole("button", { name: "Đăng nhập" }).click();
     await expect(page).toHaveURL(/\/$/);
+
+    // Đóng Onboarding Wizard nếu lần đầu mở trình duyệt sạch
+    const skipOnboarding = page.getByRole("button", { name: "Bỏ qua" });
+    if (await skipOnboarding.isVisible({ timeout: 3000 }).catch(() => false)) {
+      await skipOnboarding.click();
+    }
+
     await expect(page.getByRole("heading", { name: "Radar" })).toBeVisible();
 
-    // 2. Mở modal thêm nhanh và tạo gói Trial còn 2 ngày
+    // 2. Mở modal thêm nhanh 5 giây và tạo gói Trial còn 2 ngày
     await page
       .getByRole("button", { name: /Thêm nhanh|Thêm/i })
       .first()
       .click();
 
     await expect(
-      page.getByRole("heading", { name: "Thêm khoản chi định kỳ" })
+      page.getByRole("heading", { name: /Thêm khoản chi/i })
     ).toBeVisible();
 
-    await page.getByRole("button", { name: "Dùng thử (Trial)" }).click();
     await page.locator("#item-name").fill(uniqueTrialName);
-    await page.locator("#item-category").fill("Học tập & Công việc");
     await page.locator("#item-amount").fill("500000");
+    await page.getByRole("button", { name: "Dùng thử", exact: true }).click();
     await page.locator("#item-due-date").fill(dueInTwoDays);
+
+    // Mở mục Tùy chọn nâng cao để nhập nguồn tiền & link hủy
+    await page.getByRole("button", { name: /Tùy chọn nâng cao/i }).click();
+    await page.locator("#item-category").fill("Học tập & Công việc");
     await page.locator("#item-payment-source").fill("Visa MB");
     await page.locator("#item-cancel-url").fill("https://cursor.com/settings");
 
@@ -88,27 +98,27 @@ test.describe("BillRadar Core Flow E2E", () => {
       .filter({ hasText: uniqueTrialName });
 
     await expect(trialCard).toBeVisible();
-    await expect(trialCard.getByText("Free Trial")).toBeVisible();
+    await expect(trialCard.getByText("Trial", { exact: true })).toBeVisible();
     await expect(trialCard.getByText("Còn 2 ngày")).toBeVisible();
-    await expect(trialCard.getByText(/Trừ qua Visa MB/i)).toBeVisible();
     await expect(
-      trialCard.getByRole("link", { name: /Mở link hủy/i })
+      trialCard.getByRole("link", { name: /Hủy gói/i })
     ).toBeVisible();
 
-    // 4. Đánh dấu Đã hủy trực tiếp từ thẻ Trial trên Radar
-    await trialCard.getByRole("button", { name: /Đánh dấu đã hủy/i }).click();
+    // 4. Mở menu `...` của thẻ Trial và chọn Đánh dấu đã hủy
+    await trialCard
+      .getByRole("button", { name: "Tùy chọn khoản chi" })
+      .click();
+    await page.getByRole("menuitem", { name: "Đánh dấu đã hủy" }).click();
 
-    // 5. Xác nhận gói Trial biến mất khỏi nhóm Khẩn cấp trên Radar
-    await expect(
-      page.getByText(uniqueTrialName)
-    ).toHaveCount(0);
+    // 5. Xác nhận gói Trial biến mất khỏi Radar
+    await expect(page.getByText(uniqueTrialName)).toHaveCount(0);
 
     // 6. Kiểm tra trên trang /items (bộ lọc mặc định "Hoạt động") cũng không còn xuất hiện
     await page.goto("/items");
     await expect(page.getByRole("heading", { name: "Khoản chi" })).toBeVisible();
     await expect(page.getByText(uniqueTrialName)).toHaveCount(0);
 
-    // 7. Chuyển bộ lọc sang "Tất cả" để xác nhận trạng thái là "Đã hủy" và dọn dẹp dữ liệu test
+    // 7. Chuyển bộ lọc sang "Tất cả" để xác nhận trạng thái Đã hủy và dọn dẹp dữ liệu test
     await page.getByRole("button", { name: "Tất cả" }).last().click();
     const cancelledCard = page
       .locator('[data-slot="card"]')
@@ -116,7 +126,6 @@ test.describe("BillRadar Core Flow E2E", () => {
     await expect(cancelledCard).toBeVisible();
     await expect(cancelledCard.getByText("Đã hủy")).toBeVisible();
 
-    // Dọn dẹp bản ghi E2E test để giữ sạch DB
     page.once("dialog", (dialog) => dialog.accept());
     await cancelledCard
       .getByRole("button", { name: "Tùy chọn khoản chi" })

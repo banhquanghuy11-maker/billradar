@@ -105,94 +105,116 @@ export function PayItemDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <CheckCircle2 className="size-5 text-primary" />
-            <span>Xác nhận đã đóng tiền</span>
-          </DialogTitle>
-          <DialogDescription>
-            Ghi nhận thanh toán cho <strong>{item.name}</strong> và tự động
-            tịnh tiến lịch sang kỳ tiếp theo.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="flex items-center justify-between rounded-lg border bg-muted/40 px-3 py-2.5 text-xs">
-          <div>
-            <p className="text-muted-foreground">Kỳ hiện tại</p>
-            <p className="font-semibold">
-              {formatDisplayDate(item.next_due_date)}
-            </p>
-          </div>
-          <ArrowRight className="size-4 text-muted-foreground" />
-          <div className="text-right">
-            <p className="text-muted-foreground">Kỳ tiếp theo</p>
-            <p className="font-semibold text-primary">
-              {formatDisplayDate(nextDuePreview)}
-            </p>
-          </div>
+      <DialogContent className="p-0 pb-0 md:p-0 md:max-w-md overflow-hidden">
+        <div className="shrink-0 px-4 pt-1 pb-2 pr-12 md:px-6 md:pt-5">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-lg font-black">
+              <CheckCircle2 className="size-5 text-primary" />
+              <span>
+                {item.group_id
+                  ? "Chốt hoàn tất cả kỳ"
+                  : "Xác nhận đã đóng tiền"}
+              </span>
+            </DialogTitle>
+            <DialogDescription className="text-xs font-semibold">
+              {item.group_id
+                ? `Ghi nhận đã hoàn tất kỳ này cho khoản "${item.name}" (${item.group_name ?? "Nhóm chung"}) và đẩy lịch sang chu kỳ tiếp theo đồng bộ cho cả nhóm.`
+                : `Ghi nhận thanh toán cho "${item.name}" và tự động tịnh tiến lịch sang kỳ tiếp theo.`}
+            </DialogDescription>
+          </DialogHeader>
         </div>
 
-        {errorMessage && (
-          <Alert variant="destructive">
-            <AlertCircle className="size-4" />
-            <AlertDescription>{errorMessage}</AlertDescription>
-          </Alert>
-        )}
+        <form
+          onSubmit={handleConfirmPay}
+          className="flex min-h-0 flex-1 flex-col overflow-hidden"
+        >
+          <div className="flex-1 overflow-y-auto overscroll-y-contain space-y-4 px-4 pb-4 md:px-6">
+            <div className="flex items-center justify-between rounded-2xl border-2 bg-muted/40 px-3.5 py-2.5 text-xs">
+              <div>
+                <p className="font-semibold text-muted-foreground">Kỳ hiện tại</p>
+                <p className="font-black tabular-nums">
+                  {formatDisplayDate(item.next_due_date)}
+                </p>
+              </div>
+              <ArrowRight className="size-4 text-muted-foreground" />
+              <div className="text-right">
+                <p className="font-semibold text-muted-foreground">Kỳ tiếp theo</p>
+                <p className="font-black text-primary tabular-nums">
+                  {formatDisplayDate(nextDuePreview)}
+                </p>
+              </div>
+            </div>
 
-        <form onSubmit={handleConfirmPay} className="space-y-4">
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <Label htmlFor="pay-amount">Số tiền thực tế kỳ này (VNĐ)</Label>
-              {item.is_variable_amount && (
-                <Badge variant="secondary" className="text-[11px]">
-                  Hóa đơn biến động
-                </Badge>
+            {errorMessage && (
+              <Alert variant="destructive" className="rounded-2xl border-2">
+                <AlertCircle className="size-4" />
+                <AlertDescription>{errorMessage}</AlertDescription>
+              </Alert>
+            )}
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="pay-amount" className="font-extrabold">
+                  Số tiền thực tế kỳ này (VNĐ)
+                </Label>
+                {item.is_variable_amount && (
+                  <Badge variant="secondary" className="rounded-full text-[11px] font-bold">
+                    Hóa đơn biến động
+                  </Badge>
+                )}
+              </div>
+              <Input
+                id="pay-amount"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                step={1000}
+                value={paidAmount}
+                onChange={(e) => setPaidAmount(e.target.value)}
+                className="text-base font-extrabold tabular-nums"
+                required
+              />
+              {item.split_count > 1 && (
+                <p className="text-xs font-semibold text-muted-foreground">
+                  Chia {item.split_count} người — Phần cá nhân ghi nhận:{" "}
+                  <strong className="font-black text-foreground tabular-nums whitespace-nowrap">
+                    {formatVND(mySharePreview)}
+                  </strong>
+                </p>
               )}
             </div>
-            <Input
-              id="pay-amount"
-              type="number"
-              inputMode="numeric"
-              min={0}
-              step={1000}
-              value={paidAmount}
-              onChange={(e) => setPaidAmount(e.target.value)}
-              required
-            />
-            {item.split_count > 1 && (
-              <p className="text-xs text-muted-foreground">
-                Chia {item.split_count} người — Phần cá nhân ghi nhận:{" "}
-                <strong className="text-foreground">
-                  {formatVND(mySharePreview)}
-                </strong>
-              </p>
-            )}
+
+            <div className="space-y-1.5">
+              <Label htmlFor="pay-note" className="font-extrabold">
+                Ghi chú kỳ này (tùy chọn)
+              </Label>
+              <Textarea
+                id="pay-note"
+                rows={2}
+                placeholder="VD: Chỉ số điện 120 kWh, đã chuyển khoản chủ trọ..."
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </div>
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="pay-note">Ghi chú kỳ này (tùy chọn)</Label>
-            <Textarea
-              id="pay-note"
-              rows={2}
-              placeholder="VD: Chỉ số điện 120 kWh, đã chuyển khoản chủ trọ..."
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            />
-          </div>
-
-          <DialogFooter>
+          <DialogFooter className="sticky bottom-0 z-10 border-t-2 bg-popover/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-sm md:px-6 md:py-4">
             <Button
               type="button"
               variant="outline"
               onClick={() => onOpenChange(false)}
               disabled={submitting}
+              className="w-full sm:w-auto"
             >
               Hủy
             </Button>
-            <Button type="submit" disabled={submitting}>
+            <Button
+              type="submit"
+              disabled={submitting}
+              className="w-full sm:w-auto"
+            >
               {submitting && <Loader2 className="size-4 animate-spin" />}
-              Xác nhận đã đóng
+              {item.group_id ? "Chốt hoàn tất cả kỳ" : "Xác nhận đã đóng"}
             </Button>
           </DialogFooter>
         </form>

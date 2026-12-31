@@ -1,12 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { Be_Vietnam_Pro, Geist_Mono } from "next/font/google";
+import { Geist_Mono, Nunito } from "next/font/google";
+import { OfflineBanner } from "@/components/pwa/offline-banner";
 import { PwaRegister } from "@/components/pwa/pwa-register";
 import "./globals.css";
 
-const beVietnamPro = Be_Vietnam_Pro({
-  variable: "--font-be-vietnam",
+const nunito = Nunito({
+  variable: "--font-nunito",
   subsets: ["latin", "vietnamese"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["500", "600", "700", "800", "900"],
   display: "swap",
 });
 
@@ -16,18 +17,60 @@ const geistMono = Geist_Mono({
   display: "swap",
 });
 
+function resolveMetadataBase(): URL {
+  const candidate =
+    process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim()
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim()}`
+      : null) ||
+    (process.env.VERCEL_URL?.trim()
+      ? `https://${process.env.VERCEL_URL.trim()}`
+      : null) ||
+    process.env.NEXT_PUBLIC_APP_URL?.trim() ||
+    "http://localhost:3000";
+
+  const normalized = /^https?:\/\//i.test(candidate)
+    ? candidate
+    : `https://${candidate}`;
+
+  try {
+    return new URL(normalized);
+  } catch {
+    return new URL("http://localhost:3000");
+  }
+}
+
+const SITE_TITLE = "TingVí — Nhắc kịp hạn, ví luôn an toàn";
+const SITE_DESCRIPTION =
+  "Quản lý hóa đơn định kỳ, chặn gói dùng thử quên hủy và chia bill VietQR 1 chạm gửi thẳng Zalo.";
+
 export const metadata: Metadata = {
+  metadataBase: resolveMetadataBase(),
   title: {
-    default: "BillRadar — Radar Tiền Định Kỳ & Gia Hạn",
-    template: "%s | BillRadar",
+    default: SITE_TITLE,
+    template: "%s | TingVí",
   },
-  description:
-    "Quản lý tiền trọ, điện nước, gói đăng ký chung và chặn trừ tiền oan từ các gói dùng thử dành cho sinh viên và người trẻ.",
+  description: SITE_DESCRIPTION,
+  openGraph: {
+    type: "website",
+    locale: "vi_VN",
+    siteName: "TingVí",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "BillRadar",
+    title: "TingVí",
+  },
+  formatDetection: {
+    telephone: false,
   },
   icons: {
     icon: [
@@ -43,8 +86,16 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#059669",
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#FFFDF9" },
+    { media: "(prefers-color-scheme: dark)", color: "#0F172A" },
+  ],
 };
+
+// Script nhỏ chạy đồng bộ trước paint đầu tiên để chống chớp sáng trắng (FOUC) khi dùng Dark Mode
+const THEME_INIT_SCRIPT = `(function(){try{var k='tingvi_theme';var m=localStorage.getItem(k)||'system';var d=m==='dark'||(m==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var el=document.documentElement;el.classList.toggle('dark',d);el.style.colorScheme=d?'dark':'light';}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -52,11 +103,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="vi">
+    <html lang="vi" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body
-        className={`${beVietnamPro.variable} ${geistMono.variable} min-h-dvh antialiased`}
+        className={`${nunito.variable} ${geistMono.variable} min-h-[100dvh] overflow-x-hidden antialiased`}
       >
         <PwaRegister />
+        <OfflineBanner />
         {children}
       </body>
     </html>
