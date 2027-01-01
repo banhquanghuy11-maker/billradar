@@ -25,6 +25,11 @@
 # misc
 .DS_Store
 *.pem
+*.exe
+*.msi
+*.winmd
+*.zip
+tingvi-code.txt
 
 # debug
 npm-debug.log*

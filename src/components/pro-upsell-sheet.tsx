@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Check, Crown } from "lucide-react";
 import type { ProEntitlementFeature } from "@/src/lib/pro-entitlements";
 import { getLowestProPriceShortLabel } from "@/src/lib/pro-plans";
+import type { ProFeatureKey } from "@/src/lib/subscription";
 import { TingViMascot } from "@/components/brand/tingvi-mascot";
 import {
   Dialog,
@@ -14,8 +15,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
+export type UnifiedProUpsellFeature =
+  | ProEntitlementFeature
+  | ProFeatureKey;
+
 const UPSELL_COPY: Record<
-  ProEntitlementFeature,
+  UnifiedProUpsellFeature,
   { title: string; subtitle: string }
 > = {
   wallets: {
@@ -46,30 +51,61 @@ const UPSELL_COPY: Record<
     subtitle:
       "Lưu và chia sẻ thẻ tổng kết Vàng Hoàng Gia & Đêm Sao Pastel với TingVí Pro.",
   },
+  calendar_sync: {
+    title: "Đồng bộ Lịch điện thoại 1 chạm",
+    subtitle:
+      "Đưa toàn bộ lịch hóa đơn vào Lịch iPhone & Google Calendar để điện thoại tự nhắc đúng giờ.",
+  },
+  unlimited_groups: {
+    title: "Tạo nhóm chung không giới hạn",
+    subtitle:
+      "Chia tiền phòng trọ, điện nước và các gói đăng ký cùng nhiều nhóm bạn mà không lo giới hạn.",
+  },
+  recap_csv: {
+    title: "Tổng kết tháng & Xuất bảng Excel",
+    subtitle:
+      "Xem thống kê chi tiết cuối tháng và tải ngay bảng Excel đầy đủ không lỗi dấu tiếng Việt.",
+  },
+  sinking_quick_add: {
+    title: "Tiết kiệm dài kỳ thông minh",
+    subtitle:
+      "Để dành dần mỗi tháng cho các khoản đóng theo quý / năm để tới hạn không bị hụt ví.",
+  },
+  pro_badge: {
+    title: "Sở hữu Huy hiệu TingVí Pro 👑",
+    subtitle:
+      "Mở khóa toàn bộ đặc quyền VIP, nhân đôi Xu nuôi Bé Ví và tạo không giới hạn mọi danh mục.",
+  },
+};
+
+const DEFAULT_UPSELL_COPY = {
+  title: "Mở khóa toàn bộ TingVí Pro!",
+  subtitle:
+    "Trải nghiệm không giới hạn Ví, Ống heo, Đồng bộ Lịch & nhân đôi Xu nuôi Bé Ví mỗi ngày.",
 };
 
 const TOP_PRO_PERKS = [
-  "Không giới hạn Ví tiền, Ống heo & Hũ chi tiêu",
-  "Nhân đôi Xu nuôi Bé Ví mỗi ngày + Tặng 2 khiên/tháng",
-  "Mở khóa Bộ Hoàng gia, Khung ảnh VIP & Xuất Excel 1 chạm",
+  "Không giới hạn Ví tiền, Ống heo, Hũ chi tiêu & Nhóm chung",
+  "Đồng bộ Lịch điện thoại 1 chạm & Xuất bảng Excel chuẩn tiếng Việt",
+  "Nhân đôi Xu nuôi Bé Ví + Tặng 2 khiên/tháng + Bộ Hoàng gia VIP",
 ];
 
 interface ProUpsellSheetProps {
   open: boolean;
-  feature: ProEntitlementFeature | null;
+  feature: UnifiedProUpsellFeature | null;
   onOpenChange: (open: boolean) => void;
 }
 
 /**
- * Hộp thoại "Chặn mềm" Chibi Cute — Bottom Sheet trên Mobile, Modal bo tròn trên Desktop.
+ * Hộp thoại mời nâng cấp TingVí Pro duy nhất toàn app (phong cách Chibi Cute VIP).
+ * Giá tự động đọc từ `src/lib/pro-plans.ts` ("Chỉ từ 2k").
  */
 export function ProUpsellSheet({
   open,
   feature,
   onOpenChange,
 }: ProUpsellSheetProps) {
-  const copy =
-    (feature && UPSELL_COPY[feature]) || UPSELL_COPY.piggy;
+  const copy = (feature && UPSELL_COPY[feature]) || DEFAULT_UPSELL_COPY;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

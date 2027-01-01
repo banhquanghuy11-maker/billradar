@@ -3,8 +3,10 @@
 import * as React from "react";
 import type { ProEntitlementFeature } from "@/src/lib/pro-entitlements";
 import type { ProFeatureKey } from "@/src/lib/subscription";
-import { ProUpsellSheet } from "@/src/components/pro-upsell-sheet";
-import { ProUpgradeDialog } from "./pro-upgrade-dialog";
+import {
+  ProUpsellSheet,
+  type UnifiedProUpsellFeature,
+} from "@/src/components/pro-upsell-sheet";
 
 export interface ProContextValue {
   isPro: boolean;
@@ -52,12 +54,9 @@ export function ProProvider({
   const [proExpiresAt, setProExpiresAt] = React.useState<string | null>(
     initialProExpiresAt
   );
-  const [upgradeOpen, setUpgradeOpen] = React.useState(false);
-  const [highlightFeature, setHighlightFeature] =
-    React.useState<ProFeatureKey | null>(null);
   const [upsellOpen, setUpsellOpen] = React.useState(false);
   const [upsellFeature, setUpsellFeature] =
-    React.useState<ProEntitlementFeature | null>(null);
+    React.useState<UnifiedProUpsellFeature | null>(null);
 
   React.useEffect(() => {
     setIsPro(initialIsPro);
@@ -67,8 +66,8 @@ export function ProProvider({
 
   const openUpgradeModal = React.useCallback(
     (feature: ProFeatureKey | null = null) => {
-      setHighlightFeature(feature);
-      setUpgradeOpen(true);
+      setUpsellFeature(feature);
+      setUpsellOpen(true);
     },
     []
   );
@@ -102,16 +101,19 @@ export function ProProvider({
     }
   }, [isPro, proExpiresAt]);
 
-  // Hỗ trợ mở Modal nâng cấp qua CustomEvent nếu cần
+  // Hỗ trợ mở hộp thoại nâng cấp Pro duy nhất qua CustomEvent
   React.useEffect(() => {
     const handleOpen = (event: Event) => {
-      const custom = event as CustomEvent<{ feature?: ProFeatureKey | null }>;
-      openUpgradeModal(custom.detail?.feature ?? null);
+      const custom = event as CustomEvent<{
+        feature?: UnifiedProUpsellFeature | null;
+      }>;
+      setUpsellFeature(custom.detail?.feature ?? null);
+      setUpsellOpen(true);
     };
     window.addEventListener("tingvi:open-pro-upgrade", handleOpen);
     return () =>
       window.removeEventListener("tingvi:open-pro-upgrade", handleOpen);
-  }, [openUpgradeModal]);
+  }, []);
 
   const value = React.useMemo<ProContextValue>(
     () => ({
@@ -137,15 +139,6 @@ export function ProProvider({
   return (
     <ProContext.Provider value={value}>
       {children}
-      <ProUpgradeDialog
-        open={upgradeOpen}
-        onOpenChange={setUpgradeOpen}
-        highlightFeature={highlightFeature}
-        isPro={isPro}
-        isAdmin={isAdmin}
-        proExpiresAt={proExpiresAt}
-        onRefreshProStatus={refreshProStatus}
-      />
       <ProUpsellSheet
         open={upsellOpen}
         feature={upsellFeature}
