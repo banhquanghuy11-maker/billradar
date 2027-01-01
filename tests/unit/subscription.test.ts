@@ -21,12 +21,16 @@ describe("src/lib/subscription.ts & payment-config.ts — Gói TingVí Pro & Vie
     }
   });
 
-  it("định nghĩa đúng 2 gói ưu đãi ra mắt 5.000đ (30 ngày) và 10.000đ (365 ngày)", () => {
-    expect(PRO_PLANS.pro_month.price).toBe(5_000);
+  it("định nghĩa đúng 3 gói VIP: Tháng (19k), Năm (119k) và Trọn đời (249k)", () => {
+    expect(PRO_PLANS.pro_month.price).toBe(19_000);
     expect(PRO_PLANS.pro_month.durationDays).toBe(30);
-    expect(PRO_PLANS.pro_year.price).toBe(10_000);
+    expect(PRO_PLANS.pro_year.price).toBe(119_000);
+    expect(PRO_PLANS.pro_year.originalPrice).toBe(228_000);
     expect(PRO_PLANS.pro_year.durationDays).toBe(365);
-    expect(PRO_PLANS.pro_year.badge).toContain("5k");
+    expect(PRO_PLANS.pro_year.badge).toContain("48%");
+    expect(PRO_PLANS.pro_lifetime.price).toBe(249_000);
+    expect(PRO_PLANS.pro_lifetime.durationDays).toBe(36_500);
+    expect(PRO_PLANS.pro_lifetime.badge).toContain("VIP");
   });
 
   it("isUserPro trả về true cho Admin trong ADMIN_EMAIL ngay cả khi profile là free", () => {

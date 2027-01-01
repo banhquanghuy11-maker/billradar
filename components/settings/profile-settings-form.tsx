@@ -14,6 +14,7 @@ import {
   ChevronRight,
   Clock,
   Compass,
+  Crown,
   EyeOff,
   FileSpreadsheet,
   FileText,
@@ -566,6 +567,29 @@ export function ProfileSettingsForm({
 
   return (
     <div className="space-y-4">
+      {/* 0. THẺ LỐI TẮT TINGVÍ PRO VIP */}
+      <Link
+        href="/pro"
+        className="group relative flex items-center justify-between gap-3 overflow-hidden rounded-3xl border-2 border-amber-300 bg-gradient-to-r from-[#FEF3C7] via-[#FFF8E1] to-[#E8FBF3] px-4 py-3.5 shadow-[0_4px_0_0_rgba(245,158,11,0.16)] transition-transform active:scale-[0.99] dark:border-amber-800 dark:from-[#342613] dark:via-[#221E18] dark:to-[#132B23]"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-300 to-orange-400 text-amber-950 shadow-xs">
+            <Crown className="size-5" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-black text-amber-950 dark:text-amber-100">
+              {isPro ? "Thẻ thành viên TingVí Pro 👑" : "Nâng cấp TingVí Pro 👑"}
+            </p>
+            <p className="truncate text-xs font-bold text-amber-800/85 dark:text-amber-200/80">
+              {isPro
+                ? "Xem hạn dùng, gia hạn & nhập mã ưu đãi"
+                : "x2 Xu nuôi Bé Ví, không giới hạn Ví & Ống heo"}
+            </p>
+          </div>
+        </div>
+        <ChevronRight className="size-5 shrink-0 text-amber-700 transition-transform group-hover:translate-x-0.5 dark:text-amber-300" />
+      </Link>
+
       {/* 1. MÀU NỀN */}
       <Card>
         <CardHeader className="pb-2">

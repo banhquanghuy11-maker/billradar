@@ -1,28 +1,27 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
+import {
+  formatProOrderRow,
+  lookupAndValidateVoucherForUser,
+} from "@/lib/pro/voucher-server";
 import {
   checkUserAndIpRateLimit,
   RATE_LIMIT_MESSAGE_VI,
 } from "@/lib/security/rate-limit";
 import {
-  buildProPaymentVietQRUrl,
   generateProTransferCode,
   getProPaymentConfig,
 } from "@/src/lib/payment-config";
-import {
-  getProPlan,
-  isValidProPlanCode,
-  normalizeProOrderStatus,
-  type ProOrderDTO,
-} from "@/src/lib/subscription";
+import { getProPlanByType } from "@/src/lib/pro-plans";
+import type { Database } from "@/types/database";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const CREATE_ORDER_LIMIT = 8;
-const CREATE_ORDER_WINDOW_MS = 15 * 60 * 1000; // 15 phút
-const REUSE_PENDING_WINDOW_MS = 30 * 60 * 1000; // 30 phút
+const CREATE_ORDER_LIMIT = 10;
+const CREATE_ORDER_WINDOW_MS = 15 * 60 * 1000;
+const REUSE_PENDING_WINDOW_MS = 15 * 60 * 1000;
 
 export async function POST(request: Request) {
   try {
@@ -60,9 +59,13 @@ export async function POST(request: Request) {
       );
     }
 
-    let rawBody: { planCode?: unknown };
+    let rawBody: {
+      plan_type?: unknown;
+      planCode?: unknown;
+      voucher_code?: unknown;
+    } = {};
     try {
-      rawBody = (await request.json()) as { planCode?: unknown };
+      rawBody = (await request.json()) as typeof rawBody;
     } catch {
       return NextResponse.json(
         { error: "Dữ liệu yêu cầu không hợp lệ." },
@@ -70,57 +73,85 @@ export async function POST(request: Request) {
       );
     }
 
-    if (!isValidProPlanCode(rawBody.planCode)) {
+    // Chấp nhận cả plan_type mới (monthly/yearly/lifetime) lẫn planCode cũ (pro_month/pro_year)
+    const plan =
+      getProPlanByType(rawBody.plan_type) ?? getProPlanByType(rawBody.planCode);
+
+    if (!plan) {
       return NextResponse.json(
-        { error: "Gói nâng cấp không hợp lệ. Chỉ hỗ trợ pro_month hoặc pro_year." },
+        { error: "Gói nâng cấp không hợp lệ." },
         { status: 400 }
       );
     }
 
-    const plan = getProPlan(rawBody.planCode)!;
     const admin = createAdminClient();
     const paymentConfig = getProPaymentConfig();
+
+    let originalAmount = plan.price;
+    let discountAmount = 0;
+    let finalAmount = plan.price;
+    let appliedVoucherCode: string | null = null;
+
+    if (
+      typeof rawBody.voucher_code === "string" &&
+      rawBody.voucher_code.trim().length > 0
+    ) {
+      const check = await lookupAndValidateVoucherForUser(
+        admin,
+        user.id,
+        rawBody.voucher_code,
+        plan.price
+      );
+
+      if (!check.valid || !check.voucher || !check.pricing) {
+        return NextResponse.json({ error: check.message }, { status: 400 });
+      }
+
+      if (check.pricing.isFreeActivation) {
+        return NextResponse.json(
+          {
+            code: "FREE_ACTIVATION_AVAILABLE",
+            error:
+              "Mã ưu đãi này miễn phí 100%! Hãy bấm nút Kích hoạt miễn phí ngay nhé.",
+          },
+          { status: 400 }
+        );
+      }
+
+      originalAmount = check.pricing.originalAmount;
+      discountAmount = check.pricing.discountAmount;
+      finalAmount = check.pricing.finalAmount;
+      appliedVoucherCode = check.voucher.code;
+    }
+
     const cutoffIso = new Date(
       Date.now() - REUSE_PENDING_WINDOW_MS
     ).toISOString();
 
-    // Tái sử dụng đơn pending cùng gói trong 30 phút gần nhất để tránh tạo rác
-    const { data: existingPending } = await admin
+    // Tái sử dụng đơn pending khớp đúng gói, số tiền và mã ưu đãi trong 15 phút gần nhất
+    const { data: recentPendings } = await admin
       .from("pro_orders")
       .select("*")
       .eq("user_id", user.id)
-      .eq("plan_code", plan.code)
       .eq("status", "pending")
+      .eq("amount", finalAmount)
       .gte("created_at", cutoffIso)
       .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+      .limit(5);
+
+    const existingPending = (recentPendings ?? []).find((row) => {
+      const rowType = row.plan_type ?? row.plan_code;
+      const matchesPlan =
+        rowType === plan.type || rowType === plan.legacyCode;
+      const matchesVoucher =
+        (row.voucher_code ?? null) === appliedVoucherCode;
+      return matchesPlan && matchesVoucher;
+    });
 
     if (existingPending) {
-      const amount = Number(existingPending.amount);
-      const orderDto: ProOrderDTO = {
-        id: existingPending.id,
-        user_id: existingPending.user_id,
-        plan_code: plan.code,
-        plan_name: plan.name,
-        amount,
-        transfer_code: existingPending.transfer_code,
-        status: normalizeProOrderStatus(existingPending.status),
-        user_note: existingPending.user_note,
-        admin_note: existingPending.admin_note,
-        approved_at: existingPending.approved_at,
-        created_at: existingPending.created_at,
-        updated_at: existingPending.updated_at,
-        qr_url: buildProPaymentVietQRUrl({
-          amount,
-          transferCode: existingPending.transfer_code,
-          config: paymentConfig,
-        }),
-      };
-
       return NextResponse.json({
         reused: true,
-        order: orderDto,
+        order: formatProOrderRow(existingPending, paymentConfig),
         paymentAccount: {
           bankId: paymentConfig.BANK_ID,
           bankName: paymentConfig.BANK_NAME,
@@ -130,7 +161,7 @@ export async function POST(request: Request) {
       });
     }
 
-    // Sinh mã nội dung chuyển khoản duy nhất: "TINGVI PRO XXXXXX"
+    // Sinh mã nội dung chuyển khoản chuẩn webhook VCB: "TINGVI PRO XXXXXX"
     let transferCode = generateProTransferCode();
     for (let attempt = 0; attempt < 10; attempt += 1) {
       const { data: conflict } = await admin
@@ -143,17 +174,42 @@ export async function POST(request: Request) {
       transferCode = generateProTransferCode();
     }
 
-    const { data: created, error: insertError } = await admin
-      .from("pro_orders")
-      .insert({
+    const insertPayload: Database["public"]["Tables"]["pro_orders"]["Insert"] =
+      {
         user_id: user.id,
-        plan_code: plan.code,
-        amount: plan.price,
+        plan_code: plan.legacyCode,
+        plan_type: plan.type,
+        original_amount: originalAmount,
+        discount_amount: discountAmount,
+        voucher_code: appliedVoucherCode,
+        amount: finalAmount,
         transfer_code: transferCode,
         status: "pending",
-      })
+      };
+
+    let { data: created, error: insertError } = await admin
+      .from("pro_orders")
+      .insert(insertPayload)
       .select("*")
       .single();
+
+    // Dự phòng an toàn nếu cột plan_code cũ có ràng buộc CHECK chỉ cho pro_month/pro_year
+    if (
+      insertError &&
+      plan.type === "lifetime" &&
+      /check constraint|plan_code/i.test(insertError.message)
+    ) {
+      const retry = await admin
+        .from("pro_orders")
+        .insert({
+          ...insertPayload,
+          plan_code: "pro_year",
+        })
+        .select("*")
+        .single();
+      created = retry.data;
+      insertError = retry.error;
+    }
 
     if (insertError || !created) {
       console.error("[POST /api/pro/orders] Insert error:", insertError);
@@ -167,30 +223,10 @@ export async function POST(request: Request) {
       );
     }
 
-    const orderDto: ProOrderDTO = {
-      id: created.id,
-      user_id: created.user_id,
-      plan_code: plan.code,
-      plan_name: plan.name,
-      amount: Number(created.amount),
-      transfer_code: created.transfer_code,
-      status: normalizeProOrderStatus(created.status),
-      user_note: created.user_note,
-      admin_note: created.admin_note,
-      approved_at: created.approved_at,
-      created_at: created.created_at,
-      updated_at: created.updated_at,
-      qr_url: buildProPaymentVietQRUrl({
-        amount: Number(created.amount),
-        transferCode: created.transfer_code,
-        config: paymentConfig,
-      }),
-    };
-
     return NextResponse.json(
       {
         reused: false,
-        order: orderDto,
+        order: formatProOrderRow(created, paymentConfig),
         paymentAccount: {
           bankId: paymentConfig.BANK_ID,
           bankName: paymentConfig.BANK_NAME,

@@ -127,8 +127,7 @@ export function AppShell({ user, children }: AppShellProps) {
 function AppShellInner({ user, children }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { isPro, isAdmin: proIsAdmin, proExpiresAt, openUpgradeModal } =
-    usePro();
+  const { isPro, isAdmin: proIsAdmin, proExpiresAt } = usePro();
   const { tingCoins, openWardrobe } = useMascot();
 
   const [signingOut, setSigningOut] = React.useState(false);
@@ -295,9 +294,8 @@ function AppShellInner({ user, children }: AppShellProps) {
   }
 
   const proCrownButton = (
-    <button
-      type="button"
-      onClick={() => openUpgradeModal(null)}
+    <Link
+      href="/pro"
       aria-label={isPro ? "Gói TingVí Pro của bạn" : "Nâng cấp TingVí Pro"}
       className={cn(
         "inline-flex h-9 shrink-0 items-center justify-center gap-1 rounded-full border-2 border-b-3 px-2.5 text-xs font-black transition-all active:scale-95 cursor-pointer",
@@ -313,7 +311,7 @@ function AppShellInner({ user, children }: AppShellProps) {
         )}
       />
       <span className="whitespace-nowrap">{isPro ? "PRO" : "Pro"}</span>
-    </button>
+    </Link>
   );
 
   // Menu tài khoản thuần React (ổn định 100%, không dùng portal dropdown dễ lỗi trên mobile)
@@ -426,7 +424,7 @@ function AppShellInner({ user, children }: AppShellProps) {
             role="menuitem"
             onClick={() => {
               setAccountMenuOpen(false);
-              openUpgradeModal(null);
+              router.push("/pro");
             }}
             className="flex min-h-10 w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-sm font-extrabold text-amber-700 transition-colors hover:bg-amber-50 active:scale-[0.98] cursor-pointer dark:text-amber-300 dark:hover:bg-amber-950/40"
           >
@@ -436,7 +434,7 @@ function AppShellInner({ user, children }: AppShellProps) {
             </span>
             {!isPro && (
               <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-black text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                Từ 5k
+                VIP
               </span>
             )}
           </button>

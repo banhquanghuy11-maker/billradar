@@ -7,7 +7,8 @@ import {
   verifyAdminOrderToken,
 } from "@/src/lib/admin-action-token";
 import { formatVND } from "@/src/lib/billing-date";
-import { getProPlan, PRO_ORDER_STATUS_LABELS, normalizeProOrderStatus } from "@/src/lib/subscription";
+import { resolveOrderPlan } from "@/src/lib/pro-plans";
+import { PRO_ORDER_STATUS_LABELS, normalizeProOrderStatus } from "@/src/lib/subscription";
 import { uuidSchema } from "@/src/lib/validators";
 import { TingViLogo, TingViMascot } from "@/components/brand/tingvi-mascot";
 import { QuickActionCard } from "@/components/pro/quick-action-card";
@@ -149,7 +150,10 @@ export default async function ProQuickActionPage({
     profileRes.data?.full_name?.trim() ||
     "Người dùng TingVí";
 
-  const plan = getProPlan(order.plan_code);
+  const plan = resolveOrderPlan({
+    plan_type: order.plan_type,
+    plan_code: order.plan_code,
+  });
   const status = normalizeProOrderStatus(order.status);
   const isProcessed = status === "approved" || status === "rejected";
 

@@ -34,6 +34,7 @@ import { GroupIconBadge } from "@/components/groups/group-icon";
 import { useMascot } from "@/components/mascot/mascot-context";
 import { ProCrownBadge } from "@/components/pro/pro-badge";
 import { usePro } from "@/components/pro/pro-context";
+import { ProMemberCard } from "@/components/pro/pro-member-card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -405,23 +406,21 @@ export function ProfileView() {
                 {displayName}
               </h1>
               {effectiveIsPro ? (
-                <button
-                  type="button"
-                  onClick={() => openUpgradeModal("pro_badge")}
+                <Link
+                  href="/pro"
                   className="inline-flex items-center gap-1 cursor-pointer"
-                  title="Xem thông tin gói TingVí Pro"
+                  title="Xem Thẻ thành viên TingVí Pro"
                 >
                   <ProCrownBadge size="sm" />
-                </button>
+                </Link>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => openUpgradeModal("pro_badge")}
+                <Link
+                  href="/pro"
                   className="inline-flex items-center gap-1 rounded-full border-2 border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-black text-amber-800 hover:bg-amber-100 cursor-pointer dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
                 >
                   <Crown className="size-3 text-amber-500" />
-                  Lên Pro từ 5k
-                </button>
+                  Nâng cấp Pro
+                </Link>
               )}
               {profile.share_bank_in_groups && (
                 <Badge className="rounded-full bg-pink-100 text-pink-700 border border-pink-200 hover:bg-pink-100 text-[11px] font-extrabold gap-1 dark:bg-pink-950/60 dark:text-pink-300 dark:border-pink-800">
@@ -458,6 +457,16 @@ export function ProfileView() {
           </div>
         </CardContent>
       </Card>
+
+      {/* 1.4. THẺ THÀNH VIÊN PRO VIP (NẾU ĐÃ LÀ PRO) */}
+      {effectiveIsPro && (
+        <ProMemberCard
+          compact
+          displayName={displayName}
+          proExpiresAt={effectiveExpiresAt}
+          isAdmin={isAdmin}
+        />
+      )}
 
       {/* 1.5. TỦ ĐỒ BÉ VÍ CHIBI */}
       <Card className="border-rose-200/90 bg-gradient-to-r from-[#FFE4EC]/75 via-card to-[#FEF3C7]/60 dark:border-rose-900/60 dark:from-rose-950/35 dark:via-card dark:to-amber-950/20">

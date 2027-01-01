@@ -3,20 +3,14 @@ import { getEmailAppUrl } from "@/lib/app-url";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendProOrderAdminNotificationEmail } from "@/lib/notifications/email";
+import { formatProOrderRow } from "@/lib/pro/voucher-server";
 import {
   checkUserAndIpRateLimit,
   RATE_LIMIT_MESSAGE_VI,
 } from "@/lib/security/rate-limit";
 import { signAdminOrderToken } from "@/src/lib/admin-action-token";
-import {
-  buildProPaymentVietQRUrl,
-  getProPaymentConfig,
-} from "@/src/lib/payment-config";
-import {
-  getProPlan,
-  normalizeProOrderStatus,
-  type ProOrderDTO,
-} from "@/src/lib/subscription";
+import { getProPaymentConfig } from "@/src/lib/payment-config";
+import { resolveOrderPlan } from "@/src/lib/pro-plans";
 import { uuidSchema } from "@/src/lib/validators";
 
 export const runtime = "nodejs";
@@ -117,33 +111,17 @@ export async function POST(
       );
     }
 
-    const plan = getProPlan(order.plan_code);
+    const plan = resolveOrderPlan({
+      plan_type: order.plan_type,
+      plan_code: order.plan_code,
+    });
     const paymentConfig = getProPaymentConfig();
 
     if (order.status === "approved") {
-      const dto: ProOrderDTO = {
-        id: order.id,
-        user_id: order.user_id,
-        plan_code: plan?.code ?? "pro_year",
-        plan_name: plan?.name ?? order.plan_code,
-        amount: Number(order.amount),
-        transfer_code: order.transfer_code,
-        status: "approved",
-        user_note: order.user_note,
-        admin_note: order.admin_note,
-        approved_at: order.approved_at,
-        created_at: order.created_at,
-        updated_at: order.updated_at,
-        qr_url: buildProPaymentVietQRUrl({
-          amount: Number(order.amount),
-          transferCode: order.transfer_code,
-          config: paymentConfig,
-        }),
-      };
       return NextResponse.json({
         ok: true,
         alreadyApproved: true,
-        order: dto,
+        order: formatProOrderRow(order, paymentConfig),
         message: "Đơn của bạn đã được kích hoạt TingVí Pro rồi!",
       });
     }
@@ -153,6 +131,7 @@ export async function POST(
       .from("pro_orders")
       .update({
         status: "confirmed_by_user",
+        user_marked_paid_at: order.user_marked_paid_at ?? nowIso,
         user_note: userNote ?? order.user_note,
         updated_at: nowIso,
       })
@@ -210,7 +189,7 @@ export async function POST(
     // Gửi email thông báo cho Admin qua Gmail SMTP (không làm hỏng luồng nếu SMTP chưa cấu hình)
     const mailResult = await sendProOrderAdminNotificationEmail({
       orderId: updated.id,
-      planName: plan?.name ?? updated.plan_code,
+      planName: plan.name,
       amount: Number(updated.amount),
       transferCode: updated.transfer_code,
       buyerName,
@@ -226,32 +205,12 @@ export async function POST(
       );
     }
 
-    const orderDto: ProOrderDTO = {
-      id: updated.id,
-      user_id: updated.user_id,
-      plan_code: plan?.code ?? "pro_year",
-      plan_name: plan?.name ?? updated.plan_code,
-      amount: Number(updated.amount),
-      transfer_code: updated.transfer_code,
-      status: normalizeProOrderStatus(updated.status),
-      user_note: updated.user_note,
-      admin_note: updated.admin_note,
-      approved_at: updated.approved_at,
-      created_at: updated.created_at,
-      updated_at: updated.updated_at,
-      qr_url: buildProPaymentVietQRUrl({
-        amount: Number(updated.amount),
-        transferCode: updated.transfer_code,
-        config: paymentConfig,
-      }),
-    };
-
     return NextResponse.json({
       ok: true,
-      order: orderDto,
+      order: formatProOrderRow(updated, paymentConfig),
       adminNotified: mailResult.ok,
       message:
-        "Đang xác nhận giao dịch — TingVí sẽ kích hoạt Pro ngay khi nhận được chuyển khoản!",
+        "Đã báo hệ thống — đang kiểm tra tự động và kích hoạt Pro cho bạn!",
     });
   } catch (err) {
     console.error("[POST /api/pro/orders/[id]/confirm] Error:", err);

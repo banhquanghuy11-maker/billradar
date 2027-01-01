@@ -23,7 +23,11 @@ export type GroupRole = "owner" | "member";
 
 export type UserPlan = "free" | "pro";
 
-export type ProPlanCode = "pro_month" | "pro_year";
+export type ProPlanCode = "pro_month" | "pro_year" | "pro_lifetime";
+
+export type ProPlanType = "monthly" | "yearly" | "lifetime";
+
+export type ProVoucherDiscountType = "percent" | "fixed" | "free_days";
 
 export type ProOrderStatus =
   | "pending"
@@ -451,11 +455,16 @@ export interface Database {
           id: string;
           user_id: string;
           plan_code: string;
+          plan_type: string | null;
+          original_amount: number | null;
+          discount_amount: number | null;
+          voucher_code: string | null;
           amount: number;
           transfer_code: string;
           status: string;
           user_note: string | null;
           admin_note: string | null;
+          user_marked_paid_at: string | null;
           approved_at: string | null;
           created_at: string;
           updated_at: string;
@@ -464,11 +473,16 @@ export interface Database {
           id?: string;
           user_id: string;
           plan_code: string;
+          plan_type?: string | null;
+          original_amount?: number | null;
+          discount_amount?: number | null;
+          voucher_code?: string | null;
           amount: number;
           transfer_code: string;
           status?: string;
           user_note?: string | null;
           admin_note?: string | null;
+          user_marked_paid_at?: string | null;
           approved_at?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -477,16 +491,89 @@ export interface Database {
           id?: string;
           user_id?: string;
           plan_code?: string;
+          plan_type?: string | null;
+          original_amount?: number | null;
+          discount_amount?: number | null;
+          voucher_code?: string | null;
           amount?: number;
           transfer_code?: string;
           status?: string;
           user_note?: string | null;
           admin_note?: string | null;
+          user_marked_paid_at?: string | null;
           approved_at?: string | null;
           created_at?: string;
           updated_at?: string;
         };
         Relationships: [];
+      };
+      pro_vouchers: {
+        Row: {
+          id: string;
+          code: string;
+          discount_type: string;
+          discount_value: number;
+          max_uses: number | null;
+          used_count: number;
+          is_active: boolean;
+          expires_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          code: string;
+          discount_type: string;
+          discount_value: number;
+          max_uses?: number | null;
+          used_count?: number;
+          is_active?: boolean;
+          expires_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          code?: string;
+          discount_type?: string;
+          discount_value?: number;
+          max_uses?: number | null;
+          used_count?: number;
+          is_active?: boolean;
+          expires_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      pro_voucher_redemptions: {
+        Row: {
+          id: string;
+          voucher_id: string;
+          user_id: string;
+          order_id: string | null;
+          redeemed_at: string;
+        };
+        Insert: {
+          id?: string;
+          voucher_id: string;
+          user_id: string;
+          order_id?: string | null;
+          redeemed_at?: string;
+        };
+        Update: {
+          id?: string;
+          voucher_id?: string;
+          user_id?: string;
+          order_id?: string | null;
+          redeemed_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "pro_voucher_redemptions_voucher_id_fkey";
+            columns: ["voucher_id"];
+            isOneToOne: false;
+            referencedRelation: "pro_vouchers";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       wallets: {
         Row: {

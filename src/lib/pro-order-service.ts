@@ -1,9 +1,13 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendProApprovedUserEmail } from "@/lib/notifications/email";
+import { recordVoucherRedemption } from "@/lib/pro/voucher-server";
+import {
+  isLifetimeProExpiry,
+  resolveOrderPlan,
+} from "@/src/lib/pro-plans";
 import {
   computeNextProExpiry,
   formatProExpiryDateVn,
-  getProPlan,
 } from "@/src/lib/subscription";
 import type { Database } from "@/types/database";
 
@@ -116,9 +120,12 @@ export async function approveProOrder(
     return buildNotProcessableResult(admin, orderId);
   }
 
-  const plan = getProPlan(order.plan_code);
-  const durationDays = plan?.durationDays ?? 30;
-  const planName = plan?.name ?? order.plan_code;
+  const plan = resolveOrderPlan({
+    plan_type: order.plan_type,
+    plan_code: order.plan_code,
+  });
+  const durationDays = plan.durationDays;
+  const planName = plan.name;
 
   const [profileRes, authUserRes] = await Promise.all([
     admin
@@ -165,6 +172,26 @@ export async function approveProOrder(
     };
   }
 
+  // Nếu đơn có dùng mã ưu đãi -> ghi nhận redemption & tăng used_count (không làm hỏng duyệt đơn)
+  if (order.voucher_code) {
+    try {
+      await recordVoucherRedemption(admin, {
+        voucherCode: order.voucher_code,
+        userId: order.user_id,
+        orderId: order.id,
+      });
+    } catch (voucherErr) {
+      console.warn(
+        "[pro-order-service] Ghi nhận lượt dùng mã ưu đãi thất bại:",
+        voucherErr
+      );
+    }
+  }
+
+  const expiryDisplay = isLifetimeProExpiry(nextExpiryIso, now)
+    ? "Trọn đời (Dùng mãi mãi)"
+    : formatProExpiryDateVn(nextExpiryIso);
+
   let emailSent = false;
   try {
     const buyerEmail = authUserRes.data.user?.email ?? null;
@@ -180,7 +207,7 @@ export async function approveProOrder(
         to: buyerEmail,
         fullName: buyerName,
         planName,
-        expiresAtLabel: formatProExpiryDateVn(nextExpiryIso),
+        expiresAtLabel: expiryDisplay,
         transferCode: order.transfer_code,
       });
       emailSent = mailRes.ok;
@@ -199,7 +226,7 @@ export async function approveProOrder(
     planName,
     proExpiresAt: nextExpiryIso,
     emailSent,
-    message: `Đã duyệt đơn ${order.transfer_code} và kích hoạt ${planName} (hạn đến ${formatProExpiryDateVn(nextExpiryIso)})!`,
+    message: `Đã duyệt đơn ${order.transfer_code} và kích hoạt ${planName} (${expiryDisplay})!`,
   };
 }
 

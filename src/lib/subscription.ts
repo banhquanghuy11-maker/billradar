@@ -1,10 +1,17 @@
-import type { ProOrderStatus, ProPlanCode } from "@/types/database";
+import type { ProOrderStatus, ProPlanCode, ProPlanType } from "@/types/database";
+import {
+  calculateStackedProExpiry,
+  getProPlanByType,
+  PRO_VIP_PLANS,
+} from "./pro-plans";
 
 export interface ProPlanDefinition {
   code: ProPlanCode;
+  type: ProPlanType;
   name: string;
   shortLabel: string;
   price: number;
+  originalPrice: number | null;
   durationDays: number;
   badge: string | null;
   tagline: string;
@@ -13,27 +20,43 @@ export interface ProPlanDefinition {
 export const PRO_PLANS: Record<ProPlanCode, ProPlanDefinition> = {
   pro_month: {
     code: "pro_month",
-    name: "Pro 1 Tháng",
-    shortLabel: "1 Tháng",
-    price: 5_000,
-    durationDays: 30,
-    badge: null,
-    tagline: "Mở khóa trọn bộ đặc quyền trong 30 ngày",
+    type: "monthly",
+    name: PRO_VIP_PLANS.monthly.name,
+    shortLabel: PRO_VIP_PLANS.monthly.shortLabel,
+    price: PRO_VIP_PLANS.monthly.price,
+    originalPrice: PRO_VIP_PLANS.monthly.originalPrice,
+    durationDays: PRO_VIP_PLANS.monthly.durationDays,
+    badge: PRO_VIP_PLANS.monthly.badge,
+    tagline: PRO_VIP_PLANS.monthly.tagline,
   },
   pro_year: {
     code: "pro_year",
-    name: "Pro 1 Năm (Ưu đãi ra mắt)",
-    shortLabel: "1 Năm",
-    price: 10_000,
-    durationDays: 365,
-    badge: "Tiết kiệm nhất · Chỉ thêm 5k",
-    tagline: "Dùng thả ga cả 365 ngày với giá chỉ bằng 1 ly trà đá",
+    type: "yearly",
+    name: PRO_VIP_PLANS.yearly.name,
+    shortLabel: PRO_VIP_PLANS.yearly.shortLabel,
+    price: PRO_VIP_PLANS.yearly.price,
+    originalPrice: PRO_VIP_PLANS.yearly.originalPrice,
+    durationDays: PRO_VIP_PLANS.yearly.durationDays,
+    badge: PRO_VIP_PLANS.yearly.badge,
+    tagline: PRO_VIP_PLANS.yearly.tagline,
+  },
+  pro_lifetime: {
+    code: "pro_lifetime",
+    type: "lifetime",
+    name: PRO_VIP_PLANS.lifetime.name,
+    shortLabel: PRO_VIP_PLANS.lifetime.shortLabel,
+    price: PRO_VIP_PLANS.lifetime.price,
+    originalPrice: PRO_VIP_PLANS.lifetime.originalPrice,
+    durationDays: PRO_VIP_PLANS.lifetime.durationDays,
+    badge: PRO_VIP_PLANS.lifetime.badge,
+    tagline: PRO_VIP_PLANS.lifetime.tagline,
   },
 };
 
 export const PRO_PLAN_LIST: ProPlanDefinition[] = [
   PRO_PLANS.pro_month,
   PRO_PLANS.pro_year,
+  PRO_PLANS.pro_lifetime,
 ];
 
 export const FREE_MAX_OWNED_GROUPS = 1;
@@ -85,12 +108,18 @@ export const PRO_FEATURES_LIST: ProFeatureMeta[] = [
 ];
 
 export function isValidProPlanCode(raw: unknown): raw is ProPlanCode {
-  return raw === "pro_month" || raw === "pro_year";
+  return raw === "pro_month" || raw === "pro_year" || raw === "pro_lifetime";
 }
 
 export function getProPlan(code: string | null | undefined): ProPlanDefinition | null {
-  if (!isValidProPlanCode(code)) return null;
-  return PRO_PLANS[code];
+  if (isValidProPlanCode(code)) {
+    return PRO_PLANS[code];
+  }
+  const byType = getProPlanByType(code);
+  if (byType) {
+    return PRO_PLANS[byType.legacyCode];
+  }
+  return null;
 }
 
 export interface ProCheckProfileInput {
@@ -161,12 +190,7 @@ export function computeNextProExpiry(
   durationDays: number,
   now: Date = new Date()
 ): string {
-  const nowMs = now.getTime();
-  const currentMs = currentExpiresAt ? Date.parse(currentExpiresAt) : NaN;
-  const baseMs =
-    Number.isFinite(currentMs) && currentMs > nowMs ? currentMs : nowMs;
-  const nextMs = baseMs + Math.max(1, Math.trunc(durationDays)) * 24 * 60 * 60 * 1000;
-  return new Date(nextMs).toISOString();
+  return calculateStackedProExpiry(currentExpiresAt, durationDays, now);
 }
 
 export function formatProExpiryDateVn(iso: string | null | undefined): string {
@@ -189,12 +213,17 @@ export interface ProOrderDTO {
   id: string;
   user_id: string;
   plan_code: ProPlanCode;
+  plan_type: ProPlanType;
   plan_name: string;
+  original_amount: number;
+  discount_amount: number;
+  voucher_code: string | null;
   amount: number;
   transfer_code: string;
   status: ProOrderStatus;
   user_note: string | null;
   admin_note: string | null;
+  user_marked_paid_at: string | null;
   approved_at: string | null;
   created_at: string;
   updated_at: string;

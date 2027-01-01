@@ -41,6 +41,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  AdminVouchersCard,
+  type AdminVoucherRow,
+} from "./admin-vouchers-card";
 
 interface AdminUserRow {
   id: string;
@@ -65,7 +69,12 @@ interface AdminProOrderRow {
   user_name: string | null;
   user_email: string;
   plan_code: string;
+  plan_type?: string | null;
   plan_name: string;
+  original_amount?: number;
+  discount_amount?: number;
+  voucher_code?: string | null;
+  user_marked_paid_at?: string | null;
   amount: number;
   transfer_code: string;
   status: ProOrderStatus;
@@ -132,6 +141,7 @@ interface AdminOverviewDTO {
   };
   users: AdminUserRow[];
   pro_orders: AdminProOrderRow[];
+  pro_vouchers?: AdminVoucherRow[];
   bank_notify_logs?: BankNotifyLogRow[];
   feedback_inbox_email?: string | null;
   email_base_url?: string;
@@ -535,7 +545,20 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
   const filteredProOrders = React.useMemo(() => {
     const list = data?.pro_orders ?? [];
     if (proFilter === "waiting") {
-      return list.filter((o) => isOrderPending(o.status));
+      return list
+        .filter((o) => isOrderPending(o.status))
+        .sort((a, b) => {
+          const aMarked =
+            Boolean(a.user_marked_paid_at) || a.status === "confirmed_by_user"
+              ? 1
+              : 0;
+          const bMarked =
+            Boolean(b.user_marked_paid_at) || b.status === "confirmed_by_user"
+              ? 1
+              : 0;
+          if (aMarked !== bMarked) return bMarked - aMarked;
+          return Date.parse(b.created_at) - Date.parse(a.created_at);
+        });
     }
     if (proFilter === "approved") {
       return list.filter((o) => o.status === "approved");
@@ -860,10 +883,21 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
         )}
 
         {/* ============================================================ */}
-        {/* TAB 1: ĐƠN PRO                                               */}
+        {/* TAB 1: ĐƠN PRO & MÃ ƯU ĐÃI PRO                               */}
         {/* ============================================================ */}
         {activeTab === "pro" && (
-          <section className="space-y-3">
+          <section className="space-y-4">
+            {/* Tiện ích quản lý Mã ưu đãi Pro siêu gọn */}
+            <AdminVouchersCard
+              vouchers={data?.pro_vouchers ?? []}
+              onVouchersChanged={(next) =>
+                setData((prev) =>
+                  prev ? { ...prev, pro_vouchers: next } : prev
+                )
+              }
+              onNotice={(type, text) => showNotice(type, text)}
+            />
+
             {/* Chip lọc 1 hàng */}
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
               {(
@@ -921,27 +955,52 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
                         order.admin_note &&
                           /macrodroid|giả lập|tự động/i.test(order.admin_note)
                       );
+                    const hasUserMarkedPaid =
+                      pending &&
+                      (Boolean(order.user_marked_paid_at) ||
+                        order.status === "confirmed_by_user");
+                    const planShortBadge =
+                      order.plan_type === "lifetime" ||
+                      order.plan_code === "pro_lifetime"
+                        ? "Trọn đời 👑"
+                        : order.plan_type === "yearly" ||
+                            order.plan_code === "pro_year"
+                          ? "Gói Năm"
+                          : "Gói Tháng";
 
                     return (
                       <div
                         key={order.id}
                         className={cn(
                           "rounded-2xl border-2 bg-card p-3.5 space-y-3",
-                          pending &&
-                            "border-amber-300/90 dark:border-amber-800/80"
+                          hasUserMarkedPaid
+                            ? "border-emerald-400 dark:border-emerald-700"
+                            : pending &&
+                                "border-amber-300/90 dark:border-amber-800/80"
                         )}
                       >
-                        {/* Top: Số tiền to đậm + trạng thái */}
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-baseline gap-2 min-w-0">
-                            <span className="text-xl font-black text-foreground tabular-nums whitespace-nowrap">
-                              {formatVND(order.amount)}
-                            </span>
-                            <span className="truncate text-xs font-bold text-muted-foreground">
-                              {order.plan_code === "pro_year"
-                                ? "1 Năm"
-                                : "1 Tháng"}
-                            </span>
+                        {/* Top: Số tiền to đậm + nhãn gói + mã giảm giá + trạng thái */}
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-baseline gap-1.5">
+                              <span className="text-xl font-black text-foreground tabular-nums whitespace-nowrap">
+                                {formatVND(order.amount)}
+                              </span>
+                              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-black text-amber-900 dark:bg-amber-950/70 dark:text-amber-200">
+                                {planShortBadge}
+                              </span>
+                              {order.voucher_code && (
+                                <span className="rounded-full bg-[#FFE4EC] px-2 py-0.5 text-[10px] font-black text-rose-700 dark:bg-rose-950/70 dark:text-rose-300">
+                                  🎟️ {order.voucher_code}
+                                </span>
+                              )}
+                            </div>
+                            {hasUserMarkedPaid && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-[#E8FBF3] px-2 py-0.5 text-[10px] font-black text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">
+                                <span className="size-1.5 rounded-full bg-emerald-500 animate-ping" />
+                                Đã bấm chuyển khoản · Ưu tiên duyệt
+                              </span>
+                            )}
                           </div>
                           <div className="flex items-center gap-1 shrink-0">
                             {isAutoApproved && (
@@ -1116,11 +1175,22 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
                                 <p className="font-black text-foreground tabular-nums">
                                   {formatVND(order.amount)}
                                 </p>
-                                <p className="text-[11px] text-muted-foreground">
-                                  {order.plan_code === "pro_year"
-                                    ? "Pro 1 Năm"
-                                    : "Pro 1 Tháng"}
-                                </p>
+                                <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                                  <span className="text-[11px] font-bold text-muted-foreground">
+                                    {order.plan_type === "lifetime" ||
+                                    order.plan_code === "pro_lifetime"
+                                      ? "Trọn đời 👑"
+                                      : order.plan_type === "yearly" ||
+                                          order.plan_code === "pro_year"
+                                        ? "Gói Năm"
+                                        : "Gói Tháng"}
+                                  </span>
+                                  {order.voucher_code && (
+                                    <span className="rounded-full bg-[#FFE4EC] px-1.5 py-0 text-[10px] font-black text-rose-700 dark:bg-rose-950/70 dark:text-rose-300">
+                                      {order.voucher_code}
+                                    </span>
+                                  )}
+                                </div>
                               </td>
                               <td className="px-3 py-3">
                                 <button
@@ -1143,14 +1213,23 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
                                 </button>
                               </td>
                               <td className="px-3 py-3 whitespace-nowrap">
-                                <span
-                                  className={cn(
-                                    "rounded-full px-2.5 py-1 text-[11px] font-black",
-                                    statusUi.className
-                                  )}
-                                >
-                                  {statusUi.label}
-                                </span>
+                                <div className="flex flex-col items-start gap-1">
+                                  <span
+                                    className={cn(
+                                      "rounded-full px-2.5 py-1 text-[11px] font-black",
+                                      statusUi.className
+                                    )}
+                                  >
+                                    {statusUi.label}
+                                  </span>
+                                  {pending &&
+                                    (Boolean(order.user_marked_paid_at) ||
+                                      order.status === "confirmed_by_user") && (
+                                      <span className="rounded-full bg-[#E8FBF3] px-2 py-0.5 text-[10px] font-black text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">
+                                        Đã bấm chuyển khoản
+                                      </span>
+                                    )}
+                                </div>
                               </td>
                               <td className="px-3 py-3 whitespace-nowrap text-muted-foreground tabular-nums">
                                 {formatShortVnTime(order.created_at)}

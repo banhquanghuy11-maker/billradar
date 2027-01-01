@@ -10,8 +10,8 @@ import {
   type BankNotifyLogEntry,
 } from "@/lib/webhooks/macrodroid";
 import { isAdminActionSecretConfigured } from "@/src/lib/admin-action-token";
+import { resolveOrderPlan } from "@/src/lib/pro-plans";
 import {
-  getProPlan,
   isUserPro,
   normalizeProOrderStatus,
 } from "@/src/lib/subscription";
@@ -72,6 +72,7 @@ export async function GET() {
       groupsRes,
       groupMembersRes,
       proOrdersRes,
+      proVouchersRes,
     ] = await Promise.all([
       listAllAuthUsers(),
       admin
@@ -98,6 +99,11 @@ export async function GET() {
       admin.from("group_members").select("id, group_id"),
       admin
         .from("pro_orders")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(100),
+      admin
+        .from("pro_vouchers")
         .select("*")
         .order("created_at", { ascending: false })
         .limit(100),
@@ -292,15 +298,29 @@ export async function GET() {
       }
 
       const buyer = authUserMap.get(o.user_id);
-      const plan = getProPlan(o.plan_code);
+      const plan = resolveOrderPlan({
+        plan_type: o.plan_type,
+        plan_code: o.plan_code,
+      });
 
       return {
         id: o.id,
         user_id: o.user_id,
         user_name: buyer?.fullName ?? null,
         user_email: buyer?.email ?? "Không xác định",
-        plan_code: plan?.code ?? "pro_year",
-        plan_name: plan?.name ?? o.plan_code,
+        plan_code: plan.legacyCode,
+        plan_type: plan.type,
+        plan_name: plan.name,
+        original_amount:
+          o.original_amount !== null && o.original_amount !== undefined
+            ? Number(o.original_amount)
+            : plan.price,
+        discount_amount:
+          o.discount_amount !== null && o.discount_amount !== undefined
+            ? Number(o.discount_amount)
+            : 0,
+        voucher_code: o.voucher_code ?? null,
+        user_marked_paid_at: o.user_marked_paid_at ?? null,
         amount,
         transfer_code: o.transfer_code,
         status,
@@ -368,6 +388,7 @@ export async function GET() {
       },
       users: usersList,
       pro_orders: formattedProOrders,
+      pro_vouchers: proVouchersRes.error ? [] : (proVouchersRes.data ?? []),
       bank_notify_logs: bankNotifyLogs,
       feedback_inbox_email: feedbackInboxEmail,
       email_base_url: getEmailAppUrl(),
