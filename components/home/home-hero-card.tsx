@@ -2,21 +2,25 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowRight, Loader2, PiggyBank, Scale, Users } from "lucide-react";
+import { ArrowRight, Scale, Users } from "lucide-react";
 import { cn } from "cn";
 import {
   formatVND,
   getTodayInHoChiMinh,
 } from "@/src/lib/billing-date";
-import { playCoinTing } from "@/src/lib/chibi-sound";
 import {
   calculateWalletDynamicAllowance,
   getCycleWindow,
   sumUpcomingCycleBills,
 } from "@/src/lib/finance-forecast";
+import {
+  sumInstallmentsDueByDate,
+  sumInstallmentsDueInMonth,
+  type InstallmentLike,
+} from "@/src/lib/installments";
 import type { GroupDTO } from "@/src/lib/groups";
 import { resolveMascotEmotion } from "@/src/lib/mascot-evolution";
-import { formatShortCompactVnd, type PiggyBankDTO } from "@/src/lib/piggy";
+import { formatShortCompactVnd } from "@/src/lib/piggy";
 import {
   calculateDailyAllowance,
   getTxCategoryMeta,
@@ -24,7 +28,6 @@ import {
   isBalanceAdjustmentCategory,
   type TransactionDTO,
 } from "@/src/lib/wallets";
-import { triggerSparkleBurst } from "@/components/brand/sparkle-burst";
 import { TingViMascot } from "@/components/brand/tingvi-mascot";
 import type { RecurringItemDTO } from "@/components/items/types";
 import { useUserPrefs } from "@/components/layout/user-prefs-context";
@@ -34,34 +37,28 @@ import { AnimatedNumber } from "@/components/shared/animated-number";
 
 interface HomeHeroCardProps {
   totalWalletBalance: number;
-  defaultWalletId: string | null;
   monthlyExpense: number;
   monthlyRecurringBurn: number;
   monthlyBudgetLimit: number;
   streakCount?: number;
   items: RecurringItemDTO[];
   transactions: TransactionDTO[];
-  piggyBanks: PiggyBankDTO[];
+  installments: InstallmentLike[];
   groups: GroupDTO[];
-  onPiggyDeposited?: () => void;
   onOpenReconcile?: () => void;
   showStaleReconcileHint?: boolean;
 }
 
-const QUICK_SAVE_AMOUNTS = [50_000, 100_000, 200_000];
-
 export function HomeHeroCard({
   totalWalletBalance,
-  defaultWalletId,
   monthlyExpense,
   monthlyRecurringBurn,
   monthlyBudgetLimit,
   streakCount = 0,
   items,
   transactions,
-  piggyBanks,
+  installments,
   groups,
-  onPiggyDeposited,
   onOpenReconcile,
   showStaleReconcileHint = false,
 }: HomeHeroCardProps) {
@@ -77,8 +74,6 @@ export function HomeHeroCard({
   const { hideAmounts } = usePrivacy();
   const { openWardrobe, petMascot, isMascotExcited } = useMascot();
 
-  const [quickSaveOpen, setQuickSaveOpen] = React.useState(false);
-  const [depositingAmt, setDepositingAmt] = React.useState<number | null>(null);
   const [petBounce, setPetBounce] = React.useState(false);
   const [bubbleText, setBubbleText] = React.useState<string | null>(null);
   const bubbleTimerRef = React.useRef<number | null>(null);
@@ -95,8 +90,10 @@ export function HomeHeroCard({
   );
 
   const upcomingCycleBills = React.useMemo(
-    () => sumUpcomingCycleBills(items, cycleWindow.cycleEndISO),
-    [items, cycleWindow.cycleEndISO]
+    () =>
+      sumUpcomingCycleBills(items, cycleWindow.cycleEndISO) +
+      sumInstallmentsDueByDate(installments, cycleWindow.cycleEndISO),
+    [items, installments, cycleWindow.cycleEndISO]
   );
 
   const dynamicAllowance = React.useMemo(
@@ -114,15 +111,12 @@ export function HomeHeroCard({
     () =>
       calculateDailyAllowance({
         monthlyBudget: effectiveMonthlyBudgetLimit,
-        recurringMonthlyTotal: monthlyRecurringBurn,
+        recurringMonthlyTotal:
+          monthlyRecurringBurn +
+          sumInstallmentsDueInMonth(installments, getTodayInHoChiMinh().slice(0, 7)),
         dailyExpenseThisMonth: monthlyExpense,
       }),
-    [effectiveMonthlyBudgetLimit, monthlyRecurringBurn, monthlyExpense]
-  );
-
-  const primaryPiggy = React.useMemo(
-    () => piggyBanks.find((p) => !p.is_completed) ?? piggyBanks[0] ?? null,
-    [piggyBanks]
+    [effectiveMonthlyBudgetLimit, monthlyRecurringBurn, monthlyExpense, installments]
   );
 
   // Top 3 danh mục tốn nhất trong tháng (cho chế độ simple_track — loại trừ balance_adjustment)
@@ -162,38 +156,6 @@ export function HomeHeroCard({
       ).length,
     [items, cycleWindow.cycleEndISO]
   );
-
-  async function handleQuickDeposit(amount: number) {
-    if (!primaryPiggy || depositingAmt !== null) return;
-    setDepositingAmt(amount);
-    try {
-      const res = await fetch(`/api/piggy/${primaryPiggy.id}/deposit`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          amount,
-          wallet_id: defaultWalletId,
-          note: "Cất nhanh từ Trang chủ",
-        }),
-      });
-      if (res.ok) {
-        playCoinTing();
-        triggerSparkleBurst();
-        setQuickSaveOpen(false);
-        window.dispatchEvent(
-          new CustomEvent("tingvi:toast", {
-            detail: {
-              text: `Đã cất +${formatShortCompactVnd(amount)} vào ${primaryPiggy.name} 🐷`,
-            },
-          })
-        );
-        window.dispatchEvent(new CustomEvent("tingvi:tx-changed"));
-        onPiggyDeposited?.();
-      }
-    } finally {
-      setDepositingAmt(null);
-    }
-  }
 
   const heroMood =
     financialGoal === "simple_track"
@@ -251,10 +213,7 @@ export function HomeHeroCard({
     void petMascot();
   }
 
-  const mascotVariant =
-    financialGoal === "save_goal" && emotionState.emotion === "proud"
-      ? "piggy"
-      : emotionState.mascotVariant;
+  const mascotVariant = emotionState.mascotVariant;
 
   const cardTone =
     heroMood === "alarm" && financialGoal === "control_spending"
@@ -393,7 +352,7 @@ export function HomeHeroCard({
           />
         </div>
 
-        {/* Đúng 2 số phụ: Đã chi · Sắp tới hạn */}
+        {/* Đúng 2 số phụ: Đã chi · Hóa đơn và trả góp sắp tới */}
         <div className="mt-3 flex items-center justify-between gap-3 text-xs">
           <div>
             <span className="font-bold text-muted-foreground">Đã chi: </span>
@@ -403,7 +362,7 @@ export function HomeHeroCard({
           </div>
           <div>
             <span className="font-bold text-muted-foreground">
-              Sắp tới hạn:{" "}
+              Hóa đơn &amp; Trả góp sắp tới:{" "}
             </span>
             <strong className="font-black text-foreground tabular-nums">
               {hideAmounts
@@ -418,19 +377,13 @@ export function HomeHeroCard({
   }
 
   // =========================================================================
-  // CHẾ ĐỘ 2: SAVE_GOAL — Số dư thực có + Thẻ Ống heo 1 chạm (Cất tiền)
+  // CHẾ ĐỘ 2: SAVE_GOAL — Số dư Ví và nghĩa vụ trả góp
   // =========================================================================
   if (financialGoal === "save_goal") {
-    const pct = primaryPiggy
-      ? Math.min(
-          100,
-          Math.round(
-            (primaryPiggy.current_amount /
-              Math.max(1, primaryPiggy.target_amount)) *
-              100
-          )
-        )
-      : 0;
+    const monthlyInstallments = sumInstallmentsDueInMonth(
+      installments,
+      getTodayInHoChiMinh().slice(0, 7)
+    );
 
     return (
       <section
@@ -455,68 +408,14 @@ export function HomeHeroCard({
           {miniMascotBadge}
         </div>
 
-        {primaryPiggy ? (
-          <div className="rounded-2xl border-2 border-pink-200/80 bg-card/90 p-3 space-y-2 dark:border-pink-900/60">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="text-xl leading-none">{primaryPiggy.icon}</span>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-black text-foreground">
-                    {primaryPiggy.name}
-                  </p>
-                  <p className="text-[11px] font-bold text-muted-foreground tabular-nums">
-                    {hideAmounts
-                      ? "•••• / ••••"
-                      : `${formatShortCompactVnd(primaryPiggy.current_amount)} / ${formatShortCompactVnd(primaryPiggy.target_amount)} (${pct}%)`}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setQuickSaveOpen((prev) => !prev)}
-                className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-xl border-2 border-rose-500 border-b-3 border-b-rose-700 bg-rose-500 px-3 text-xs font-black text-white active:border-b-0 active:translate-y-0.5 cursor-pointer"
-              >
-                <PiggyBank className="size-3.5" />
-                <span>Cất tiền</span>
-              </button>
-            </div>
-
-            <div className="h-2 w-full overflow-hidden rounded-full bg-rose-100 dark:bg-rose-950/60">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-rose-400 to-pink-500 transition-all duration-500"
-                style={{ width: `${pct}%` }}
-              />
-            </div>
-
-            {quickSaveOpen && (
-              <div className="flex items-center gap-1.5 pt-1">
-                {QUICK_SAVE_AMOUNTS.map((amt) => (
-                  <button
-                    key={amt}
-                    type="button"
-                    disabled={depositingAmt !== null}
-                    onClick={() => void handleQuickDeposit(amt)}
-                    className="flex-1 min-h-8 rounded-xl border-2 border-emerald-500 border-b-3 border-b-emerald-700 bg-emerald-500 px-2 text-xs font-black text-white active:border-b-0 active:translate-y-0.5 disabled:opacity-60 cursor-pointer"
-                  >
-                    {depositingAmt === amt ? (
-                      <Loader2 className="mx-auto size-3.5 animate-spin" />
-                    ) : (
-                      `+${formatShortCompactVnd(amt)}`
-                    )}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        ) : (
-          <Link
-            href="/wallets?tab=piggy"
-            className="flex items-center justify-between rounded-2xl border-2 border-dashed border-rose-300 bg-card/85 px-3.5 py-2.5 text-xs font-black text-rose-600 dark:border-rose-800 dark:text-rose-300"
-          >
-            <span>🐷 Tạo Ống heo mục tiêu đầu tiên</span>
-            <ArrowRight className="size-4" />
-          </Link>
-        )}
+        <div className="rounded-2xl border border-border bg-card/80 p-3">
+          <p className="text-xs font-semibold text-muted-foreground">
+            Khoản trả góp đến hạn tháng này
+          </p>
+          <p className="mt-1 text-base font-black tabular-nums">
+            {hideAmounts ? "••••••" : formatVND(monthlyInstallments)}
+          </p>
+        </div>
         {reconcileFooter}
       </section>
     );

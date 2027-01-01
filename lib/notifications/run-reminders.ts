@@ -49,6 +49,268 @@ interface ReminderProfileRow {
   reminder_hour?: number | null;
 }
 
+interface FinancialReminderStats {
+  scanned: number;
+  matched: number;
+  skipped_hour: number;
+  push_sent: number;
+  email_sent: number;
+  skipped_duplicate: number;
+  failed: number;
+}
+
+async function runFinancialObligationReminders(params: {
+  admin: ReturnType<typeof createAdminClient>;
+  today: string;
+  currentHourVn: number;
+  emailBaseUrl: string;
+  force: boolean;
+}): Promise<FinancialReminderStats> {
+  const { admin, today, currentHourVn, emailBaseUrl, force } = params;
+  const [installmentsRes, debtsRes] = await Promise.all([
+    admin
+      .from("installments")
+      .select("id, user_id, name, amount, paid_periods, total_periods, next_due_date, status")
+      .eq("status", "active"),
+    admin
+      .from("personal_debts")
+      .select("id, user_id, direction, person_name, amount, paid_amount, due_date, is_settled")
+      .eq("is_settled", false)
+      .not("due_date", "is", null),
+  ]);
+  if (installmentsRes.error) {
+    throw new Error(`Không thể truy vấn khoản trả góp nhắc hạn: ${installmentsRes.error.message}`);
+  }
+  if (debtsRes.error) {
+    throw new Error(`Không thể truy vấn sổ nợ nhắc hạn: ${debtsRes.error.message}`);
+  }
+
+  const tasks = [
+    ...(installmentsRes.data ?? []).flatMap((item) => {
+      if (!item.next_due_date) return [];
+      const daysLeft = calculateDaysLeft(item.next_due_date, today);
+      if (daysLeft !== 0 && daysLeft !== 3) return [];
+      const nextPeriod = Number(item.paid_periods) + 1;
+      return [{
+        type: "installment" as const,
+        id: item.id,
+        userId: item.user_id,
+        name: item.name,
+        amount: Number(item.amount),
+        dueDate: item.next_due_date,
+        daysLeft,
+        periodLabel: `Kỳ #${nextPeriod}/${item.total_periods}`,
+        targetUrl: `${emailBaseUrl}/wallets?tab=installments&pay=${encodeURIComponent(item.id)}`,
+      }];
+    }),
+    ...(debtsRes.data ?? []).flatMap((debt) => {
+      if (!debt.due_date) return [];
+      const daysLeft = calculateDaysLeft(debt.due_date, today);
+      if (daysLeft !== 0 && daysLeft !== 3) return [];
+      const directionLabel = debt.direction === "lent" ? "Thu nợ từ" : "Trả nợ cho";
+      return [{
+        type: "debt" as const,
+        id: debt.id,
+        userId: debt.user_id,
+        name: `${directionLabel} ${debt.person_name}`,
+        amount: Math.max(0, Number(debt.amount) - Number(debt.paid_amount ?? 0)),
+        dueDate: debt.due_date,
+        daysLeft,
+        periodLabel: "Ngày hẹn",
+        targetUrl: `${emailBaseUrl}/wallets?tab=debts&pay=${encodeURIComponent(debt.id)}`,
+      }];
+    }),
+  ];
+
+  const userIds = Array.from(new Set(tasks.map((task) => task.userId)));
+  if (userIds.length === 0) {
+    return {
+      scanned: (installmentsRes.data?.length ?? 0) + (debtsRes.data?.length ?? 0),
+      matched: 0,
+      skipped_hour: 0,
+      push_sent: 0,
+      email_sent: 0,
+      skipped_duplicate: 0,
+      failed: 0,
+    };
+  }
+
+  const [profilesRes, subscriptionsRes] = await Promise.all([
+    admin
+      .from("profiles")
+      .select("id, full_name, email_notifications, push_notifications, reminder_hour")
+      .in("id", userIds),
+    admin
+      .from("push_subscriptions")
+      .select("id, user_id, endpoint, p256dh, auth")
+      .in("user_id", userIds),
+  ]);
+  if (profilesRes.error) {
+    throw new Error(`Không thể tải tùy chọn nhắc hạn: ${profilesRes.error.message}`);
+  }
+  if (subscriptionsRes.error) {
+    throw new Error(`Không thể tải thiết bị nhận nhắc hạn: ${subscriptionsRes.error.message}`);
+  }
+
+  const profiles = new Map(
+    (profilesRes.data ?? []).map((profile) => [profile.id, profile])
+  );
+  const subscriptions = new Map<
+    string,
+    Array<{ id: string; endpoint: string; p256dh: string; auth: string }>
+  >();
+  for (const subscription of subscriptionsRes.data ?? []) {
+    const list = subscriptions.get(subscription.user_id) ?? [];
+    list.push(subscription);
+    subscriptions.set(subscription.user_id, list);
+  }
+
+  const pushReady = isWebPushConfigured();
+  const emailReady = isEmailConfigured();
+  let skippedHour = 0;
+  let pushSent = 0;
+  let emailSent = 0;
+  let skippedDuplicate = 0;
+  let failed = 0;
+
+  async function claimDelivery(
+    task: (typeof tasks)[number],
+    userId: string,
+    channel: "push" | "email"
+  ): Promise<string | null> {
+    const { data, error } = await admin
+      .from("financial_reminder_logs")
+      .insert({
+        reminder_type: task.type,
+        obligation_id: task.id,
+        user_id: userId,
+        due_date: task.dueDate,
+        channel,
+        days_before: task.daysLeft,
+        status: "pending",
+      })
+      .select("id")
+      .single();
+    if (error?.code === "23505") return null;
+    if (error || !data) {
+      throw new Error(`Không thể ghi log nhắc hạn: ${error?.message ?? "Không có kết quả."}`);
+    }
+    return data.id;
+  }
+
+  async function updateDelivery(id: string, status: string) {
+    const { error } = await admin
+      .from("financial_reminder_logs")
+      .update({ status })
+      .eq("id", id);
+    if (error) {
+      throw new Error(`Không thể cập nhật log nhắc hạn: ${error.message}`);
+    }
+  }
+
+  for (const task of tasks) {
+    const profile = profiles.get(task.userId);
+    const reminderHour = profile?.reminder_hour ?? DEFAULT_REMINDER_HOUR;
+    if (!force && currentHourVn !== reminderHour) {
+      skippedHour += 1;
+      continue;
+    }
+
+    const dayPhrase =
+      task.daysLeft === 0 ? "hôm nay" : "sau 3 ngày";
+    const title =
+      task.type === "installment" ? "Sắp tới kỳ trả góp" : "Sắp tới ngày hẹn Vay & Nợ";
+    const body = task.type === "installment"
+      ? `${task.periodLabel} ${task.name} (${formatVND(task.amount)}) đến hạn ${dayPhrase}, ${formatDisplayDate(task.dueDate)}.`
+      : `${task.name} (${formatVND(task.amount)} còn lại) đến hạn ${dayPhrase}, ${formatDisplayDate(task.dueDate)}.`;
+
+    if (
+      pushReady &&
+      (profile?.push_notifications ?? true)
+    ) {
+      const userSubs = subscriptions.get(task.userId) ?? [];
+      if (userSubs.length > 0) {
+        const logId = await claimDelivery(task, task.userId, "push");
+        if (!logId) {
+          skippedDuplicate += 1;
+        } else {
+          let delivered = false;
+          let lastError = "";
+          for (const subscription of userSubs) {
+            const result = await sendWebPush(subscription, {
+              title,
+              body,
+              url: task.targetUrl,
+              tag: `tingvi-${task.type}-${task.id}-${task.dueDate}-${task.daysLeft}`,
+            });
+            if (result.ok) {
+              delivered = true;
+            } else {
+              lastError = result.message;
+              if (result.gone) {
+                await admin.from("push_subscriptions").delete().eq("id", subscription.id);
+              }
+            }
+          }
+          await updateDelivery(
+            logId,
+            delivered ? "sent" : `failed: ${lastError.slice(0, 180)}`
+          );
+          if (delivered) pushSent += 1;
+          else failed += 1;
+        }
+      }
+    }
+
+    if (emailReady && (profile?.email_notifications ?? true)) {
+      const { data: userData, error: userError } =
+        await admin.auth.admin.getUserById(task.userId);
+      if (userError) {
+        console.error("[reminders] Không thể tải email người dùng:", userError);
+        failed += 1;
+        continue;
+      }
+      if (userData.user?.email) {
+        const logId = await claimDelivery(task, task.userId, "email");
+        if (!logId) {
+          skippedDuplicate += 1;
+        } else {
+          const result = await sendReminderEmail({
+            to: userData.user.email,
+            fullName: profile?.full_name,
+            itemName: task.name,
+            itemType: "fixed_bill",
+            amount: task.amount,
+            myShare: task.amount,
+            splitCount: 1,
+            dueDate: task.dueDate,
+            daysLeft: task.daysLeft,
+            reminderKind: task.type,
+            periodLabel: task.periodLabel,
+            appUrl: emailBaseUrl,
+          });
+          await updateDelivery(
+            logId,
+            result.ok ? "sent" : `failed: ${result.message.slice(0, 180)}`
+          );
+          if (result.ok) emailSent += 1;
+          else failed += 1;
+        }
+      }
+    }
+  }
+
+  return {
+    scanned: (installmentsRes.data?.length ?? 0) + (debtsRes.data?.length ?? 0),
+    matched: tasks.length,
+    skipped_hour: skippedHour,
+    push_sent: pushSent,
+    email_sent: emailSent,
+    skipped_duplicate: skippedDuplicate,
+    failed,
+  };
+}
+
 /**
  * Logic quét và gửi thông báo nhắc hạn dùng chung cho Cron API và nút chạy thử Admin.
  * - Khoản cá nhân (group_id IS NULL): nhắc đúng item.user_id.
@@ -90,6 +352,13 @@ export async function runRemindersJob(
     .filter(({ item, daysLeft }) =>
       shouldTriggerReminder(daysLeft, item.remind_before_days)
     );
+  const financialReminders = await runFinancialObligationReminders({
+    admin,
+    today,
+    currentHourVn,
+    emailBaseUrl,
+    force,
+  });
 
   if (matched.length === 0) {
     return {
@@ -98,14 +367,14 @@ export async function runRemindersJob(
       current_hour_vn: currentHourVn,
       forced: force,
       emailBaseUrl,
-      scanned: items.length,
-      matched: 0,
-      skipped_hour: 0,
+      scanned: items.length + financialReminders.scanned,
+      matched: financialReminders.matched,
+      skipped_hour: financialReminders.skipped_hour,
       skipped_paid: 0,
-      push_sent: 0,
-      email_sent: 0,
-      skipped_duplicate: 0,
-      failed: 0,
+      push_sent: financialReminders.push_sent,
+      email_sent: financialReminders.email_sent,
+      skipped_duplicate: financialReminders.skipped_duplicate,
+      failed: financialReminders.failed,
     };
   }
 
@@ -494,13 +763,13 @@ export async function runRemindersJob(
     current_hour_vn: currentHourVn,
     forced: force,
     emailBaseUrl,
-    scanned: items.length,
-    matched: matched.length,
-    skipped_hour: skippedHour,
+    scanned: items.length + financialReminders.scanned,
+    matched: matched.length + financialReminders.matched,
+    skipped_hour: skippedHour + financialReminders.skipped_hour,
     skipped_paid: skippedPaid,
-    push_sent: pushSent,
-    email_sent: emailSent,
-    skipped_duplicate: skippedDuplicate,
-    failed,
+    push_sent: pushSent + financialReminders.push_sent,
+    email_sent: emailSent + financialReminders.email_sent,
+    skipped_duplicate: skippedDuplicate + financialReminders.skipped_duplicate,
+    failed: failed + financialReminders.failed,
   };
 }

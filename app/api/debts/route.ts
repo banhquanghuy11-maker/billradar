@@ -26,6 +26,9 @@ const createDebtSchema = z.object({
     .refine((v) => Number.isFinite(v) && v > 0, "Số tiền phải lớn hơn 0.")
     .max(1_000_000_000_000, "Số tiền quá lớn."),
   note: z.string().trim().max(240).optional().default(""),
+  creditor_bank_bin: z.string().trim().max(20).nullable().optional(),
+  creditor_bank_account_no: z.string().trim().max(40).nullable().optional(),
+  creditor_bank_account_name: z.string().trim().max(100).nullable().optional(),
   due_date: z
     .preprocess(
       (v) => (typeof v === "string" && v.trim() === "" ? null : v),
@@ -43,8 +46,12 @@ const patchDebtSchema = z.object({
   id: uuidSchema,
   is_settled: z.boolean().optional(),
   person_name: z.string().trim().min(1).max(80).optional(),
+  direction: z.enum(["lent", "borrowed"]).optional(),
   amount: z.coerce.number().positive().max(1_000_000_000_000).optional(),
   note: z.string().trim().max(240).optional(),
+  creditor_bank_bin: z.string().trim().max(20).nullable().optional(),
+  creditor_bank_account_no: z.string().trim().max(40).nullable().optional(),
+  creditor_bank_account_name: z.string().trim().max(100).nullable().optional(),
   due_date: z
     .preprocess(
       (v) => (typeof v === "string" && v.trim() === "" ? null : v),
@@ -89,6 +96,28 @@ export async function GET() {
       );
     }
 
+    const debtIds = (debtsRes.data ?? []).map((row) => row.id);
+    const paymentsRes = debtIds.length
+      ? await admin
+          .from("debt_payments")
+          .select("*")
+          .eq("user_id", user.id)
+          .in("debt_id", debtIds)
+          .order("paid_at", { ascending: false })
+      : { data: [], error: null };
+    if (paymentsRes.error) {
+      return NextResponse.json(
+        { error: `Không thể tải lịch sử thu/trả nợ: ${paymentsRes.error.message}` },
+        { status: 500 }
+      );
+    }
+
+    const paymentsByDebt = new Map<string, typeof paymentsRes.data>();
+    for (const payment of paymentsRes.data ?? []) {
+      const current = paymentsByDebt.get(payment.debt_id) ?? [];
+      current.push(payment);
+      paymentsByDebt.set(payment.debt_id, current);
+    }
     const walletMap = new Map(wallets.map((w) => [w.id, w.name]));
     const debts: PersonalDebtDTO[] = (debtsRes.data ?? []).map((row) => ({
       id: row.id,
@@ -96,13 +125,25 @@ export async function GET() {
       direction: normalizeDebtDirection(row.direction),
       person_name: row.person_name,
       amount: Number(row.amount ?? 0),
+      paid_amount: Number(row.paid_amount ?? 0),
+      remaining_amount: Math.max(
+        0,
+        Number(row.amount ?? 0) - Number(row.paid_amount ?? 0)
+      ),
       note: row.note ?? "",
+      creditor_bank_bin: row.creditor_bank_bin ?? null,
+      creditor_bank_account_no: row.creditor_bank_account_no ?? null,
+      creditor_bank_account_name: row.creditor_bank_account_name ?? null,
       due_date: row.due_date ?? null,
       wallet_id: row.wallet_id ?? null,
       wallet_name: row.wallet_id ? (walletMap.get(row.wallet_id) ?? null) : null,
       is_settled: Boolean(row.is_settled),
       settled_at: row.settled_at ?? null,
       created_at: row.created_at,
+      payments: (paymentsByDebt.get(row.id) ?? []).map((payment) => ({
+        ...payment,
+        amount: Number(payment.amount),
+      })),
     }));
 
     return NextResponse.json({
@@ -162,6 +203,10 @@ export async function POST(request: Request) {
         direction: input.direction,
         person_name: input.person_name,
         amount,
+        paid_amount: 0,
+        creditor_bank_bin: input.creditor_bank_bin ?? null,
+        creditor_bank_account_no: input.creditor_bank_account_no ?? null,
+        creditor_bank_account_name: input.creditor_bank_account_name ?? null,
         note: input.note ?? "",
         due_date: input.due_date ?? null,
         wallet_id: validWalletId,
@@ -196,13 +241,22 @@ export async function POST(request: Request) {
       direction: normalizeDebtDirection(created.direction),
       person_name: created.person_name,
       amount: Number(created.amount ?? 0),
+      paid_amount: Number(created.paid_amount ?? 0),
+      remaining_amount: Math.max(
+        0,
+        Number(created.amount ?? 0) - Number(created.paid_amount ?? 0)
+      ),
       note: created.note ?? "",
+      creditor_bank_bin: created.creditor_bank_bin ?? null,
+      creditor_bank_account_no: created.creditor_bank_account_no ?? null,
+      creditor_bank_account_name: created.creditor_bank_account_name ?? null,
       due_date: created.due_date ?? null,
       wallet_id: created.wallet_id ?? null,
       wallet_name: updatedWallet?.name ?? null,
       is_settled: Boolean(created.is_settled),
       settled_at: created.settled_at ?? null,
       created_at: created.created_at,
+      payments: [],
     };
 
     return NextResponse.json(
@@ -259,8 +313,27 @@ export async function PATCH(request: Request) {
     const nowIso = new Date().toISOString();
     const update: Database["public"]["Tables"]["personal_debts"]["Update"] = {};
     if (input.person_name !== undefined) update.person_name = input.person_name;
-    if (input.amount !== undefined) update.amount = Math.round(input.amount);
+    if (input.direction !== undefined) update.direction = input.direction;
+    if (input.amount !== undefined) {
+      const amount = Math.round(input.amount);
+      if (amount < Number(existing.paid_amount ?? 0)) {
+        return NextResponse.json(
+          { error: "Tổng khoản nợ không thể thấp hơn số đã thanh toán." },
+          { status: 400 }
+        );
+      }
+      update.amount = amount;
+    }
     if (input.note !== undefined) update.note = input.note;
+    if (input.creditor_bank_bin !== undefined) {
+      update.creditor_bank_bin = input.creditor_bank_bin;
+    }
+    if (input.creditor_bank_account_no !== undefined) {
+      update.creditor_bank_account_no = input.creditor_bank_account_no;
+    }
+    if (input.creditor_bank_account_name !== undefined) {
+      update.creditor_bank_account_name = input.creditor_bank_account_name;
+    }
     if (input.due_date !== undefined) update.due_date = input.due_date;
     if (input.wallet_id !== undefined) update.wallet_id = input.wallet_id;
 
@@ -269,6 +342,9 @@ export async function PATCH(request: Request) {
     if (input.is_settled !== undefined) {
       update.is_settled = input.is_settled;
       update.settled_at = input.is_settled ? nowIso : null;
+      if (input.is_settled) {
+        update.paid_amount = Math.round(input.amount ?? Number(existing.amount));
+      }
     }
 
     const { data: updated, error } = await admin
@@ -291,7 +367,10 @@ export async function PATCH(request: Request) {
     let updatedWallet = null;
     const settleWalletId = input.wallet_id ?? updated.wallet_id ?? null;
     if (becomingSettled && input.apply_to_wallet && settleWalletId) {
-      const amt = Number(updated.amount ?? 0);
+      const amt = Math.max(
+        0,
+        Number(updated.amount ?? 0) - Number(existing.paid_amount ?? 0)
+      );
       const delta = updated.direction === "borrowed" ? -amt : amt;
       updatedWallet = await adjustWalletBalance(
         admin,
@@ -306,7 +385,13 @@ export async function PATCH(request: Request) {
         ...updated,
         direction: normalizeDebtDirection(updated.direction),
         amount: Number(updated.amount ?? 0),
+        paid_amount: Number(updated.paid_amount ?? 0),
+        remaining_amount: Math.max(
+          0,
+          Number(updated.amount ?? 0) - Number(updated.paid_amount ?? 0)
+        ),
         note: updated.note ?? "",
+        payments: [],
       },
       wallet: updatedWallet,
     });

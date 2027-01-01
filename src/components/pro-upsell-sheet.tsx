@@ -28,8 +28,8 @@ const UPSELL_COPY: Record<
     subtitle: "Lên TingVí Pro để tạo không giới hạn ví tiền cho từng mục đích.",
   },
   piggy: {
-    title: "Ống heo đầy 3 hũ rồi!",
-    subtitle: "Lên TingVí Pro để mở thêm thật nhiều ống heo mục tiêu cùng lúc.",
+    title: "Bạn đã đạt giới hạn miễn phí rồi nè!",
+    subtitle: "Lên TingVí Pro để mở rộng thêm các công cụ quản lý tài chính.",
   },
   budgets: {
     title: "Đủ 3 hũ giới hạn rồi nè!",
@@ -81,11 +81,11 @@ const UPSELL_COPY: Record<
 const DEFAULT_UPSELL_COPY = {
   title: "Mở khóa toàn bộ TingVí Pro!",
   subtitle:
-    "Trải nghiệm không giới hạn Ví, Ống heo, Đồng bộ Lịch & nhân đôi Điểm Ting mỗi ngày.",
+    "Trải nghiệm thêm các công cụ quản lý tài chính, Đồng bộ Lịch & nhân đôi Điểm Ting mỗi ngày.",
 };
 
 const TOP_PRO_PERKS = [
-  "Không giới hạn Ví tiền, Ống heo, Hũ chi tiêu & Nhóm chung",
+  "Không giới hạn Ví, khoản Trả góp & Sổ nợ",
   "Đồng bộ Lịch điện thoại 1 chạm & Xuất bảng Excel chuẩn tiếng Việt",
   "Nhân đôi Điểm Ting + Tặng 2 khiên/tháng + Bộ Hoàng gia VIP",
 ];

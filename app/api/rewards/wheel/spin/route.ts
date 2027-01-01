@@ -1,4 +1,8 @@
 import { NextResponse } from "next/server";
+import {
+  detectBudgetThresholdCrossing,
+  scheduleAdminEssential,
+} from "@/lib/notifications/admin-alerts";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -11,7 +15,7 @@ import {
   getRewardEconomySettings,
 } from "@/lib/rewards/economy-server";
 import { checkUserAndIpRateLimit } from "@/lib/security/rate-limit";
-import { getTodayInHoChiMinh } from "@/src/lib/billing-date";
+import { formatVND, getTodayInHoChiMinh } from "@/src/lib/billing-date";
 import {
   filterRealPrizesForUserEligibility,
   isRealPrizeType,
@@ -247,6 +251,35 @@ export async function POST(request: Request) {
         { error: "Không thể lưu kết quả vòng quay. Đã hoàn điểm cho bạn." },
         { status: 500 }
       );
+    }
+
+    const beforeCommittedVnd = monthlyStats.spentVnd + monthlyStats.pendingVnd;
+    const afterCommittedVnd =
+      beforeCommittedVnd + Math.max(0, Number(chosen.reward_value) || 0);
+    const budgetCrossing = requiresPayout
+      ? detectBudgetThresholdCrossing(
+          beforeCommittedVnd,
+          afterCommittedVnd,
+          monthlyStats.monthlyBudgetVnd
+        )
+      : null;
+    if (budgetCrossing) {
+      const thresholdLabel = budgetCrossing === "limit" ? "100%" : "80%";
+      const usagePercent =
+        monthlyStats.monthlyBudgetVnd > 0
+          ? Math.round(
+              (afterCommittedVnd / monthlyStats.monthlyBudgetVnd) * 100
+            )
+          : 100;
+      scheduleAdminEssential({
+        event: "budget_threshold",
+        title:
+          budgetCrossing === "limit"
+            ? "🚨 Quỹ thưởng vừa chạm trần tháng"
+            : "⚠️ Quỹ thưởng vừa chạm ngưỡng 80%",
+        body: `Một lượt quay trúng quà thật đã đưa quỹ tới ${usagePercent}% (mốc ${thresholdLabel}). Đã chi: ${formatVND(monthlyStats.spentVnd)} · Đang chờ duyệt: ${formatVND(monthlyStats.pendingVnd)} · Quà mới: ${formatVND(Number(chosen.reward_value))} · Tổng cam kết: ${formatVND(afterCommittedVnd)} / ${formatVND(monthlyStats.monthlyBudgetVnd)}.`,
+        adminPath: "/admin",
+      });
     }
 
     // 5. Nếu trúng quà 0đ -> cộng quyền lợi ngay lập tức vào hồ sơ

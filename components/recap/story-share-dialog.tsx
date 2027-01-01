@@ -98,17 +98,17 @@ export function StoryShareDialog({
     setLoading(true);
     setErrorMessage(null);
     try {
-      const [txRes, piggyRes, profileRes] = await Promise.all([
+      const [txRes, installmentsRes, profileRes] = await Promise.all([
         fetch(`/api/transactions?month=${encodeURIComponent(targetMonth)}`, {
           cache: "no-store",
         }),
-        fetch("/api/piggy", { cache: "no-store" }),
+        fetch("/api/installments", { cache: "no-store" }),
         fetch("/api/profile", { cache: "no-store" }),
       ]);
 
       const txJson = await txRes.json().catch(() => ({}));
-      const piggyJson = piggyRes.ok
-        ? await piggyRes.json().catch(() => ({}))
+      const installmentsJson = installmentsRes.ok
+        ? await installmentsRes.json().catch(() => ({}))
         : {};
       const profileJson = profileRes.ok
         ? await profileRes.json().catch(() => ({}))
@@ -125,13 +125,7 @@ export function StoryShareDialog({
         : [];
       const top = breakdown[0] ?? null;
 
-      const piggies = Array.isArray(piggyJson.piggy_banks)
-        ? (piggyJson.piggy_banks as Array<{ current_amount?: number }>)
-        : [];
-      const totalPiggySaved = piggies.reduce(
-        (sum, p) => sum + Number(p.current_amount ?? 0),
-        0
-      );
+      const installmentSummary = installmentsJson.summary ?? {};
 
       const displayName =
         profileJson.profile?.resolved_display_name ||
@@ -157,8 +151,10 @@ export function StoryShareDialog({
               percentage: Number(top.percentage ?? 0),
             }
           : null,
-        totalPiggySaved,
-        piggyCount: piggies.length,
+        installmentRemainingTotal: Number(
+          installmentSummary.remainingTotal ?? 0
+        ),
+        activeInstallmentCount: Number(installmentSummary.activeCount ?? 0),
       });
     } catch {
       setErrorMessage("Lỗi kết nối máy chủ. Thử lại sau nhé!");

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getEmailAppUrl } from "@/lib/app-url";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { sendProOrderAdminNotificationEmail } from "@/lib/notifications/email";
+import { scheduleAdminEssential } from "@/lib/notifications/admin-alerts";
 import { formatProOrderRow } from "@/lib/pro/voucher-server";
 import {
   checkUserAndIpRateLimit,
@@ -17,6 +17,7 @@ import {
 import { resolveOrderPlan } from "@/src/lib/pro-plans";
 import { isUserPro } from "@/src/lib/subscription";
 import { uuidSchema } from "@/src/lib/validators";
+import { formatVND } from "@/src/lib/billing-date";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -131,6 +132,8 @@ export async function POST(
       });
     }
 
+    const shouldNotifyAdmin =
+      order.status !== "confirmed_by_user" && !order.user_marked_paid_at;
     const nowIso = new Date().toISOString();
     const { data: updated, error: updateError } = await admin
       .from("pro_orders")
@@ -222,28 +225,30 @@ export async function POST(
       );
     }
 
-    const mailResult = await sendProOrderAdminNotificationEmail({
-      orderId: updated.id,
-      planName: plan.name,
-      amount: Number(updated.amount),
-      transferCode: updated.transfer_code,
-      buyerName,
-      buyerEmail: user.email ?? "khong-ro@tingvi.app",
-      approveUrl,
-      rejectUrl,
-    });
-
-    if (!mailResult.ok) {
-      console.warn(
-        "[POST /api/pro/order/[id]/mark-paid] Không thể gửi email báo Admin:",
-        mailResult.message
-      );
+    if (shouldNotifyAdmin) {
+      const buyerEmail = user.email ?? "khong-ro@tingvi.app";
+      scheduleAdminEssential({
+        event: "pro_order_paid",
+        title: `💰 Đơn Pro mới cần đối chiếu (${plan.name} · ${formatVND(Number(updated.amount))})`,
+        body: `Email: ${buyerEmail}\nMã đơn: ${updated.id}\nTrạng thái: Chờ Admin đối chiếu; Pro đang mở tạm 24 giờ.`,
+        adminPath: "/admin",
+        proOrderEmail: {
+          orderId: updated.id,
+          planName: plan.name,
+          amount: Number(updated.amount),
+          transferCode: updated.transfer_code,
+          buyerName,
+          buyerEmail,
+          approveUrl,
+          rejectUrl,
+        },
+      });
     }
 
     return NextResponse.json({
       ok: true,
       order: formatProOrderRow(updated, paymentConfig),
-      adminNotified: mailResult.ok,
+      adminNotificationQueued: shouldNotifyAdmin,
       graceActivated,
       pro_expires_at: graceExpiresAt,
       message: graceActivated

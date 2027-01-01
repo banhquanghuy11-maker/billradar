@@ -39,15 +39,15 @@ export const PRO_TOUR_DEFINITIONS: Record<ProTourKey, ProTourDefinition> = {
     mascotCrown: true,
     steps: [
       {
-        id: "pro_wallets_piggy",
+        id: "pro_wallets_installments",
         route: "/wallets?tab=wallets",
         rewardShopAction: "close",
         targetTourId: "pro-wallets-add",
-        title: "Không giới hạn Ví, Ống heo & Hũ chi tiêu",
-        badge: "Ví & Tiết kiệm",
+        title: "Không giới hạn Ví, Trả góp & Sổ nợ",
+        badge: "Ví & nghĩa vụ",
         stepsAZ: [
           "Chạm “+ Thêm ví” → tách riêng Tiền mặt, Ngân hàng, Quỹ dự phòng không giới hạn.",
-          "Chuyển tab “Ống heo” → tạo nhiều mục tiêu tiết kiệm song song, đút xu leng keng.",
+          "Mở tab “Trả góp” hoặc “Vay & Nợ” để theo dõi các khoản cần thanh toán.",
           "Kéo xuống “Giới hạn chi tiêu” → đặt mức trần cho mọi danh mục để khỏi lố tay.",
         ],
         tip: "Tách rõ từng ví giúp Bé Ví tính chuẩn con số Hôm nay được tiêu hơn hẳn đó!",
@@ -277,7 +277,7 @@ export const PRO_WELCOME_HIGHLIGHTS: Array<{
 }> = [
   {
     emoji: "👛",
-    title: "Không giới hạn Ví, Ống heo & Hũ chi tiêu",
+    title: "Không giới hạn Ví, Trả góp & Sổ nợ",
     desc: "Tách bạch mọi khoản tiền và đặt trần chi thoải mái",
   },
   {

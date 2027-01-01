@@ -112,7 +112,7 @@ export function DailyQuestsDialog() {
     if (key === "log_tx") {
       window.dispatchEvent(new CustomEvent("tingvi:open-quick-add"));
     } else if (key === "feed_piggy") {
-      router.push("/wallets?tab=piggy");
+      router.push("/wallets?tab=installments");
     }
   }
 

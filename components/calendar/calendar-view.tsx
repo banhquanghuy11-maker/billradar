@@ -39,6 +39,8 @@ import {
 } from "@/src/lib/billing-date";
 import { buildIcsCalendar, triggerIcsDownload } from "@/src/lib/ics";
 import { formatShortCompactVnd } from "@/src/lib/piggy";
+import type { InstallmentLike } from "@/src/lib/installments";
+import type { PersonalDebtDTO } from "@/src/lib/debts";
 import { getLowestProPriceShortLabel } from "@/src/lib/pro-plans";
 import {
   getTxCategoryMeta,
@@ -135,6 +137,8 @@ export function CalendarView() {
   }
 
   const [items, setItems] = React.useState<RecurringItemDTO[]>([]);
+  const [installments, setInstallments] = React.useState<InstallmentLike[]>([]);
+  const [debts, setDebts] = React.useState<PersonalDebtDTO[]>([]);
   const [analytics, setAnalytics] = React.useState<AnalyticsDTO | null>(null);
   const [profile, setProfile] = React.useState<ProfileDTO | null>(null);
   const [loading, setLoading] = React.useState(true);
@@ -158,18 +162,30 @@ export function CalendarView() {
   const fetchCalendarData = React.useCallback(async () => {
     setErrorMessage(null);
     try {
-      const [itemsRes, analyticsRes, profileRes, txRes] = await Promise.all([
+      const [
+        itemsRes,
+        analyticsRes,
+        profileRes,
+        txRes,
+        installmentsRes,
+        debtsRes,
+      ] = await Promise.all([
         fetch("/api/items?status=active", { cache: "no-store" }),
         fetch("/api/analytics", { cache: "no-store" }),
         fetch("/api/profile", { cache: "no-store" }),
         fetch(`/api/transactions?month=${viewMonthKey}&limit=400`, {
           cache: "no-store",
         }),
+        fetch("/api/installments", { cache: "no-store" }),
+        fetch("/api/debts", { cache: "no-store" }),
       ]);
 
-      const [itemsJson, analyticsJson] = await Promise.all([
+      const [itemsJson, analyticsJson, installmentsJson, debtsJson] =
+        await Promise.all([
         itemsRes.json(),
         analyticsRes.json(),
+        installmentsRes.ok ? installmentsRes.json() : Promise.resolve({}),
+        debtsRes.ok ? debtsRes.json() : Promise.resolve({}),
       ]);
 
       if (!itemsRes.ok) {
@@ -178,6 +194,8 @@ export function CalendarView() {
       }
 
       setItems(itemsJson.items ?? []);
+      setInstallments(installmentsJson.installments ?? []);
+      setDebts(debtsJson.debts ?? []);
       if (analyticsRes.ok) {
         setAnalytics(analyticsJson);
       }
@@ -327,6 +345,43 @@ export function CalendarView() {
   }, [viewYear, viewMonth, selectedDate, todayISO, occurrencesByDate]);
 
   const selectedDayItems = occurrencesByDate.get(selectedDate) ?? [];
+  const selectedDayInstallments = installments.filter(
+    (item) =>
+      item.status === "active" && item.next_due_date === selectedDate
+  );
+  const selectedDayDebts = debts.filter(
+    (debt) => !debt.is_settled && debt.due_date === selectedDate
+  );
+  const installmentsByDate = React.useMemo(() => {
+    const map = new Map<string, InstallmentLike[]>();
+    for (const installment of installments) {
+      if (
+        installment.status !== "active" ||
+        !installment.next_due_date?.startsWith(`${viewMonthKey}-`)
+      ) {
+        continue;
+      }
+      const list = map.get(installment.next_due_date) ?? [];
+      list.push(installment);
+      map.set(installment.next_due_date, list);
+    }
+    return map;
+  }, [installments, viewMonthKey]);
+  const debtsByDate = React.useMemo(() => {
+    const map = new Map<string, PersonalDebtDTO[]>();
+    for (const debt of debts) {
+      if (
+        debt.is_settled ||
+        !debt.due_date?.startsWith(`${viewMonthKey}-`)
+      ) {
+        continue;
+      }
+      const list = map.get(debt.due_date) ?? [];
+      list.push(debt);
+      map.set(debt.due_date, list);
+    }
+    return map;
+  }, [debts, viewMonthKey]);
   const categoryData = analytics?.category_breakdown ?? [];
 
   // Bản đồ nhiệt chi tiêu theo từng ngày trong tháng đang xem
@@ -552,6 +607,11 @@ export function CalendarView() {
                     }
 
                     const dayItems = occurrencesByDate.get(cell.dateStr) ?? [];
+                    const dayInstallments =
+                      installmentsByDate.get(cell.dateStr) ?? [];
+                    const dayDebts = debtsByDate.get(cell.dateStr) ?? [];
+                    const hasDueItems =
+                      dayItems.length + dayInstallments.length + dayDebts.length > 0;
                     const dayTxInfo = txByDate.get(cell.dateStr);
                     const dayExp = dayTxInfo?.expense ?? 0;
                     const isToday = cell.dateStr === todayISO;
@@ -580,10 +640,10 @@ export function CalendarView() {
                             ? "border-primary ring-2 ring-primary/35 font-black"
                             : isToday
                               ? "border-primary/60 font-extrabold"
-                              : dayExp > 0 || dayItems.length > 0
+                              : dayExp > 0 || hasDueItems
                                 ? ""
                                 : "border-transparent hover:bg-muted/60",
-                          dayItems.length > 0 && !isSelected && dayExp === 0 && "bg-card border-border/70"
+                          hasDueItems && !isSelected && dayExp === 0 && "bg-card border-border/70"
                         )}
                       >
                         <span className={cn("leading-none", isSelected && "text-primary")}>
@@ -598,9 +658,9 @@ export function CalendarView() {
                           <span className="h-2" />
                         )}
 
-                        {dayItems.length > 0 ? (
+                        {hasDueItems ? (
                           <div className="flex items-center justify-center gap-0.5 flex-wrap max-w-full">
-                            {dayItems.slice(0, 3).map((item) => (
+                            {dayItems.slice(0, 2).map((item) => (
                               <span
                                 key={`${cell.dateStr}-${item.id}`}
                                 className={cn(
@@ -609,9 +669,21 @@ export function CalendarView() {
                                 )}
                               />
                             ))}
-                            {dayItems.length > 3 && (
+                            {dayInstallments.slice(0, 1).map((item, index) => (
+                              <span
+                                key={`${cell.dateStr}-installment-${index}`}
+                                className="size-1.5 rounded-full bg-violet-500"
+                              />
+                            ))}
+                            {dayDebts.slice(0, 1).map((item) => (
+                              <span
+                                key={`${cell.dateStr}-debt-${item.id}`}
+                                className="size-1.5 rounded-full bg-sky-500"
+                              />
+                            ))}
+                            {dayItems.length + dayInstallments.length + dayDebts.length > 4 && (
                               <span className="text-[8px] leading-none text-muted-foreground">
-                                +{dayItems.length - 3}
+                                +{dayItems.length + dayInstallments.length + dayDebts.length - 4}
                               </span>
                             )}
                           </div>
@@ -641,6 +713,14 @@ export function CalendarView() {
                     <span className="size-2 rounded-full bg-red-600" />
                     Hóa đơn đến hạn
                   </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="size-2 rounded-full bg-violet-500" />
+                    Trả góp
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="size-2 rounded-full bg-sky-500" />
+                    Vay &amp; Nợ
+                  </span>
                 </div>
               </>
             )}
@@ -656,8 +736,11 @@ export function CalendarView() {
                   Ngày {formatDisplayDate(selectedDate)}
                 </CardTitle>
                 <CardDescription className="text-xs font-semibold">
-                  {selectedDayTx.length > 0 || selectedDayItems.length > 0
-                    ? `${selectedDayTx.length} giao dịch · ${selectedDayItems.length} hóa đơn`
+                  {selectedDayTx.length > 0 ||
+                  selectedDayItems.length > 0 ||
+                  selectedDayInstallments.length > 0 ||
+                  selectedDayDebts.length > 0
+                    ? `${selectedDayTx.length} giao dịch · ${selectedDayItems.length} hóa đơn · ${selectedDayInstallments.length} trả góp · ${selectedDayDebts.length} khoản nợ`
                     : "Chưa có giao dịch hay hóa đơn trong ngày này."}
                 </CardDescription>
               </div>
@@ -695,7 +778,10 @@ export function CalendarView() {
           <CardContent className="space-y-3">
             {loading ? (
               <Skeleton className="h-32 w-full rounded-2xl" />
-            ) : selectedDayItems.length === 0 && selectedDayTx.length === 0 ? (
+            ) : selectedDayItems.length === 0 &&
+              selectedDayInstallments.length === 0 &&
+              selectedDayDebts.length === 0 &&
+              selectedDayTx.length === 0 ? (
               <div className="rounded-2xl border-2 border-dashed py-8 px-4 text-center text-xs font-semibold text-muted-foreground">
                 Chạm vào bất kỳ ngày nào trên lịch để xem Thu/Chi &amp; Hóa đơn, hoặc bấm &ldquo;Ghi ngày này&rdquo; để bổ sung nhé!
               </div>
@@ -853,6 +939,60 @@ export function CalendarView() {
                   </div>
                 );
               })}
+                  </div>
+                )}
+                {selectedDayInstallments.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-[11px] font-black uppercase tracking-wider text-muted-foreground">
+                      Trả góp đến hạn
+                    </p>
+                    {selectedDayInstallments.map((installment, index) => (
+                      <div
+                        key={`installment-${index}`}
+                        className="flex items-center justify-between gap-3 rounded-2xl border border-violet-200 bg-violet-50/70 px-3 py-2.5 dark:border-violet-900 dark:bg-violet-950/30"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-bold">
+                            {installment.name ?? "Khoản trả góp"}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">
+                            Kỳ {Number(installment.paid_periods) + 1} /{" "}
+                            {installment.total_periods}
+                          </p>
+                        </div>
+                        <span className="shrink-0 text-sm font-black tabular-nums">
+                          {hideAmounts ? "••••" : formatVND(installment.amount)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {selectedDayDebts.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-[11px] font-black uppercase tracking-wider text-muted-foreground">
+                      Ngày hẹn Vay &amp; Nợ
+                    </p>
+                    {selectedDayDebts.map((debt) => (
+                      <div
+                        key={`debt-${debt.id}`}
+                        className="flex items-center justify-between gap-3 rounded-2xl border border-sky-200 bg-sky-50/70 px-3 py-2.5 dark:border-sky-900 dark:bg-sky-950/30"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-bold">
+                            {debt.person_name}
+                          </p>
+                          <p className="truncate text-[11px] text-muted-foreground">
+                            {debt.direction === "lent" ? "Thu nợ" : "Trả nợ"}
+                            {debt.note ? ` · ${debt.note}` : ""}
+                          </p>
+                        </div>
+                        <span className="shrink-0 text-sm font-black tabular-nums">
+                          {hideAmounts
+                            ? "••••"
+                            : formatVND(debt.remaining_amount)}
+                        </span>
+                      </div>
+                    ))}
                   </div>
                 )}
               </>

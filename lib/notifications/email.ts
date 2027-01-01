@@ -30,6 +30,68 @@ export function isEmailConfigured(): boolean {
   return getGmailCredentials() !== null;
 }
 
+export interface AdminEssentialEmailParams {
+  to: string;
+  title: string;
+  body: string;
+  adminPath: string;
+}
+
+export async function sendAdminEssentialEmail(
+  params: AdminEssentialEmailParams
+): Promise<{ ok: true; id?: string } | { ok: false; message: string }> {
+  const credentials = getGmailCredentials();
+  if (!credentials) {
+    return {
+      ok: false,
+      message: "Chưa cấu hình đầy đủ GMAIL_USER và GMAIL_APP_PASSWORD.",
+    };
+  }
+
+  const safePath =
+    params.adminPath.startsWith("/") && !params.adminPath.startsWith("//")
+      ? params.adminPath
+      : "/admin";
+  const adminUrl = `${getEmailAppUrl()}${safePath}`;
+  const subject = `[TingVí Admin] ${params.title}`;
+  const html = `
+  <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; padding: 20px; color: #111827;">
+    <div style="background: #10b981; color: #ffffff; padding: 16px 20px; border-radius: 14px 14px 0 0;">
+      <strong style="font-size: 18px;">${escapeHtml(params.title)}</strong>
+    </div>
+    <div style="border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 12px 12px; padding: 20px; background: #ffffff;">
+      <p style="margin: 0 0 18px; line-height: 1.5; white-space: pre-wrap;">${escapeHtml(params.body)}</p>
+      <a href="${escapeHtml(adminUrl)}" style="display: inline-block; background: #10b981; color: #ffffff; text-decoration: none; padding: 11px 18px; border-radius: 10px; font-weight: 700; font-size: 14px;">Mở Trang Quản trị</a>
+    </div>
+  </div>`;
+
+  try {
+    const transporter = nodemailer.createTransport({
+      service: "gmail",
+      auth: {
+        user: credentials.user,
+        pass: credentials.pass,
+      },
+    });
+    const info = await transporter.sendMail({
+      from: `TingVí <${credentials.user}>`,
+      to: params.to,
+      subject,
+      html,
+    });
+    return { ok: true, id: info.messageId };
+  } catch (err) {
+    console.error("[email] Gửi email thông báo Admin thất bại:", err);
+    return {
+      ok: false,
+      message:
+        err instanceof Error
+          ? err.message
+          : "Không thể gửi email thông báo Admin.",
+    };
+  }
+}
+
 export interface ReminderEmailParams {
   to: string;
   fullName?: string | null;
@@ -45,6 +107,8 @@ export interface ReminderEmailParams {
   paymentSource?: string | null;
   cancelUrl?: string | null;
   appUrl?: string;
+  reminderKind?: "installment" | "debt";
+  periodLabel?: string;
 }
 
 export async function sendReminderEmail(
@@ -72,9 +136,15 @@ export async function sendReminderEmail(
       : params.daysLeft === 1
         ? "NGÀY MAI"
         : `Còn ${params.daysLeft} ngày`;
-
+  const obligationKind =
+    params.reminderKind === "installment" ? "Kỳ trả góp" : "Khoản Vay & Nợ";
+  const safePeriodLabel = params.periodLabel
+    ? ` ${escapeHtml(params.periodLabel)}`
+    : "";
   const trimmedGroupName = params.groupName?.trim() || null;
-  const subject = trimmedGroupName
+  const subject = params.reminderKind
+    ? `[TingVí] ${urgencyLabel}: ${obligationKind} "${params.itemName}" (${shareDisplay})`
+    : trimmedGroupName
     ? isTrial
       ? `[${trimmedGroupName}] ${urgencyLabel}: Gói dùng thử "${params.itemName}" sắp hết hạn!`
       : `[${trimmedGroupName}] ${params.itemName} sắp đến hạn (phần bạn: ${shareDisplay})`
@@ -113,7 +183,9 @@ export async function sendReminderEmail(
       }
       <p style="margin: 0 0 16px; line-height: 1.5;">
         ${
-          isTrial
+          params.reminderKind
+            ? `${obligationKind} <strong>${safeName}</strong>${safePeriodLabel} sẽ đến hạn vào <strong>${dueText}</strong> (${escapeHtml(urgencyLabel)}).`
+            : isTrial
             ? `Gói dùng thử <strong>${safeName}</strong> sẽ hết hạn vào <strong>${dueText}</strong> (${escapeHtml(urgencyLabel)}). Hãy hủy ngay nếu bạn không có nhu cầu gia hạn để tránh bị trừ tiền tự động.`
             : isVariable
               ? `Khoản <strong>${safeName}</strong> sẽ đến hạn vào <strong>${dueText}</strong> (${escapeHtml(urgencyLabel)}). Số tiền hiện tại là mức tạm tính — chạm <strong>Mở TingVí</strong> để chốt số thực tế tháng này.`
@@ -123,7 +195,7 @@ export async function sendReminderEmail(
 
       <table style="width: 100%; border-collapse: collapse; margin-bottom: 18px; font-size: 14px; background: #f9fafb; border-radius: 8px;">
         <tr>
-          <td style="padding: 8px 12px; color: #6b7280;">Phần của bạn</td>
+          <td style="padding: 8px 12px; color: #6b7280;">${params.reminderKind ? "Số tiền đến hạn" : "Phần của bạn"}</td>
           <td style="padding: 8px 12px; text-align: right; font-weight: 700; color: #059669;">${escapeHtml(shareDisplay)}</td>
         </tr>
         ${
@@ -319,6 +391,7 @@ export async function sendFeedbackEmail(
 }
 
 export interface ProOrderAdminEmailParams {
+  to?: string;
   orderId: string;
   planName: string;
   amount: number;
@@ -330,6 +403,9 @@ export interface ProOrderAdminEmailParams {
   approveUrl?: string | null;
   /** Link Từ chối nhanh có chữ ký HMAC (tùy chọn) */
   rejectUrl?: string | null;
+  adminPath?: string;
+  alertTitle?: string;
+  alertBody?: string;
 }
 
 /**
@@ -347,13 +423,19 @@ export async function sendProOrderAdminNotificationEmail(
   }
 
   const adminEmails = parseAdminEmails();
-  const recipient = adminEmails[0] || credentials.user;
+  const recipient = params.to?.trim() || adminEmails[0] || credentials.user;
   const from = `TingVí <${credentials.user}>`;
   const appUrl = getEmailAppUrl();
-  const adminOrdersUrl = `${appUrl}/admin?tab=pro`;
+  const safeAdminPath =
+    params.adminPath?.startsWith("/") && !params.adminPath.startsWith("//")
+      ? params.adminPath
+      : "/admin?tab=pro";
+  const adminOrdersUrl = `${appUrl}${safeAdminPath}`;
 
   const amountText = formatVND(params.amount);
-  const subject = `[TingVí Pro] Đơn mới ${amountText} - ${params.transferCode}`;
+  const subject =
+    params.alertTitle ??
+    `[TingVí Pro] Đơn mới ${amountText} - ${params.transferCode}`;
 
   const timeVn = new Intl.DateTimeFormat("vi-VN", {
     timeZone: DEFAULT_TIMEZONE,
@@ -398,8 +480,8 @@ export async function sendProOrderAdminNotificationEmail(
         </tr>
       </table>
 
-      <p style="margin: 0 0 16px; font-size: 13px; color: #4b5563; line-height: 1.5;">
-        Kiểm tra biến động số dư Vietcombank đúng mã <strong>${escapeHtml(params.transferCode)}</strong> rồi bấm duyệt 1 chạm ngay trong email để kích hoạt TingVí Pro cho người dùng.
+      <p style="margin: 0 0 16px; font-size: 13px; color: #4b5563; line-height: 1.5; white-space: pre-wrap;">
+        ${params.alertBody ? escapeHtml(params.alertBody) : `Kiểm tra biến động số dư Vietcombank đúng mã <strong>${escapeHtml(params.transferCode)}</strong> rồi bấm duyệt 1 chạm ngay trong email để kích hoạt TingVí Pro cho người dùng.`}
       </p>
 
       ${
@@ -516,7 +598,7 @@ export async function sendProApprovedUserEmail(
       <div style="margin: 0 0 18px; font-size: 13px; color: #374151; line-height: 1.6;">
         <strong>5 đặc quyền đã mở khóa cho bạn:</strong>
         <ul style="margin: 8px 0 0; padding-left: 18px;">
-          <li>Không giới hạn Ví tiền, Ống heo mục tiêu, Hũ chi tiêu &amp; Nhóm chung</li>
+          <li>Không giới hạn Ví, khoản Trả góp &amp; Sổ nợ</li>
           <li>Đồng bộ Lịch điện thoại 1 chạm (iPhone &amp; Google Calendar)</li>
           <li>Xuất bảng chi tiêu Excel chuẩn tiếng Việt &amp; Thẻ ảnh Tổng kết VIP</li>
           <li>Nhân đôi Điểm Ting mỗi ngày + tặng +2 Khiên giữ chuỗi đầu mỗi tháng</li>

@@ -26,9 +26,9 @@ function resolveMetadataBase(): URL {
   }
 }
 
-const SITE_TITLE = "TingVí — Nhắc kịp hạn, ví luôn an toàn";
+const SITE_TITLE = "TingVí — Biết hôm nay được tiêu bao nhiêu";
 const SITE_DESCRIPTION =
-  "Quản lý hóa đơn định kỳ, chặn gói dùng thử quên hủy và chia bill VietQR 1 chạm gửi thẳng Zalo.";
+  "Ghi chi tiêu trong 3 giây, theo dõi hóa đơn và chia tiền nhóm rõ ràng cùng TingVí.";
 
 export const metadata: Metadata = {
   metadataBase: resolveMetadataBase(),

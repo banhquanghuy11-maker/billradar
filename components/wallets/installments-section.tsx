@@ -1,0 +1,444 @@
+"use client";
+
+import * as React from "react";
+import {
+  CheckCircle2,
+  Clock3,
+  Loader2,
+  Plus,
+  Trash2,
+  WalletCards,
+} from "lucide-react";
+import { formatDisplayDate, formatVND } from "@/src/lib/billing-date";
+import type { InstallmentOverview } from "@/src/lib/installments";
+import type { Database } from "@/types/database";
+import type { WalletDTO } from "@/src/lib/wallets";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
+import { InstallmentFormDialog } from "./installment-form-dialog";
+import { PayInstallmentDialog } from "./pay-installment-dialog";
+
+type InstallmentRow = Database["public"]["Tables"]["installments"]["Row"];
+type InstallmentPayment =
+  Database["public"]["Tables"]["installment_payments"]["Row"];
+
+export type InstallmentDTO = InstallmentRow & {
+  payments: InstallmentPayment[];
+  overview: InstallmentOverview;
+};
+
+interface InstallmentsSectionProps {
+  wallets: WalletDTO[];
+  hideNumbers?: boolean;
+  onWalletBalanceChanged?: (updatedWallet: WalletDTO) => void;
+}
+
+const CATEGORY_LABELS: Record<string, string> = {
+  vehicle: "🏍️",
+  phone: "📱",
+  electronics: "💻",
+  credit_card: "💳",
+  other: "🏦",
+};
+
+function getStatusLabel(installment: InstallmentDTO): {
+  label: string;
+  className: string;
+} {
+  if (installment.status === "completed") {
+    return {
+      label: "Đã xong",
+      className: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
+    };
+  }
+  if (installment.overview.status === "overdue") {
+    return {
+      label: "Quá hạn",
+      className: "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300",
+    };
+  }
+  if (installment.overview.status === "due_soon") {
+    const days = installment.overview.daysUntilDue ?? 0;
+    return {
+      label: days === 0 ? "Đến hạn hôm nay" : `Còn ${days} ngày`,
+      className: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
+    };
+  }
+  return {
+    label: installment.next_due_date
+      ? `Hạn ${formatDisplayDate(installment.next_due_date)}`
+      : "Sắp tới",
+    className: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
+  };
+}
+
+export function InstallmentsSection({
+  wallets,
+  hideNumbers = false,
+  onWalletBalanceChanged,
+}: InstallmentsSectionProps) {
+  const [installments, setInstallments] = React.useState<InstallmentDTO[]>([]);
+  const [summary, setSummary] = React.useState({
+    remainingTotal: 0,
+    dueThisMonthTotal: 0,
+    activeCount: 0,
+  });
+  const [loading, setLoading] = React.useState(true);
+  const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+  const [formOpen, setFormOpen] = React.useState(false);
+  const [editing, setEditing] = React.useState<InstallmentDTO | null>(null);
+  const [details, setDetails] = React.useState<InstallmentDTO | null>(null);
+  const [paying, setPaying] = React.useState<InstallmentDTO | null>(null);
+  const [showCompleted, setShowCompleted] = React.useState(false);
+  const [deletingId, setDeletingId] = React.useState<string | null>(null);
+  const deepLinkHandled = React.useRef(false);
+
+  const load = React.useCallback(async () => {
+    setErrorMessage(null);
+    try {
+      const response = await fetch("/api/installments", { cache: "no-store" });
+      const json = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setErrorMessage(json.error ?? "Chưa tải được danh sách trả góp.");
+        return;
+      }
+      setInstallments((json.installments ?? []) as InstallmentDTO[]);
+      setSummary({
+        remainingTotal: Number(json.summary?.remainingTotal ?? 0),
+        dueThisMonthTotal: Number(json.summary?.dueThisMonthTotal ?? 0),
+        activeCount: Number(json.summary?.activeCount ?? 0),
+      });
+    } catch {
+      setErrorMessage("Lỗi kết nối máy chủ khi tải khoản trả góp.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    void load();
+  }, [load]);
+
+  React.useEffect(() => {
+    if (deepLinkHandled.current || installments.length === 0) return;
+    const url = new URL(window.location.href);
+    const installmentId = url.searchParams.get("pay");
+    if (!installmentId) return;
+    const target = installments.find((item) => item.id === installmentId);
+    deepLinkHandled.current = true;
+    url.searchParams.delete("pay");
+    window.history.replaceState({}, "", `${url.pathname}${url.search}`);
+    if (target?.status === "active") setPaying(target);
+  }, [installments]);
+
+  const active = installments.filter((item) => item.status === "active");
+  const completed = installments.filter((item) => item.status === "completed");
+
+  function openCreate() {
+    setEditing(null);
+    setFormOpen(true);
+  }
+
+  function openEdit(item: InstallmentDTO) {
+    setDetails(null);
+    setEditing(item);
+    setFormOpen(true);
+  }
+
+  function openPay(item: InstallmentDTO) {
+    setDetails(null);
+    setPaying(item);
+  }
+
+  async function deleteInstallment(item: InstallmentDTO) {
+    if (!window.confirm(`Xóa khoản góp "${item.name}" và toàn bộ lịch sử?`)) return;
+    setDeletingId(item.id);
+    try {
+      const response = await fetch(`/api/installments/${item.id}`, {
+        method: "DELETE",
+      });
+      const json = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setErrorMessage(json.error ?? "Không thể xóa khoản góp.");
+        return;
+      }
+      setDetails(null);
+      await load();
+    } catch {
+      setErrorMessage("Không thể kết nối máy chủ khi xóa khoản góp.");
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
+  function handlePaid(next: InstallmentDTO, wallet: WalletDTO | null) {
+    setInstallments((previous) =>
+      previous.map((item) =>
+        item.id === next.id
+          ? {
+              ...item,
+              ...next,
+              payments: item.payments,
+            }
+          : item
+      )
+    );
+    if (wallet) onWalletBalanceChanged?.(wallet);
+    void load();
+  }
+
+  function renderInstallment(item: InstallmentDTO) {
+    const status = getStatusLabel(item);
+    const dueText =
+      item.status === "active" && item.next_due_date
+        ? `Kỳ tới ${hideNumbers ? "••••••" : formatVND(item.amount)} · ${formatDisplayDate(item.next_due_date)}`
+        : "Đã hoàn thành đủ các kỳ";
+    return (
+      <article
+        key={item.id}
+        className="space-y-3 rounded-2xl border border-border bg-card p-3.5"
+      >
+        <button
+          type="button"
+          onClick={() => setDetails(item)}
+          className="w-full text-left"
+          aria-label={`Xem chi tiết khoản góp ${item.name}`}
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-xl">
+                {CATEGORY_LABELS[item.category] ?? CATEGORY_LABELS.other}
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold">{item.name}</p>
+                <p className="truncate text-xs text-muted-foreground">
+                  {item.creditor_name || "Khoản trả góp"}
+                </p>
+              </div>
+            </div>
+            <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-bold ${status.className}`}>
+              {status.label}
+            </span>
+          </div>
+          <div className="mt-3 flex items-center justify-between text-xs">
+            <span className="font-semibold text-muted-foreground">
+              {item.paid_periods} / {item.total_periods} kỳ
+            </span>
+            <span className="font-bold tabular-nums">
+              Còn {hideNumbers ? "••••" : formatVND(item.overview.remainingAmount)}
+            </span>
+          </div>
+          <div
+            className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted"
+            role="progressbar"
+            aria-label={`Đã đóng ${item.paid_periods} trên ${item.total_periods} kỳ`}
+            aria-valuemin={0}
+            aria-valuemax={item.total_periods}
+            aria-valuenow={item.paid_periods}
+          >
+            <div
+              className="h-full rounded-full bg-emerald-500"
+              style={{ width: `${item.overview.progressPercent}%` }}
+            />
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">{dueText}</p>
+        </button>
+        <div className="flex flex-wrap gap-2 border-t border-border pt-2.5">
+          {item.status === "active" && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => openPay(item)}
+              className="flex-1"
+            >
+              <CheckCircle2 className="size-4" />
+              Đóng kỳ #{item.paid_periods + 1}
+            </Button>
+          )}
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => setDetails(item)}
+          >
+            Lịch sử
+          </Button>
+        </div>
+      </article>
+    );
+  }
+
+  return (
+    <section className="space-y-4">
+      {errorMessage && (
+        <Alert variant="destructive">
+          <AlertDescription>{errorMessage}</AlertDescription>
+        </Alert>
+      )}
+      <div className="grid grid-cols-2 gap-2.5">
+        <Card className="border-emerald-200 dark:border-emerald-900">
+          <CardContent className="p-3.5">
+            <p className="text-[11px] font-semibold text-muted-foreground">
+              Phải góp tháng này
+            </p>
+            <p className="mt-1 text-lg font-black tabular-nums text-emerald-700 dark:text-emerald-300">
+              {hideNumbers ? "••••••" : formatVND(summary.dueThisMonthTotal)}
+            </p>
+          </CardContent>
+        </Card>
+        <Card className="border-sky-200 dark:border-sky-900">
+          <CardContent className="p-3.5">
+            <p className="text-[11px] font-semibold text-muted-foreground">
+              Tổng dư góp còn lại
+            </p>
+            <p className="mt-1 text-lg font-black tabular-nums text-sky-700 dark:text-sky-300">
+              {hideNumbers ? "••••••" : formatVND(summary.remainingTotal)}
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+      <Button type="button" className="w-full" onClick={openCreate}>
+        <Plus className="size-4" />
+        Thêm khoản góp
+      </Button>
+
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-bold">Đang trả góp ({summary.activeCount})</h3>
+        <span className="text-xs text-muted-foreground">
+          <WalletCards className="mr-1 inline size-3.5" />
+          Theo dõi theo kỳ
+        </span>
+      </div>
+      {loading ? (
+        <div className="space-y-2">
+          <Skeleton className="h-28 rounded-2xl" />
+          <Skeleton className="h-28 rounded-2xl" />
+        </div>
+      ) : active.length ? (
+        <div className="space-y-2.5">{active.map(renderInstallment)}</div>
+      ) : (
+        <Card className="border-dashed">
+          <CardContent className="flex flex-col items-center gap-2 py-8 text-center">
+            <Clock3 className="size-8 text-muted-foreground" />
+            <p className="text-sm font-semibold">Chưa có khoản trả góp nào.</p>
+            <p className="text-xs text-muted-foreground">
+              Thêm khoản góp để theo dõi kỳ hạn và số dư còn lại.
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
+      {!!completed.length && (
+        <div className="space-y-2">
+          <button
+            type="button"
+            aria-expanded={showCompleted}
+            onClick={() => setShowCompleted((show) => !show)}
+            className="text-sm font-semibold text-muted-foreground"
+          >
+            {showCompleted ? "Ẩn" : "Đã góp xong"} ({completed.length})
+          </button>
+          {showCompleted && (
+            <div className="space-y-2">{completed.map(renderInstallment)}</div>
+          )}
+        </div>
+      )}
+
+      <InstallmentFormDialog
+        open={formOpen}
+        installment={editing}
+        onOpenChange={setFormOpen}
+        onSaved={() => void load()}
+      />
+      <PayInstallmentDialog
+        installment={paying}
+        wallets={wallets}
+        onOpenChange={(open) => {
+          if (!open) setPaying(null);
+        }}
+        onPaid={handlePaid}
+      />
+      <Dialog
+        open={Boolean(details)}
+        onOpenChange={(open) => {
+          if (!open) setDetails(null);
+        }}
+      >
+        <DialogContent className="max-h-[90dvh] flex flex-col overflow-hidden p-0 md:max-w-md">
+          <div className="shrink-0 px-4 pb-3 pt-3 pr-14 md:px-5 md:pt-5">
+            <DialogHeader>
+              <DialogTitle>Lịch sử các kỳ đã đóng</DialogTitle>
+            </DialogHeader>
+          </div>
+          {details && (
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pb-5 md:px-5">
+              <p className="text-sm font-bold">{details.name}</p>
+              <div className="space-y-2">
+                {details.payments.length ? (
+                  details.payments.map((payment) => (
+                    <div
+                      key={payment.id}
+                      className="flex items-start justify-between gap-3 rounded-xl bg-muted/50 p-3"
+                    >
+                      <div>
+                        <p className="text-sm font-semibold">
+                          Kỳ {payment.period_start}
+                          {payment.period_end > payment.period_start
+                            ? `–${payment.period_end}`
+                            : ""}
+                          /{details.total_periods}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {formatDisplayDate(payment.paid_at)}
+                          {payment.note ? ` · ${payment.note}` : ""}
+                        </p>
+                      </div>
+                      <p className="shrink-0 text-sm font-bold tabular-nums">
+                        {hideNumbers ? "••••••" : formatVND(payment.actual_amount)}
+                      </p>
+                    </div>
+                  ))
+                ) : (
+                  <p className="rounded-xl bg-muted/40 p-3 text-sm text-muted-foreground">
+                    Chưa có lần thanh toán nào được ghi nhận.
+                  </p>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-2 pt-2">
+                {details.status === "active" && (
+                  <Button type="button" onClick={() => openPay(details)}>
+                    Đóng kỳ / Tất toán
+                  </Button>
+                )}
+                <Button type="button" variant="outline" onClick={() => openEdit(details)}>
+                  Sửa
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={deletingId === details.id}
+                  onClick={() => void deleteInstallment(details)}
+                >
+                  {deletingId === details.id ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <Trash2 className="size-4" />
+                  )}
+                  Xóa
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </section>
+  );
+}

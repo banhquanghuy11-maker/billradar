@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { scheduleAdminEssential } from "@/lib/notifications/admin-alerts";
+import { countUserActiveTxDays } from "@/lib/mascot/xp-server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { getPayoutTypeForReward, TELCO_OPTIONS } from "@/src/lib/lucky-wheel";
@@ -18,6 +20,28 @@ const claimPayoutSchema = z.object({
   phone_number: z.string().trim().max(20).optional().nullable(),
   telco: z.enum(TELCO_OPTIONS).optional().nullable(),
 });
+
+function schedulePayoutAdminAlert(params: {
+  admin: ReturnType<typeof createAdminClient>;
+  userId: string;
+  userEmail: string | null | undefined;
+  prizeName: string;
+  payoutType: "bank" | "phone_card";
+}) {
+  scheduleAdminEssential(async () => {
+    const activity = await countUserActiveTxDays(params.admin, params.userId, {
+      windowDays: 30,
+    });
+    return {
+      event: "payout_requested",
+      title: `🎁 Đơn nhận quà thật mới (${params.prizeName})`,
+      body: `Email: ${params.userEmail ?? "Không có email"}\nPhương thức nhận: ${
+        params.payoutType === "bank" ? "Chuyển khoản ngân hàng" : "Thẻ cào điện thoại"
+      }\nSố ngày hoạt động thật (30 ngày): ${activity.activeDays}`,
+      adminPath: "/admin",
+    };
+  });
+}
 
 export async function GET() {
   try {
@@ -155,6 +179,14 @@ export async function POST(request: Request) {
         );
       }
 
+      schedulePayoutAdminAlert({
+        admin,
+        userId: user.id,
+        userEmail: user.email,
+        prizeName: created.prize_name,
+        payoutType: "bank",
+      });
+
       return NextResponse.json(
         {
           ok: true,
@@ -198,6 +230,14 @@ export async function POST(request: Request) {
         { status: 500 }
       );
     }
+
+    schedulePayoutAdminAlert({
+      admin,
+      userId: user.id,
+      userEmail: user.email,
+      prizeName: created.prize_name,
+      payoutType: "phone_card",
+    });
 
     return NextResponse.json(
       {

@@ -26,7 +26,6 @@ import { formatProExpiryDateVn } from "@/src/lib/subscription";
 import { SparkleBurstOverlay } from "@/components/brand/sparkle-burst";
 import { TingViLogo, TingViMascot } from "@/components/brand/tingvi-mascot";
 import { FeedbackDialog } from "@/components/feedback/feedback-dialog";
-import { SaveGoalNudgeBar } from "@/components/home/save-goal-nudge-bar";
 import {
   HelpCenterDialog,
   type HelpCenterTab,
@@ -236,7 +235,7 @@ function AppShellInner({ user, children }: AppShellProps) {
     }
   }, [pathname, openLuckyWheel, openDirectRewards]);
 
-  // Toast toàn app cho chốt hóa đơn biến động, trích ống heo 1 chạm...
+  // Toast toàn app cho chốt hóa đơn biến động và thao tác nhanh.
   React.useEffect(() => {
     const handleToast = (event: Event) => {
       const custom = event as CustomEvent<{ text?: string }>;
@@ -805,9 +804,6 @@ function AppShellInner({ user, children }: AppShellProps) {
           })}
         </div>
       </nav>
-
-      {/* Thanh gợi ý 1 chạm trích 10%/20% bỏ vào Ống heo (khi financial_goal === save_goal) */}
-      <SaveGoalNudgeBar />
 
       {/* Toast ngắn toàn app */}
       {globalToast && (

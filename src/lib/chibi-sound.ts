@@ -84,7 +84,7 @@ export function playCoinTing(force = false): void {
 }
 
 /**
- * Nhạc hiệu vui vẻ 4 nốt khi Ống heo đạt 100% mục tiêu!
+ * Nhạc hiệu vui vẻ 4 nốt dùng cho các khoảnh khắc hoàn thành.
  */
 export function playPiggyComplete(force = false): void {
   if (!force && !isSoundEnabledLocal()) return;

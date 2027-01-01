@@ -44,7 +44,7 @@ const QUEST_DEFS: Array<{
   },
   {
     key: "feed_piggy",
-    title: "Đóng hóa đơn đúng hạn hoặc bỏ ống heo",
+    title: "Thanh toán hóa đơn hoặc trả góp hôm nay",
     emoji: "✅",
     reward_coins: 15,
   },
@@ -86,8 +86,8 @@ async function computeTodayQuests(
 
   const [
     txTodayRes,
-    piggyTodayRes,
     paidTodayRes,
+    installmentPaymentsTodayRes,
     claimsTodayRes,
     walletsRes,
     profileRes,
@@ -102,19 +102,17 @@ async function computeTodayQuests(
       .lt("occurred_at", endUtc)
       .limit(50),
     admin
-      .from("piggy_logs")
-      .select("id")
-      .eq("user_id", userId)
-      .gt("amount", 0)
-      .gte("created_at", startUtc)
-      .lt("created_at", endUtc)
-      .limit(1),
-    admin
       .from("payment_logs")
       .select("id")
       .eq("user_id", userId)
       .gte("paid_at", startUtc)
       .lt("paid_at", endUtc)
+      .limit(1),
+    admin
+      .from("installment_payments")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("paid_at", todayISO)
       .limit(1),
     admin
       .from("quest_claims")
@@ -134,6 +132,11 @@ async function computeTodayQuests(
       .limit(60),
     getServerUserProStatus(admin, userId, email),
   ]);
+  if (installmentPaymentsTodayRes.error) {
+    throw new Error(
+      `Không thể kiểm tra kỳ trả góp hôm nay: ${installmentPaymentsTodayRes.error.message}`
+    );
+  }
 
   const multiplier = proStatus.isPro
     ? PRO_LIMITS.coinMultiplier
@@ -145,9 +148,9 @@ async function computeTodayQuests(
     .filter((r) => r.type === "expense")
     .reduce((s, r) => s + Number(r.amount ?? 0), 0);
 
-  const hasBillOrPiggyToday =
-    (piggyTodayRes.data?.length ?? 0) > 0 ||
-    (paidTodayRes.data?.length ?? 0) > 0;
+  const hasBillOrInstallmentToday =
+    (paidTodayRes.data?.length ?? 0) > 0 ||
+    (installmentPaymentsTodayRes.data?.length ?? 0) > 0;
 
   const totalWalletBalance = (walletsRes.data ?? []).reduce(
     (s, w) => s + Number(w.balance ?? 0),
@@ -173,7 +176,7 @@ async function computeTodayQuests(
 
   const completedCoreCount =
     (hasTxToday ? 1 : 0) +
-    (hasBillOrPiggyToday ? 1 : 0) +
+    (hasBillOrInstallmentToday ? 1 : 0) +
     (withinDailyBudget ? 1 : 0);
 
   const claimedSet = new Set(
@@ -185,7 +188,7 @@ async function computeTodayQuests(
       def.key === "log_tx"
         ? hasTxToday
         : def.key === "feed_piggy"
-          ? hasBillOrPiggyToday
+          ? hasBillOrInstallmentToday
           : def.key === "under_budget"
             ? withinDailyBudget
             : currentStreak >= 3 || completedCoreCount >= 2;

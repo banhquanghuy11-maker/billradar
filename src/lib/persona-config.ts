@@ -216,10 +216,10 @@ export const FINANCIAL_GOAL_CONFIGS: Record<FinancialGoal, FinancialGoalConfig> 
     },
     save_goal: {
       id: "save_goal",
-      label: "Gom tiền đạt mục tiêu",
+      label: "Tích lũy cho mục tiêu",
       shortLabel: "Gom tiền mục tiêu",
-      emoji: "🐷",
-      benefit: "Đặt Ống heo 1 chạm lên đầu và nhắc trích 10–20% khi có tiền về.",
+      emoji: "🎯",
+      benefit: "Theo dõi số dư Ví và các khoản cần dành cho mục tiêu.",
       badgeText: "Mua đồ · Dự phòng",
     },
     group_bills: {

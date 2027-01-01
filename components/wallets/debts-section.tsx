@@ -1,20 +1,29 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import {
   AlertCircle,
   Check,
   CheckCircle2,
   Copy,
+  Eye,
   HandCoins,
   Loader2,
-  MessageCircleHeart,
+  Pencil,
   Plus,
+  QrCode,
+  Share2,
   Trash2,
   Wallet,
 } from "lucide-react";
 import { cn } from "cn";
-import { formatDisplayDate, formatVND } from "@/src/lib/billing-date";
+import {
+  calculateDaysLeft,
+  buildVietQRUrl,
+  formatDisplayDate,
+  formatVND,
+} from "@/src/lib/billing-date";
 import { playCoinTing } from "@/src/lib/chibi-sound";
 import {
   buildPoliteDebtReminder,
@@ -40,6 +49,7 @@ import { Input } from "@/components/ui/input";
 import { MoneyInput } from "@/components/ui/money-input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { ProfileDTO } from "@/components/items/types";
 
 interface DebtsSectionProps {
   wallets: WalletDTO[];
@@ -58,6 +68,13 @@ export function DebtsSection({
   const [toastMessage, setToastMessage] = React.useState<string | null>(null);
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
   const [showSettled, setShowSettled] = React.useState(false);
+  const [activeFilter, setActiveFilter] = React.useState<DebtDirection>("lent");
+  const [detailDebt, setDetailDebt] = React.useState<PersonalDebtDTO | null>(null);
+  const [qrDebt, setQrDebt] = React.useState<PersonalDebtDTO | null>(null);
+  const [profile, setProfile] = React.useState<ProfileDTO | null>(null);
+  const [paymentAmount, setPaymentAmount] = React.useState("");
+  const [paymentNote, setPaymentNote] = React.useState("");
+  const deepLinkHandled = React.useRef(false);
 
   // Form thêm khoản mới
   const [createOpen, setCreateOpen] = React.useState(false);
@@ -66,6 +83,10 @@ export function DebtsSection({
   const [amountInput, setAmountInput] = React.useState("");
   const [note, setNote] = React.useState("");
   const [dueDate, setDueDate] = React.useState("");
+  const [creditorBankBin, setCreditorBankBin] = React.useState("");
+  const [creditorAccountNo, setCreditorAccountNo] = React.useState("");
+  const [creditorAccountName, setCreditorAccountName] = React.useState("");
+  const [editingDebt, setEditingDebt] = React.useState<PersonalDebtDTO | null>(null);
   const [applyWallet, setApplyWallet] = React.useState(false);
   const [walletId, setWalletId] = React.useState("");
   const [saving, setSaving] = React.useState(false);
@@ -76,6 +97,22 @@ export function DebtsSection({
   const [settleApplyWallet, setSettleApplyWallet] = React.useState(false);
   const [settleWalletId, setSettleWalletId] = React.useState("");
   const [settlingBusy, setSettlingBusy] = React.useState(false);
+
+  React.useEffect(() => {
+    let active = true;
+    void fetch("/api/profile", { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const json = await response.json();
+        if (active) setProfile((json.profile ?? null) as ProfileDTO | null);
+      })
+      .catch(() => {
+        if (active) setErrorMessage("Chưa tải được thông tin nhận VietQR.");
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const showToast = React.useCallback((msg: string) => {
     setToastMessage(msg);
@@ -101,9 +138,34 @@ export function DebtsSection({
     }
   }, []);
 
+  const openSettleDialog = React.useCallback((debt: PersonalDebtDTO) => {
+    setSettlingDebt(debt);
+    setPaymentAmount(String(debt.remaining_amount));
+    setPaymentNote("");
+    setSettleApplyWallet(Boolean(debt.wallet_id));
+    const preferred =
+      debt.wallet_id ||
+      wallets.find((w) => w.is_default)?.id ||
+      wallets[0]?.id ||
+      "";
+    setSettleWalletId(preferred);
+  }, [wallets]);
+
   React.useEffect(() => {
     void loadDebts();
   }, [loadDebts]);
+
+  React.useEffect(() => {
+    if (deepLinkHandled.current || debts.length === 0) return;
+    const url = new URL(window.location.href);
+    const debtId = url.searchParams.get("pay");
+    if (!debtId) return;
+    const target = debts.find((debt) => debt.id === debtId);
+    deepLinkHandled.current = true;
+    url.searchParams.delete("pay");
+    window.history.replaceState({}, "", `${url.pathname}${url.search}`);
+    if (target && !target.is_settled) openSettleDialog(target);
+  }, [debts, openSettleDialog]);
 
   const summary = React.useMemo(() => computeDebtSummary(debts), [debts]);
   const openDebts = React.useMemo(
@@ -114,13 +176,46 @@ export function DebtsSection({
     () => debts.filter((d) => d.is_settled),
     [debts]
   );
+  const filteredOpenDebts = React.useMemo(
+    () => openDebts.filter((debt) => debt.direction === activeFilter),
+    [openDebts, activeFilter]
+  );
+  const qrBank = qrDebt
+    ? qrDebt.direction === "lent"
+      ? {
+          bankBin: profile?.bank_bin ?? "",
+          accountNo: profile?.bank_account_no ?? "",
+          accountName: profile?.bank_account_name ?? "",
+        }
+      : {
+          bankBin: qrDebt.creditor_bank_bin ?? "",
+          accountNo: qrDebt.creditor_bank_account_no ?? "",
+          accountName: qrDebt.creditor_bank_account_name ?? "",
+        }
+    : null;
+  const qrUrl =
+    qrDebt && qrBank?.bankBin && qrBank.accountNo
+      ? buildVietQRUrl({
+          bankBin: qrBank.bankBin,
+          bankAccountNo: qrBank.accountNo,
+          bankAccountName: qrBank.accountName,
+          amount: qrDebt.remaining_amount,
+          note: `${qrDebt.direction === "lent" ? "Thu no" : "Tra no"} ${qrDebt.person_name}`,
+        })
+      : null;
 
   function openCreateDialog(defaultDir: DebtDirection = "lent") {
+    setSettlingDebt(null);
+    setDetailDebt(null);
+    setEditingDebt(null);
     setDirection(defaultDir);
     setPersonName("");
     setAmountInput("");
     setNote("");
     setDueDate("");
+    setCreditorBankBin("");
+    setCreditorAccountNo("");
+    setCreditorAccountName("");
     setApplyWallet(false);
     const defW = wallets.find((w) => w.is_default) ?? wallets[0];
     setWalletId(defW?.id ?? "");
@@ -128,15 +223,20 @@ export function DebtsSection({
     setCreateOpen(true);
   }
 
-  function openSettleDialog(debt: PersonalDebtDTO) {
-    setSettlingDebt(debt);
-    setSettleApplyWallet(Boolean(debt.wallet_id));
-    const preferred =
-      debt.wallet_id ||
-      wallets.find((w) => w.is_default)?.id ||
-      wallets[0]?.id ||
-      "";
-    setSettleWalletId(preferred);
+  function openEditDialog(debt: PersonalDebtDTO) {
+    setDetailDebt(null);
+    setEditingDebt(debt);
+    setDirection(debt.direction);
+    setPersonName(debt.person_name);
+    setAmountInput(String(debt.amount));
+    setNote(debt.note);
+    setDueDate(debt.due_date ?? "");
+    setCreditorBankBin(debt.creditor_bank_bin ?? "");
+    setCreditorAccountNo(debt.creditor_bank_account_no ?? "");
+    setCreditorAccountName(debt.creditor_bank_account_name ?? "");
+    setApplyWallet(false);
+    setFormError(null);
+    setCreateOpen(true);
   }
 
   async function handleCreateDebt(e: React.FormEvent) {
@@ -155,15 +255,20 @@ export function DebtsSection({
 
     setSaving(true);
     try {
+      const isEditing = editingDebt !== null;
       const res = await fetch("/api/debts", {
-        method: "POST",
+        method: isEditing ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          ...(editingDebt ? { id: editingDebt.id } : {}),
           direction,
           person_name: trimmedName,
           amount,
           note: note.trim(),
           due_date: dueDate || null,
+          creditor_bank_bin: creditorBankBin.trim() || null,
+          creditor_bank_account_no: creditorAccountNo.trim() || null,
+          creditor_bank_account_name: creditorAccountName.trim() || null,
           wallet_id: applyWallet && walletId ? walletId : null,
           apply_to_wallet: applyWallet,
         }),
@@ -174,11 +279,20 @@ export function DebtsSection({
         return;
       }
 
-      setDebts((prev) => [json.debt as PersonalDebtDTO, ...prev]);
+      setDebts((prev) =>
+        editingDebt
+          ? prev.map((debt) =>
+              debt.id === editingDebt.id
+                ? { ...debt, ...(json.debt as PersonalDebtDTO) }
+                : debt
+            )
+          : [json.debt as PersonalDebtDTO, ...prev]
+      );
       if (json.wallet && onWalletBalanceChanged) {
         onWalletBalanceChanged(json.wallet as WalletDTO);
       }
       setCreateOpen(false);
+      setEditingDebt(null);
       playCoinTing();
       triggerSparkleBurst();
       showToast(
@@ -197,14 +311,22 @@ export function DebtsSection({
     if (!settlingDebt) return;
     setSettlingBusy(true);
     try {
-      const res = await fetch("/api/debts", {
-        method: "PATCH",
+      const amount = Math.round(Number(paymentAmount));
+      if (
+        !Number.isFinite(amount) ||
+        amount <= 0 ||
+        amount > settlingDebt.remaining_amount
+      ) {
+        setErrorMessage("Số tiền phải lớn hơn 0 và không vượt khoản còn lại.");
+        return;
+      }
+      const res = await fetch(`/api/debts/${settlingDebt.id}/payments`, {
+        method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          id: settlingDebt.id,
-          is_settled: true,
-          wallet_id: settleApplyWallet && settleWalletId ? settleWalletId : null,
-          apply_to_wallet: settleApplyWallet,
+          amount,
+          walletId: settleApplyWallet && settleWalletId ? settleWalletId : null,
+          note: paymentNote.trim(),
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -216,7 +338,14 @@ export function DebtsSection({
       setDebts((prev) =>
         prev.map((d) =>
           d.id === settlingDebt.id
-            ? { ...d, is_settled: true, settled_at: new Date().toISOString() }
+            ? {
+                ...d,
+                ...(json.debt as PersonalDebtDTO),
+                payments: [
+                  json.payment,
+                  ...d.payments,
+                ],
+              }
             : d
         )
       );
@@ -224,9 +353,17 @@ export function DebtsSection({
         onWalletBalanceChanged(json.wallet as WalletDTO);
       }
       setSettlingDebt(null);
+      setPaymentAmount("");
+      setPaymentNote("");
       playCoinTing();
       triggerSparkleBurst();
-      showToast(`Đã chốt xong khoản với ${settlingDebt.person_name}! 🎉`);
+      window.dispatchEvent(new CustomEvent("tingvi:tx-changed"));
+      window.dispatchEvent(new CustomEvent("tingvi:data-updated"));
+      showToast(
+        json.debt?.is_settled
+          ? `Đã tất toán khoản với ${settlingDebt.person_name}!`
+          : `Đã ghi nhận ${formatVND(amount)} cho ${settlingDebt.person_name}.`
+      );
     } catch {
       setErrorMessage("Lỗi kết nối máy chủ.");
     } finally {
@@ -245,6 +382,7 @@ export function DebtsSection({
         setDebts(previous);
         return;
       }
+      setDetailDebt(null);
       showToast(`Đã xóa ghi chép với ${debt.person_name}.`);
     } catch {
       setDebts(previous);
@@ -254,7 +392,7 @@ export function DebtsSection({
   async function handleCopyReminder(debt: PersonalDebtDTO) {
     const text = buildPoliteDebtReminder({
       personName: debt.person_name,
-      amount: debt.amount,
+      amount: debt.remaining_amount,
       note: debt.note,
       dueDate: debt.due_date,
     });
@@ -268,6 +406,27 @@ export function DebtsSection({
       }, 2400);
     } catch {
       setErrorMessage("Không thể sao chép tự động trên trình duyệt này.");
+    }
+  }
+
+  async function handleShareReminder(debt: PersonalDebtDTO) {
+    const text = buildPoliteDebtReminder({
+      personName: debt.person_name,
+      amount: debt.remaining_amount,
+      note: debt.note,
+      dueDate: debt.due_date,
+    });
+    try {
+      if (navigator.share) {
+        await navigator.share({ text });
+        return;
+      }
+      await navigator.clipboard.writeText(text);
+      setCopiedId(debt.id);
+      showToast("Đã sao chép lời nhắc — bạn có thể dán vào Zalo.");
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") return;
+      setErrorMessage("Không thể chia sẻ hoặc sao chép tin nhắn.");
     }
   }
 
@@ -307,7 +466,7 @@ export function DebtsSection({
           >
             <div className="flex items-center justify-between gap-1">
               <span className="text-[11px] font-black text-emerald-700 dark:text-emerald-300">
-                Người khác mượn mình
+                Ai nợ mình
               </span>
               <span className="text-base">🤝</span>
             </div>
@@ -332,7 +491,7 @@ export function DebtsSection({
           >
             <div className="flex items-center justify-between gap-1">
               <span className="text-[11px] font-black text-rose-700 dark:text-rose-300">
-                Mình đang mượn
+                Mình đang nợ
               </span>
               <span className="text-base">📝</span>
             </div>
@@ -352,10 +511,37 @@ export function DebtsSection({
         </div>
       )}
 
+      <div
+        role="tablist"
+        aria-label="Lọc sổ Vay và Nợ"
+        className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-muted/40 p-1"
+      >
+        {([
+          ["lent", "Ai nợ mình"],
+          ["borrowed", "Mình nợ"],
+        ] as const).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            aria-selected={activeFilter === value}
+            onClick={() => setActiveFilter(value)}
+            className={cn(
+              "min-h-9 rounded-lg px-2 text-xs font-bold",
+              activeFilter === value
+                ? "bg-card text-foreground shadow-sm"
+                : "text-muted-foreground"
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
       {/* Nút + Ghi mới nổi khối */}
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-black text-foreground">
-          Khoản đang mở ({openDebts.length})
+          Khoản đang mở ({filteredOpenDebts.length})
         </h2>
         <Button type="button" size="sm" onClick={() => openCreateDialog("lent")}>
           <Plus className="size-4" />
@@ -369,7 +555,7 @@ export function DebtsSection({
           <Skeleton className="h-24 rounded-3xl" />
           <Skeleton className="h-24 rounded-3xl" />
         </div>
-      ) : openDebts.length === 0 ? (
+      ) : filteredOpenDebts.length === 0 ? (
         <Card className="border-2 border-dashed border-emerald-200 dark:border-emerald-900/60">
           <CardContent className="flex flex-col items-center gap-3 py-8 px-4 text-center">
             <TingViMascot variant="happy" animated className="size-16" />
@@ -389,8 +575,12 @@ export function DebtsSection({
         </Card>
       ) : (
         <div className="space-y-2.5">
-          {openDebts.map((debt) => {
+          {filteredOpenDebts.map((debt) => {
             const isLent = debt.direction === "lent";
+            const overdueDays =
+              debt.due_date
+                ? Math.max(0, -calculateDaysLeft(debt.due_date))
+                : 0;
             return (
               <div
                 key={debt.id}
@@ -440,10 +630,40 @@ export function DebtsSection({
                         : "text-rose-600 dark:text-rose-400"
                     )}
                   >
-                    {hideNumbers ? "••••••" : formatVND(debt.amount)}
+                    {hideNumbers ? "••••••" : formatVND(debt.remaining_amount)}
                   </p>
                 </div>
 
+                {debt.paid_amount > 0 && (
+                  <div className="space-y-1">
+                    <div className="flex justify-between gap-2 text-[10px] text-muted-foreground">
+                      <span>
+                        Đã trả{" "}
+                        {hideNumbers
+                          ? "•••• / ••••"
+                          : `${formatVND(debt.paid_amount)} / ${formatVND(debt.amount)}`}
+                      </span>
+                      {overdueDays > 0 && (
+                        <span className="font-bold text-rose-600 dark:text-rose-400">
+                          Quá hạn {overdueDays} ngày
+                        </span>
+                      )}
+                    </div>
+                    <div className="h-1 overflow-hidden rounded-full bg-muted">
+                      <div
+                        className="h-full rounded-full bg-emerald-500"
+                        style={{
+                          width: `${Math.min(100, (debt.paid_amount / debt.amount) * 100)}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
+                {debt.paid_amount <= 0 && overdueDays > 0 && (
+                  <p className="text-[11px] font-bold text-rose-600 dark:text-rose-400">
+                    Quá hạn {overdueDays} ngày
+                  </p>
+                )}
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2.5">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Button
@@ -452,38 +672,27 @@ export function DebtsSection({
                       onClick={() => openSettleDialog(debt)}
                     >
                       <CheckCircle2 className="size-3.5" />
-                      Đã xong
+                      {isLent ? "Thu 1 phần / Xong" : "Trả 1 phần / Xong"}
                     </Button>
 
-                    {isLent && (
-                      <Button
-                        type="button"
-                        size="xs"
-                        variant="secondary"
-                        onClick={() => void handleCopyReminder(debt)}
-                      >
-                        {copiedId === debt.id ? (
-                          <>
-                            <Check className="size-3.5" />
-                            Đã chép!
-                          </>
-                        ) : (
-                          <>
-                            <MessageCircleHeart className="size-3.5" />
-                            Nhắn nhắc nhẹ
-                          </>
-                        )}
-                      </Button>
-                    )}
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="secondary"
+                      onClick={() => setQrDebt(debt)}
+                    >
+                      <QrCode className="size-3.5" />
+                      {isLent ? "Nhắc khéo + QR" : "Quét QR trả"}
+                    </Button>
                   </div>
 
                   <button
                     type="button"
-                    onClick={() => void handleDeleteDebt(debt)}
-                    aria-label="Xóa khoản này"
-                    className="inline-flex size-8 items-center justify-center rounded-xl text-muted-foreground hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50 cursor-pointer"
+                    onClick={() => setDetailDebt(debt)}
+                    aria-label="Xem lịch sử khoản nợ"
+                    className="inline-flex size-8 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted"
                   >
-                    <Trash2 className="size-3.5" />
+                    <Eye className="size-3.5" />
                   </button>
                 </div>
               </div>
@@ -545,17 +754,20 @@ export function DebtsSection({
 
       {/* Dialog + Ghi khoản vay/nợ mới */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="p-0 pb-0 md:p-0 md:max-w-md overflow-hidden">
+        <DialogContent className="max-h-[90dvh] flex flex-col overflow-hidden p-0 md:max-w-md">
           <div className="shrink-0 px-4 pt-2 pb-2 pr-12 md:px-5 md:pt-5">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-base font-black">
                 <HandCoins className="size-5 text-emerald-500" />
-                <span>Ghi khoản Vay / Mượn</span>
+                <span>{editingDebt ? "Sửa khoản Vay / Nợ" : "Ghi khoản Vay / Nợ"}</span>
               </DialogTitle>
             </DialogHeader>
           </div>
 
-          <form onSubmit={handleCreateDebt} className="space-y-3.5 px-4 pb-5 md:px-5">
+          <form
+            onSubmit={handleCreateDebt}
+            className="min-h-0 flex-1 space-y-3.5 overflow-y-auto overscroll-contain px-4 pb-5 md:px-5"
+          >
             <div className="grid grid-cols-2 gap-2 rounded-2xl border-2 border-border bg-muted/40 p-1">
               <button
                 type="button"
@@ -615,6 +827,35 @@ export function DebtsSection({
                 />
               </div>
             </div>
+
+            {direction === "borrowed" && (
+              <div className="space-y-2 rounded-2xl border border-border p-3">
+                <p className="text-xs font-bold">Tài khoản nhận tiền của chủ nợ (để tạo VietQR)</p>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  <Input
+                    value={creditorBankBin}
+                    onChange={(event) => setCreditorBankBin(event.target.value)}
+                    placeholder="Mã ngân hàng"
+                    aria-label="Mã ngân hàng chủ nợ"
+                    maxLength={20}
+                  />
+                  <Input
+                    value={creditorAccountNo}
+                    onChange={(event) => setCreditorAccountNo(event.target.value)}
+                    placeholder="Số tài khoản"
+                    aria-label="Số tài khoản chủ nợ"
+                    maxLength={40}
+                  />
+                  <Input
+                    value={creditorAccountName}
+                    onChange={(event) => setCreditorAccountName(event.target.value)}
+                    placeholder="Tên chủ tài khoản"
+                    aria-label="Tên chủ tài khoản"
+                    maxLength={100}
+                  />
+                </div>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1">
@@ -696,25 +937,55 @@ export function DebtsSection({
           if (!open) setSettlingDebt(null);
         }}
       >
-        <DialogContent className="p-0 pb-0 md:p-0 md:max-w-sm overflow-hidden">
+        <DialogContent className="max-h-[90dvh] flex flex-col overflow-hidden p-0 md:max-w-sm">
           <div className="px-4 pt-2 pb-2 pr-12 md:px-5 md:pt-5">
             <DialogHeader>
               <DialogTitle className="text-base font-black">
-                Xác nhận đã thanh toán xong?
+                {settlingDebt?.direction === "lent"
+                  ? "Ghi nhận tiền đã thu"
+                  : "Ghi nhận tiền đã trả"}
               </DialogTitle>
             </DialogHeader>
           </div>
           {settlingDebt && (
-            <div className="space-y-4 px-4 pb-5 md:px-5">
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void handleConfirmSettle();
+              }}
+              className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 pb-5 md:px-5"
+            >
               <p className="text-xs font-bold text-muted-foreground">
                 {settlingDebt.direction === "lent"
-                  ? `${settlingDebt.person_name} đã gửi lại bạn `
-                  : `Bạn đã trả lại ${settlingDebt.person_name} `}
+                  ? `Ghi nhận tiền ${settlingDebt.person_name} gửi lại bạn `
+                  : `Ghi nhận tiền bạn trả ${settlingDebt.person_name} `}
                 <strong className="text-foreground">
-                  {formatVND(settlingDebt.amount)}
+                  {hideNumbers
+                    ? "••••••"
+                    : formatVND(settlingDebt.remaining_amount)}
                 </strong>
-                ?
+                . Bạn có thể nhập một phần hoặc toàn bộ.
               </p>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="debt-payment-amount">Số tiền lần này</Label>
+                <MoneyInput
+                  id="debt-payment-amount"
+                  value={paymentAmount}
+                  onValueChange={setPaymentAmount}
+                  placeholder="Số tiền thực nhận / trả"
+                  required
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="debt-payment-note">Ghi chú (tùy chọn)</Label>
+                <Input
+                  id="debt-payment-note"
+                  value={paymentNote}
+                  onChange={(event) => setPaymentNote(event.target.value)}
+                  maxLength={240}
+                />
+              </div>
 
               {wallets.length > 0 && (
                 <div className="space-y-2 rounded-2xl border-2 border-border bg-muted/35 p-3">
@@ -768,8 +1039,7 @@ export function DebtsSection({
                   Chưa xong
                 </Button>
                 <Button
-                  type="button"
-                  onClick={() => void handleConfirmSettle()}
+                  type="submit"
                   disabled={settlingBusy}
                 >
                   {settlingBusy ? (
@@ -777,7 +1047,164 @@ export function DebtsSection({
                   ) : (
                     <Copy className="hidden" />
                   )}
-                  Chốt đã xong
+                  Ghi nhận thanh toán
+                </Button>
+              </div>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(detailDebt)}
+        onOpenChange={(open) => {
+          if (!open) setDetailDebt(null);
+        }}
+      >
+        <DialogContent className="max-h-[90dvh] flex flex-col overflow-hidden p-0 md:max-w-md">
+          <div className="shrink-0 px-4 pb-3 pt-3 pr-14 md:px-5 md:pt-5">
+            <DialogHeader>
+              <DialogTitle>Lịch sử khoản vay / nợ</DialogTitle>
+            </DialogHeader>
+          </div>
+          {detailDebt && (
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pb-5 md:px-5">
+              <div>
+                <p className="font-bold">{detailDebt.person_name}</p>
+                <p className="text-xs text-muted-foreground">
+                  {detailDebt.note || "Không có ghi chú"} · Còn{" "}
+                  {hideNumbers ? "••••••" : formatVND(detailDebt.remaining_amount)}
+                </p>
+              </div>
+              {detailDebt.payments.length ? (
+                <div className="space-y-2">
+                  {detailDebt.payments.map((payment) => (
+                    <div
+                      key={payment.id}
+                      className="flex items-start justify-between gap-3 rounded-xl bg-muted/50 p-3"
+                    >
+                      <div>
+                        <p className="text-sm font-semibold">
+                          {detailDebt.direction === "lent" ? "Đã thu" : "Đã trả"}{" "}
+                          {hideNumbers ? "••••••" : formatVND(payment.amount)}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {formatDisplayDate(payment.paid_at)}
+                          {payment.note ? ` · ${payment.note}` : ""}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="rounded-xl bg-muted/40 p-3 text-sm text-muted-foreground">
+                  Chưa có lần thu / trả từng phần.
+                </p>
+              )}
+              <div className="grid grid-cols-3 gap-2">
+                {!detailDebt.is_settled && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => openSettleDialog(detailDebt)}
+                  >
+                    {detailDebt.direction === "lent" ? "Thu tiền" : "Trả tiền"}
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => openEditDialog(detailDebt)}
+                >
+                  <Pencil className="size-3.5" />
+                  Sửa
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="destructive"
+                  onClick={() => void handleDeleteDebt(detailDebt)}
+                >
+                  <Trash2 className="size-3.5" />
+                  Xóa
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(qrDebt)}
+        onOpenChange={(open) => {
+          if (!open) setQrDebt(null);
+        }}
+      >
+        <DialogContent className="max-h-[90dvh] flex flex-col overflow-hidden p-0 md:max-w-sm">
+          <div className="shrink-0 px-4 pb-3 pt-3 pr-14 md:px-5 md:pt-5">
+            <DialogHeader>
+              <DialogTitle>
+                {qrDebt?.direction === "lent" ? "Nhắc khéo + VietQR" : "VietQR trả nợ"}
+              </DialogTitle>
+            </DialogHeader>
+          </div>
+          {qrDebt && (
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pb-5 md:px-5">
+              <p className="text-sm">
+                {qrDebt.person_name} · Còn phải{" "}
+                <strong>
+                  {hideNumbers ? "••••••" : formatVND(qrDebt.remaining_amount)}
+                </strong>
+              </p>
+              {qrUrl && !hideNumbers ? (
+                <Image
+                  src={qrUrl}
+                  alt={`Mã VietQR ${qrDebt.direction === "lent" ? "thu nợ" : "trả nợ"} ${qrDebt.person_name}`}
+                  width={224}
+                  height={224}
+                  unoptimized
+                  className="mx-auto aspect-square w-56 rounded-xl bg-white object-contain p-2"
+                />
+              ) : (
+                <p className="rounded-xl bg-muted/50 p-3 text-sm text-muted-foreground">
+                  {hideNumbers
+                    ? "Mã QR được ẩn khi bật chế độ riêng tư."
+                    : qrDebt.direction === "lent"
+                      ? "Thêm tài khoản nhận VietQR trong Cài đặt để tạo mã thu nợ."
+                      : "Chưa có STK chủ nợ. Sửa khoản nợ để nhập thông tin VietQR."}
+                </p>
+              )}
+              {qrDebt.direction === "lent" && (
+                <p className="rounded-xl bg-muted/50 p-3 text-xs leading-5">
+                  {hideNumbers
+                    ? "Nội dung nhắc nợ được ẩn khi bật chế độ riêng tư."
+                    : buildPoliteDebtReminder({
+                        personName: qrDebt.person_name,
+                        amount: qrDebt.remaining_amount,
+                        note: qrDebt.note,
+                        dueDate: qrDebt.due_date,
+                      })}
+                </p>
+              )}
+              <div className="grid grid-cols-2 gap-2">
+                {qrDebt.direction === "lent" && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => void handleCopyReminder(qrDebt)}
+                  >
+                    {copiedId === qrDebt.id ? <Check className="size-4" /> : <Copy className="size-4" />}
+                    Sao chép lời nhắc
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  className="col-span-2"
+                  onClick={() => void handleShareReminder(qrDebt)}
+                >
+                  <Share2 className="size-4" />
+                  Chia sẻ / gửi Zalo
                 </Button>
               </div>
             </div>

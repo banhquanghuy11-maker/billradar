@@ -112,7 +112,7 @@ export const PRO_COMPARISON_ROWS: ProComparisonRow[] = [
     proValue: "Có",
   },
   {
-    label: "Số lượng Ống heo & Ví tiền",
+    label: "Ví tiền, khoản Trả góp & Sổ nợ",
     freeValue: "Tối đa 3",
     proValue: "Không giới hạn",
   },

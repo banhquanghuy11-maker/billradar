@@ -1,7 +1,7 @@
 {
-  "name": "TingVí — Nhắc kịp hạn, ví luôn an toàn",
+  "name": "TingVí — Biết hôm nay được tiêu bao nhiêu",
   "short_name": "TingVí",
-  "description": "Quản lý tiền trọ, điện nước, chia bill VietQR và chặn trừ tiền oan gói dùng thử.",
+  "description": "Ghi chi tiêu trong 3 giây, theo dõi hóa đơn và chia tiền nhóm rõ ràng cùng TingVí.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

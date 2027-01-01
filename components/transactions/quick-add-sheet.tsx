@@ -74,7 +74,7 @@ export function QuickAddSheet({
   onSwitchToRecurring,
   onSaved,
 }: QuickAddSheetProps) {
-  const { userPersona, financialGoal } = useUserPrefs();
+  const { userPersona } = useUserPrefs();
   const personaIncomeSources = React.useMemo(
     () => getPersonaConfig(userPersona).incomeSources,
     [userPersona]
@@ -396,18 +396,6 @@ export function QuickAddSheet({
         detail: { tx: optimisticTx },
       })
     );
-    if (txType === "income" && financialGoal === "save_goal" && amount >= 10_000) {
-      window.dispatchEvent(
-        new CustomEvent("tingvi:income-saved", {
-          detail: {
-            amount,
-            walletId: selectedWallet?.id ?? null,
-            note: note.trim(),
-          },
-        })
-      );
-    }
-
     // Gửi lưu thật ở nền
     try {
       const res = await fetch("/api/transactions", {

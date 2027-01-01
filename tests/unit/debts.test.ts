@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyDebtPayment,
   buildPoliteDebtReminder,
   computeDebtSummary,
   DEFAULT_QUICK_PINS,
@@ -43,5 +44,21 @@ describe("personal_debts helpers", () => {
     expect(normalizeDebtDirection("lent")).toBe("lent");
     expect(normalizeDebtDirection("unknown")).toBe("lent");
     expect(DEFAULT_QUICK_PINS).toHaveLength(4);
+  });
+
+  it("cộng dồn khoản trả từng phần và chỉ tất toán khi đủ số dư", () => {
+    expect(applyDebtPayment(2_000_000, 500_000, 700_000)).toEqual({
+      paidAmount: 1_200_000,
+      remainingAmount: 800_000,
+      isSettled: false,
+    });
+    expect(applyDebtPayment(2_000_000, 1_500_000, 500_000)).toEqual({
+      paidAmount: 2_000_000,
+      remainingAmount: 0,
+      isSettled: true,
+    });
+    expect(() => applyDebtPayment(2_000_000, 500_000, 1_500_001)).toThrow(
+      "Số tiền phải lớn hơn 0 và không vượt số dư còn lại."
+    );
   });
 });

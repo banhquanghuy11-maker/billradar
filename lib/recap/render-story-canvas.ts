@@ -152,8 +152,8 @@ export interface StoryShareData {
     amount: number;
     percentage: number;
   } | null;
-  totalPiggySaved: number;
-  piggyCount: number;
+  installmentRemainingTotal: number;
+  activeInstallmentCount: number;
   equipped: MascotEquipped;
   hideAmounts: boolean;
   commentText?: string;
@@ -855,14 +855,14 @@ export function buildStoryComment(data: StoryShareData): string {
   if (data.commentText && data.commentText.trim()) {
     return data.commentText.trim();
   }
-  if (data.totalPiggySaved >= 500_000) {
-    return "Nuôi heo chăm quá trời, Bé Ví tự hào về bạn ghê!";
+  if (data.installmentRemainingTotal > 0) {
+    return "Theo dõi rõ từng khoản cần góp, kế hoạch tài chính vững vàng hơn!";
   }
   if (data.topCategory?.category === "snack") {
     return "Tháng này hơi mê ăn vặt & trà sữa xíu nhưng vẫn vui nha!";
   }
   if (data.topCategory?.category === "food") {
-    return "Có thực mới vực được đạo, ăn ngon rồi nhớ đút heo nha!";
+    return "Có thực mới vực được đạo, nhớ dành một phần cho kế hoạch tháng nhé!";
   }
   if (data.topCategory?.category === "shopping") {
     return "Tín đồ chốt đơn đây rồi, tháng sau mình giữ ví thêm xíu nhé!";
@@ -1127,22 +1127,22 @@ export function renderStoryCanvas(
   });
   currentY += cardH + cardGap;
 
-  // Thẻ 3: Đã đút Ống heo
+  // Thẻ 3: Tổng dư trả góp
   drawStatCard({
     y: currentY,
-    iconEmoji: "🐷",
+    iconEmoji: "🧾",
     iconBg: "#E8FBF3",
-    label: "Đã đút vào Ống heo",
+    label: "Tổng dư trả góp",
     value: data.hideAmounts
-      ? data.piggyCount > 0
-        ? `Đang nuôi ${data.piggyCount} ống heo`
-        : "Sẵn sàng nuôi heo"
-      : formatVND(data.totalPiggySaved),
+      ? data.activeInstallmentCount > 0
+        ? `${data.activeInstallmentCount} khoản đang theo dõi`
+        : "Chưa có khoản trả góp"
+      : formatVND(data.installmentRemainingTotal),
     valueColor: "#059669",
     subtext:
-      data.totalPiggySaved > 0
-        ? "Tích tiểu thành đại, từng chút mỗi ngày!"
-        : "Tạo ống heo nhỏ để gom mục tiêu yêu thích",
+      data.activeInstallmentCount > 0
+        ? `${data.activeInstallmentCount} khoản đang được theo dõi`
+        : "Các khoản trả góp sẽ xuất hiện tại đây",
   });
   currentY += cardH + 34;
 

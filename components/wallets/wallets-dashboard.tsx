@@ -20,7 +20,6 @@ import {
   type TransactionDTO,
   type WalletDTO,
 } from "@/src/lib/wallets";
-import { PiggyBankSection } from "@/components/piggy/piggy-bank-section";
 import { WeeklyWrappedDialog } from "@/components/insights/weekly-wrapped-dialog";
 import { usePrivacy } from "@/components/privacy/privacy-context";
 import { usePro } from "@/components/pro/pro-context";
@@ -31,16 +30,17 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CategoryBudgetsSection } from "./category-budgets-section";
 import { DebtsSection } from "./debts-section";
+import { InstallmentsSection } from "./installments-section";
 import { ReconcileWalletDialog } from "./reconcile-wallet-dialog";
 import type { SixMonthTrendPoint } from "./six-month-trend-chart";
 import { WalletFormDialog, WalletTransferDialog } from "./wallet-dialogs";
 import { WalletStatsTab, type MonthlyTxSummary } from "./wallet-stats-tab";
 
-type WalletSubTab = "wallets" | "piggy" | "debts" | "stats";
+type WalletSubTab = "wallets" | "installments" | "debts" | "stats";
 
 const SUB_TABS: Array<{ id: WalletSubTab; label: string }> = [
   { id: "wallets", label: "Ví" },
-  { id: "piggy", label: "Ống heo" },
+  { id: "installments", label: "Trả góp" },
   { id: "debts", label: "Vay & Nợ" },
   { id: "stats", label: "Thống kê" },
 ];
@@ -68,11 +68,13 @@ function WalletTabUrlSync({
   React.useEffect(() => {
     if (
       tabParam === "wallets" ||
-      tabParam === "piggy" ||
+      tabParam === "installments" ||
       tabParam === "debts" ||
       tabParam === "stats"
     ) {
       onTabChange(tabParam);
+    } else if (tabParam === "piggy") {
+      onTabChange("installments");
     }
   }, [tabParam, onTabChange]);
 
@@ -173,7 +175,7 @@ export function WalletsDashboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [monthKey]);
 
-  // Optimistic sync khi ghi giao dịch / nạp ống heo từ bất cứ đâu
+  // Optimistic sync khi ghi giao dịch từ bất cứ đâu
   React.useEffect(() => {
     const onOptimistic = (event: Event) => {
       const tx = (event as CustomEvent<{ tx?: TransactionDTO }>).detail?.tx;
@@ -400,8 +402,8 @@ export function WalletsDashboard() {
         </div>
       )}
 
-      {activeTab === "piggy" && (
-        <PiggyBankSection
+      {activeTab === "installments" && (
+        <InstallmentsSection
           wallets={wallets}
           hideNumbers={hideAmounts}
           onWalletBalanceChanged={(updatedWallet) => {

@@ -8,12 +8,30 @@ export interface PersonalDebtDTO {
   direction: DebtDirection;
   person_name: string;
   amount: number;
+  paid_amount: number;
+  remaining_amount: number;
   note: string;
+  creditor_bank_bin?: string | null;
+  creditor_bank_account_no?: string | null;
+  creditor_bank_account_name?: string | null;
   due_date: string | null;
   wallet_id: string | null;
   wallet_name?: string | null;
   is_settled: boolean;
   settled_at: string | null;
+  created_at: string;
+  payments: DebtPaymentDTO[];
+}
+
+export interface DebtPaymentDTO {
+  id: string;
+  debt_id: string;
+  user_id: string;
+  amount: number;
+  wallet_id: string | null;
+  transaction_id: string | null;
+  note: string;
+  paid_at: string;
   created_at: string;
 }
 
@@ -26,6 +44,32 @@ export interface DebtSummary {
   netBalance: number;
 }
 
+export interface DebtPaymentBalance {
+  paidAmount: number;
+  remainingAmount: number;
+  isSettled: boolean;
+}
+
+export function applyDebtPayment(
+  amount: number,
+  paidAmount: number,
+  paymentAmount: number
+): DebtPaymentBalance {
+  const principal = Math.max(0, Math.round(Number(amount) || 0));
+  const paid = Math.max(0, Math.round(Number(paidAmount) || 0));
+  const payment = Math.round(Number(paymentAmount));
+  const remaining = Math.max(0, principal - paid);
+  if (!Number.isFinite(payment) || payment <= 0 || payment > remaining) {
+    throw new Error("Số tiền phải lớn hơn 0 và không vượt số dư còn lại.");
+  }
+  const nextPaid = paid + payment;
+  return {
+    paidAmount: nextPaid,
+    remainingAmount: Math.max(0, principal - nextPaid),
+    isSettled: nextPaid >= principal,
+  };
+}
+
 export function normalizeDebtDirection(val: unknown): DebtDirection {
   return val === "borrowed" ? "borrowed" : "lent";
 }
@@ -34,7 +78,10 @@ export function normalizeDebtDirection(val: unknown): DebtDirection {
  * Tổng hợp số tiền đang cho mượn và đang đi mượn (chỉ tính các khoản chưa tất toán).
  */
 export function computeDebtSummary(
-  debts: Array<Pick<PersonalDebtDTO, "direction" | "amount" | "is_settled">>
+  debts: Array<
+    Pick<PersonalDebtDTO, "direction" | "amount" | "is_settled"> &
+      Partial<Pick<PersonalDebtDTO, "paid_amount" | "remaining_amount">>
+  >
 ): DebtSummary {
   let lentOpenTotal = 0;
   let borrowedOpenTotal = 0;
@@ -43,7 +90,15 @@ export function computeDebtSummary(
   let settledCount = 0;
 
   for (const d of debts) {
-    const amount = Math.max(0, Math.round(Number(d.amount) || 0));
+    const amount = Math.max(
+      0,
+      Math.round(
+        Number(
+          d.remaining_amount ??
+            (Number(d.amount) - Number(d.paid_amount ?? 0))
+        ) || 0
+      )
+    );
     if (d.is_settled) {
       settledCount += 1;
       continue;

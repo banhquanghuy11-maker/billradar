@@ -5,7 +5,9 @@ import { AlertCircle, Search } from "lucide-react";
 import { cn } from "cn";
 import type { ItemStatus } from "@/types/database";
 import {
+  calculateDaysLeft,
   calculateTotalMonthlyBurn,
+  formatVND,
   getTodayInHoChiMinh,
   type SurvivalLevel,
 } from "@/src/lib/billing-date";
@@ -14,7 +16,8 @@ import {
   writeClientCache,
 } from "@/src/lib/client-cache";
 import type { GroupContributionDTO, GroupDTO } from "@/src/lib/groups";
-import type { PiggyBankDTO } from "@/src/lib/piggy";
+import type { InstallmentLike } from "@/src/lib/installments";
+import type { PersonalDebtDTO } from "@/src/lib/debts";
 import type { StudentPreset } from "@/src/lib/presets";
 import {
   getVnMonthKey,
@@ -40,6 +43,7 @@ import {
 import { QuickPinsBar } from "@/components/transactions/quick-pins-bar";
 import { ReconcileWalletDialog } from "@/components/wallets/reconcile-wallet-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { usePrivacy } from "@/components/privacy/privacy-context";
 
 export interface CategoryBreakdownItem {
   category: string;
@@ -71,12 +75,14 @@ interface HomeCachePayload {
   streakCount: number;
   wallets: WalletDTO[];
   transactions: TransactionDTO[];
-  piggyBanks: PiggyBankDTO[];
+  installments: InstallmentLike[];
+  debts: PersonalDebtDTO[];
 }
 
 const HOME_CACHE_KEY = "tingvi:home:v1";
 
 export function RadarDashboard() {
+  const { hideAmounts } = usePrivacy();
   const currentMonthKey = React.useMemo(() => getVnMonthKey(), []);
   const todayKey = React.useMemo(() => getTodayInHoChiMinh(), []);
 
@@ -87,7 +93,8 @@ export function RadarDashboard() {
   const [streakCount, setStreakCount] = React.useState(0);
   const [wallets, setWallets] = React.useState<WalletDTO[]>([]);
   const [transactions, setTransactions] = React.useState<TransactionDTO[]>([]);
-  const [piggyBanks, setPiggyBanks] = React.useState<PiggyBankDTO[]>([]);
+  const [installments, setInstallments] = React.useState<InstallmentLike[]>([]);
+  const [debts, setDebts] = React.useState<PersonalDebtDTO[]>([]);
 
   const [loading, setLoading] = React.useState(true);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
@@ -106,22 +113,26 @@ export function RadarDashboard() {
   const fetchAll = React.useCallback(async (silent = false) => {
     if (!silent) setErrorMessage(null);
     try {
-      const [itemsRes, profileRes, groupsRes, txRes, piggyRes] =
+      const [itemsRes, profileRes, groupsRes, txRes, installmentsRes, debtsRes] =
         await Promise.all([
           fetch("/api/items?status=active", { cache: "no-store" }),
           fetch("/api/profile", { cache: "no-store" }),
           fetch("/api/groups", { cache: "no-store" }),
           fetch("/api/transactions?limit=150", { cache: "no-store" }),
-          fetch("/api/piggy", { cache: "no-store" }),
+          fetch("/api/installments", { cache: "no-store" }),
+          fetch("/api/debts", { cache: "no-store" }),
         ]);
 
-      const [itemsJson, profileJson, groupsJson, txJson, piggyJson] =
+      const [itemsJson, profileJson, groupsJson, txJson, installmentsJson, debtsJson] =
         (await Promise.all([
           itemsRes.ok ? itemsRes.json().catch(() => ({})) : {},
           profileRes.ok ? profileRes.json().catch(() => ({})) : {},
           groupsRes.ok ? groupsRes.json().catch(() => ({})) : {},
           txRes.ok ? txRes.json().catch(() => ({})) : {},
-          piggyRes.ok ? piggyRes.json().catch(() => ({})) : {},
+          installmentsRes.ok
+            ? installmentsRes.json().catch(() => ({}))
+            : {},
+          debtsRes.ok ? debtsRes.json().catch(() => ({})) : {},
         ])) as [
           { items?: RecurringItemDTO[] },
           {
@@ -130,7 +141,8 @@ export function RadarDashboard() {
           },
           { groups?: GroupDTO[] },
           { wallets?: WalletDTO[]; transactions?: TransactionDTO[] },
-          { piggy_banks?: PiggyBankDTO[] },
+          { installments?: InstallmentLike[] },
+          { debts?: PersonalDebtDTO[] },
         ];
 
       if (!itemsRes.ok && !txRes.ok) {
@@ -149,7 +161,9 @@ export function RadarDashboard() {
       const nextStreak = Number(profileJson.gamification?.currentStreak ?? 0);
       const nextWallets = (txJson.wallets ?? []) as WalletDTO[];
       const nextTransactions = (txJson.transactions ?? []) as TransactionDTO[];
-      const nextPiggyBanks = (piggyJson.piggy_banks ?? []) as PiggyBankDTO[];
+      const nextInstallments = (installmentsJson.installments ??
+        []) as InstallmentLike[];
+      const nextDebts = (debtsJson.debts ?? []) as PersonalDebtDTO[];
 
       setItems(nextItems);
       setGroups(nextGroups);
@@ -158,7 +172,8 @@ export function RadarDashboard() {
       setStreakCount(nextStreak);
       setWallets(nextWallets);
       setTransactions(nextTransactions);
-      setPiggyBanks(nextPiggyBanks);
+      setInstallments(nextInstallments);
+      setDebts(nextDebts);
 
       writeClientCache<HomeCachePayload>(HOME_CACHE_KEY, {
         items: nextItems,
@@ -168,7 +183,8 @@ export function RadarDashboard() {
         streakCount: nextStreak,
         wallets: nextWallets,
         transactions: nextTransactions,
-        piggyBanks: nextPiggyBanks,
+        installments: nextInstallments,
+        debts: nextDebts,
       });
     } catch {
       if (!silent) setErrorMessage("Lỗi kết nối máy chủ. Vui lòng thử lại.");
@@ -188,7 +204,8 @@ export function RadarDashboard() {
       setStreakCount(cached.streakCount);
       setWallets(cached.wallets);
       setTransactions(cached.transactions);
-      setPiggyBanks(cached.piggyBanks);
+      setInstallments(cached.installments ?? []);
+      setDebts(cached.debts ?? []);
       setLoading(false);
       void fetchAll(true);
     } else {
@@ -407,6 +424,46 @@ export function RadarDashboard() {
     [items]
   );
 
+  const urgentFinancialTasks = React.useMemo(() => {
+    const tasks = [
+      ...installments
+        .filter((installment) => installment.status === "active")
+        .flatMap((installment) => {
+          if (!installment.next_due_date) return [];
+          const daysUntilDue = calculateDaysLeft(installment.next_due_date, todayKey);
+          if (daysUntilDue > 3) return [];
+          return [{
+            id: `installment-${installment.id ?? installment.name}`,
+            name: installment.name ?? "Khoản trả góp",
+            detail: daysUntilDue < 0 ? `Quá hạn ${Math.abs(daysUntilDue)} ngày` :
+              daysUntilDue === 0 ? "Đến hạn hôm nay" : `Còn ${daysUntilDue} ngày`,
+            amount: installment.amount,
+            href: `/wallets?tab=installments&pay=${encodeURIComponent(installment.id ?? "")}`,
+            daysUntilDue,
+            kind: "Trả góp",
+          }];
+        }),
+      ...debts
+        .filter((debt) => !debt.is_settled && Boolean(debt.due_date))
+        .flatMap((debt) => {
+          if (!debt.due_date) return [];
+          const daysUntilDue = calculateDaysLeft(debt.due_date, todayKey);
+          if (daysUntilDue > 3) return [];
+          return [{
+            id: `debt-${debt.id}`,
+            name: debt.person_name,
+            detail: daysUntilDue < 0 ? `Quá hạn ${Math.abs(daysUntilDue)} ngày` :
+              daysUntilDue === 0 ? "Đến hạn hôm nay" : `Còn ${daysUntilDue} ngày`,
+            amount: debt.remaining_amount,
+            href: `/wallets?tab=debts&pay=${encodeURIComponent(debt.id)}`,
+            daysUntilDue,
+            kind: debt.direction === "lent" ? "Thu nợ" : "Trả nợ",
+          }];
+        }),
+    ];
+    return tasks.sort((a, b) => a.daysUntilDue - b.daysUntilDue).slice(0, 3);
+  }, [installments, debts, todayKey]);
+
   const detailItem = React.useMemo(
     () => items.find((i) => i.id === detailItemId) ?? null,
     [items, detailItemId]
@@ -446,21 +503,51 @@ export function RadarDashboard() {
       {/* Khối 1: Thẻ tiền chính tự biến hình theo mục tiêu */}
       <HomeHeroCard
         totalWalletBalance={totalWalletBalance}
-        defaultWalletId={defaultWalletId}
         monthlyExpense={monthlyExpense}
         monthlyRecurringBurn={monthlyRecurringBurn}
         monthlyBudgetLimit={Number(profile?.monthly_budget_limit ?? 5_000_000)}
         streakCount={streakCount}
         items={items}
         transactions={monthTransactions}
-        piggyBanks={piggyBanks}
+        installments={installments}
         groups={groups}
-        onPiggyDeposited={() => void fetchAll(true)}
         onOpenReconcile={
           wallets.length > 0 ? () => setReconcileOpen(true) : undefined
         }
         showStaleReconcileHint={isStaleTracking}
       />
+
+      {urgentFinancialTasks.length > 0 && (
+        <section
+          aria-label="Khoản cần xử lý sớm"
+          className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3 dark:border-amber-900 dark:bg-amber-950/25"
+        >
+          <p className="mb-2 text-xs font-black text-amber-900 dark:text-amber-200">
+            Cần xử lý sớm
+          </p>
+          <div className="space-y-1.5">
+            {urgentFinancialTasks.map((task) => (
+              <a
+                key={task.id}
+                href={task.href}
+                className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-background/80 px-3 py-2 text-sm transition-colors hover:bg-background"
+              >
+                <span className="min-w-0">
+                  <span className="block truncate font-bold">
+                    {task.kind} · {task.name}
+                  </span>
+                  <span className="block text-[11px] font-semibold text-muted-foreground">
+                    {task.detail}
+                  </span>
+                </span>
+                <span className="shrink-0 text-xs font-black tabular-nums">
+                  {hideAmounts ? "••••" : formatVND(task.amount)}
+                </span>
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Khối 2: Hàng Ghim nhanh 1 chạm theo đối tượng */}
       <QuickPinsBar />

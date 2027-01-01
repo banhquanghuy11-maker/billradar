@@ -987,6 +987,10 @@ export interface Database {
           direction: string;
           person_name: string;
           amount: number;
+          paid_amount: number;
+          creditor_bank_bin: string | null;
+          creditor_bank_account_no: string | null;
+          creditor_bank_account_name: string | null;
           note: string;
           due_date: string | null;
           wallet_id: string | null;
@@ -1000,6 +1004,10 @@ export interface Database {
           direction: string;
           person_name: string;
           amount: number;
+          paid_amount?: number;
+          creditor_bank_bin?: string | null;
+          creditor_bank_account_no?: string | null;
+          creditor_bank_account_name?: string | null;
           note?: string;
           due_date?: string | null;
           wallet_id?: string | null;
@@ -1013,6 +1021,10 @@ export interface Database {
           direction?: string;
           person_name?: string;
           amount?: number;
+          paid_amount?: number;
+          creditor_bank_bin?: string | null;
+          creditor_bank_account_no?: string | null;
+          creditor_bank_account_name?: string | null;
           note?: string;
           due_date?: string | null;
           wallet_id?: string | null;
@@ -1029,6 +1041,211 @@ export interface Database {
             referencedColumns: ["id"];
           },
         ];
+      };
+      installments: {
+        Row: {
+          id: string;
+          user_id: string;
+          name: string;
+          category: string;
+          creditor_name: string | null;
+          amount: number;
+          total_periods: number;
+          paid_periods: number;
+          due_day: number;
+          next_due_date: string | null;
+          include_in_daily_limit: boolean;
+          status: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          name: string;
+          category?: string;
+          creditor_name?: string | null;
+          amount: number;
+          total_periods: number;
+          paid_periods?: number;
+          due_day: number;
+          next_due_date?: string | null;
+          include_in_daily_limit?: boolean;
+          status?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          name?: string;
+          category?: string;
+          creditor_name?: string | null;
+          amount?: number;
+          total_periods?: number;
+          paid_periods?: number;
+          due_day?: number;
+          next_due_date?: string | null;
+          include_in_daily_limit?: boolean;
+          status?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      installment_payments: {
+        Row: {
+          id: string;
+          installment_id: string;
+          user_id: string;
+          period_start: number;
+          period_end: number;
+          periods_count: number;
+          expected_amount: number;
+          actual_amount: number;
+          paid_at: string;
+          note: string;
+          transaction_id: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          installment_id: string;
+          user_id: string;
+          period_start: number;
+          period_end: number;
+          periods_count: number;
+          expected_amount: number;
+          actual_amount: number;
+          paid_at?: string;
+          note?: string;
+          transaction_id?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          installment_id?: string;
+          user_id?: string;
+          period_start?: number;
+          period_end?: number;
+          periods_count?: number;
+          expected_amount?: number;
+          actual_amount?: number;
+          paid_at?: string;
+          note?: string;
+          transaction_id?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "installment_payments_installment_id_fkey";
+            columns: ["installment_id"];
+            isOneToOne: false;
+            referencedRelation: "installments";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "installment_payments_transaction_id_fkey";
+            columns: ["transaction_id"];
+            isOneToOne: false;
+            referencedRelation: "transactions";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      debt_payments: {
+        Row: {
+          id: string;
+          debt_id: string;
+          user_id: string;
+          amount: number;
+          wallet_id: string | null;
+          transaction_id: string | null;
+          note: string;
+          paid_at: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          debt_id: string;
+          user_id: string;
+          amount: number;
+          wallet_id?: string | null;
+          transaction_id?: string | null;
+          note?: string;
+          paid_at?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          debt_id?: string;
+          user_id?: string;
+          amount?: number;
+          wallet_id?: string | null;
+          transaction_id?: string | null;
+          note?: string;
+          paid_at?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "debt_payments_debt_id_fkey";
+            columns: ["debt_id"];
+            isOneToOne: false;
+            referencedRelation: "personal_debts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "debt_payments_transaction_id_fkey";
+            columns: ["transaction_id"];
+            isOneToOne: false;
+            referencedRelation: "transactions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "debt_payments_wallet_id_fkey";
+            columns: ["wallet_id"];
+            isOneToOne: false;
+            referencedRelation: "wallets";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      financial_reminder_logs: {
+        Row: {
+          id: string;
+          reminder_type: string;
+          obligation_id: string;
+          user_id: string;
+          due_date: string;
+          channel: string;
+          days_before: number;
+          status: string;
+          sent_at: string;
+        };
+        Insert: {
+          id?: string;
+          reminder_type: string;
+          obligation_id: string;
+          user_id: string;
+          due_date: string;
+          channel: string;
+          days_before: number;
+          status?: string;
+          sent_at?: string;
+        };
+        Update: {
+          id?: string;
+          reminder_type?: string;
+          obligation_id?: string;
+          user_id?: string;
+          due_date?: string;
+          channel?: string;
+          days_before?: number;
+          status?: string;
+          sent_at?: string;
+        };
+        Relationships: [];
       };
       app_announcements: {
         Row: {
@@ -1618,7 +1835,32 @@ export interface Database {
       };
     };
     Views: Record<string, never>;
-    Functions: Record<string, never>;
+    Functions: {
+      record_installment_payment: {
+        Args: {
+          p_user_id: string;
+          p_installment_id: string;
+          p_mode: string;
+          p_periods_count: number;
+          p_actual_amount: number | null;
+          p_wallet_id: string | null;
+          p_note: string | null;
+          p_paid_at: string | null;
+          p_next_due_date: string | null;
+        };
+        Returns: string;
+      };
+      record_debt_payment: {
+        Args: {
+          p_user_id: string;
+          p_debt_id: string;
+          p_amount: number;
+          p_wallet_id: string | null;
+          p_note: string | null;
+        };
+        Returns: string;
+      };
+    };
     Enums: {
       item_type: ItemType;
       billing_cycle: BillingCycle;
