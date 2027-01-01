@@ -84,7 +84,7 @@ function GoogleIcon() {
 
 const VALUE_POINTS = [
   { label: "Ghi chi tiêu trong 3 giây", icon: Sparkles },
-  { label: "Nhắc hóa đơn, không quên hạn", icon: BellRing },
+  { label: "Nhắc hóa đơn, không quá hạn", icon: BellRing },
   { label: "Chia bill nhóm thật rõ ràng", icon: QrCode },
 ];
 

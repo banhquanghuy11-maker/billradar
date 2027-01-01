@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formatGroupDbError } from "@/lib/groups/server";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import {
   checkUserAndIpRateLimit,
   RATE_LIMIT_MESSAGE_VI,
@@ -132,10 +133,10 @@ export async function POST(request: Request) {
     console.error("[POST /api/groups/preview] Error:", err);
     return NextResponse.json(
       {
-        error:
-          err instanceof Error
-            ? err.message
-            : "Đã xảy ra lỗi khi kiểm tra mã mời.",
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa kiểm tra được mã mời, bạn thử lại nhé."
+        ),
       },
       { status: 500 }
     );

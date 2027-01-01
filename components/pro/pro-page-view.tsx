@@ -76,8 +76,8 @@ function getOrderBadgeStyle(status: ProOrderDTO["status"]) {
 const PRO_FEATURES = [
   {
     icon: "📊",
-    title: "Xuất báo cáo chi tiêu không giới hạn",
-    description: "Tải bảng CSV, mở trực tiếp bằng Excel.",
+    title: "Xuất Excel không giới hạn",
+    description: "Xuất Excel chi tiêu chi tiết, mở trực tiếp ngay.",
   },
   {
     icon: "👛",
@@ -87,8 +87,8 @@ const PRO_FEATURES = [
   },
   {
     icon: "👕",
-    title: "Mở sẵn Tủ đồ Chibi VIP",
-    description: "Vest, Streetwear, Phi hành gia, Áo dài và Vương miện.",
+    title: "Mở sẵn Tủ đồ VIP",
+    description: "Kính râm ngầu, kiểu tóc đặc biệt và màu nền VIP.",
   },
   {
     icon: "✨",
@@ -668,16 +668,17 @@ export function ProPageView({ initialDisplayName }: ProPageViewProps) {
               </span>
             </h1>
             <p className="mt-2 text-[11px] font-semibold leading-relaxed text-muted-foreground sm:text-sm">
-              Xuất báo cáo · Không giới hạn Ví · Trả góp &amp; Sổ vay nợ · Tủ
-              đồ Chibi VIP.
+              Xuất Excel · Không giới hạn Ví · Trả góp &amp; Sổ vay nợ · Tủ
+              đồ VIP.
             </p>
           </div>
           <div className="flex size-[4.5rem] shrink-0 items-center justify-center rounded-2xl border border-amber-200 bg-white/80 p-1 dark:border-amber-800 dark:bg-card/70 sm:size-24">
             <ChibiAvatar
               config={{
                 ...DEFAULT_CHIBI_AVATAR_CONFIG,
-                outfit: "business",
-                hat: "crown",
+                hair: "short15",
+                glasses: "variant01",
+                backgroundColor: "fde68a",
               }}
               isPro
               className="size-full"

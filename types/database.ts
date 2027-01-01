@@ -58,7 +58,8 @@ export type WheelRewardType =
   | "phone_card"
   | "pro_days"
   | "shield"
-  | "points";
+  | "points"
+  | "miss";
 
 export type PayoutType = "bank" | "phone_card";
 

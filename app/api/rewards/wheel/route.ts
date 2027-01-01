@@ -8,12 +8,14 @@ import {
 import { getRewardEconomySettings } from "@/lib/rewards/economy-server";
 import { getTodayInHoChiMinh } from "@/src/lib/billing-date";
 import {
+  buildEightSliceWheelPrizes,
   normalizeWheelRewardType,
   type UnclaimedWinSpinDTO,
   type WheelPayoutRequestDTO,
   type WheelStateDTO,
 } from "@/src/lib/lucky-wheel";
 import { getMascotStageForXp } from "@/src/lib/mascot-evolution";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import type { PayoutStatus, PayoutType } from "@/types/database";
 
 export const runtime = "nodejs";
@@ -35,7 +37,7 @@ export async function GET() {
     const todayISO = getTodayInHoChiMinh();
 
     const [
-      prizes,
+      rawPrizes,
       economySettings,
       profileRes,
       todaySpinsRes,
@@ -116,6 +118,8 @@ export async function GET() {
     const mascotXp = Math.max(0, Number(profileRes.data?.mascot_xp ?? 0));
     const mascotStage = getMascotStageForXp(mascotXp);
 
+    const prizes = buildEightSliceWheelPrizes(rawPrizes);
+
     const payload: WheelStateDTO = {
       prizes,
       ting_coins: Math.max(0, Number(profileRes.data?.ting_coins ?? 50)),
@@ -139,7 +143,12 @@ export async function GET() {
   } catch (err) {
     console.error("[GET /api/rewards/wheel] Error:", err);
     return NextResponse.json(
-      { error: "Chưa tải được dữ liệu Vòng quay lúc này." },
+      {
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa tải được dữ liệu Vòng quay lúc này, bạn thử lại nhé."
+        ),
+      },
       { status: 500 }
     );
   }

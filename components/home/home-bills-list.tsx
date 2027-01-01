@@ -102,7 +102,7 @@ export function HomeBillsList({
         <div className="inline-flex rounded-full border-2 border-border bg-muted/40 p-0.5">
           {(
             [
-              { id: "upcoming" as const, label: "Sắp tới" },
+              { id: "upcoming" as const, label: "Sắp đến hạn" },
               { id: "all" as const, label: `Tất cả (${items.length})` },
             ] as const
           ).map((tab) => (
@@ -136,9 +136,9 @@ export function HomeBillsList({
         <div className="rounded-3xl border-2 border-dashed border-border bg-card/60 px-4 py-6 text-center space-y-3">
           <p className="text-sm font-black text-foreground">
             {items.length === 0
-              ? "Chưa có hóa đơn định kỳ nào"
+              ? "Chưa có khoản nào"
               : filterMode === "upcoming"
-                ? "Không có hóa đơn sắp tới trong 14 ngày"
+                ? "Không có khoản sắp đến hạn trong 14 ngày"
                 : "Không tìm thấy hóa đơn khớp"}
           </p>
 

@@ -8,6 +8,7 @@ import {
   normalizeDebtDirection,
   type PersonalDebtDTO,
 } from "@/src/lib/debts";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import { isoDateSchema, uuidSchema } from "@/src/lib/validators";
 import type { Database } from "@/types/database";
 
@@ -90,8 +91,14 @@ export async function GET() {
     ]);
 
     if (debtsRes.error) {
+      console.error("[GET /api/debts] personal_debts query:", debtsRes.error);
       return NextResponse.json(
-        { error: `Không thể tải sổ vay nợ: ${debtsRes.error.message}` },
+        {
+          error: toFriendlyErrorMessage(
+            debtsRes.error,
+            "Chưa tải được sổ Vay & Nợ, bạn thử lại nhé."
+          ),
+        },
         { status: 500 }
       );
     }
@@ -106,8 +113,14 @@ export async function GET() {
           .order("paid_at", { ascending: false })
       : { data: [], error: null };
     if (paymentsRes.error) {
+      console.error("[GET /api/debts] debt_payments query:", paymentsRes.error);
       return NextResponse.json(
-        { error: `Không thể tải lịch sử thu/trả nợ: ${paymentsRes.error.message}` },
+        {
+          error: toFriendlyErrorMessage(
+            paymentsRes.error,
+            "Chưa tải được lịch sử thu/trả nợ, bạn thử lại nhé."
+          ),
+        },
         { status: 500 }
       );
     }
@@ -154,7 +167,12 @@ export async function GET() {
   } catch (err) {
     console.error("[GET /api/debts] Error:", err);
     return NextResponse.json(
-      { error: "Lỗi máy chủ khi tải sổ vay nợ." },
+      {
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa tải được sổ Vay & Nợ, bạn thử lại nhé."
+        ),
+      },
       { status: 500 }
     );
   }
@@ -176,7 +194,12 @@ export async function POST(request: Request) {
     const parsed = createDebtSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || "Thông tin chưa hợp lệ." },
+        {
+          error: toFriendlyErrorMessage(
+            parsed.error.issues[0]?.message,
+            "Thông tin chưa hợp lệ."
+          ),
+        },
         { status: 400 }
       );
     }
@@ -216,8 +239,14 @@ export async function POST(request: Request) {
       .single();
 
     if (error || !created) {
+      console.error("[POST /api/debts] insert error:", error);
       return NextResponse.json(
-        { error: error?.message || "Không thể tạo khoản vay/nợ." },
+        {
+          error: toFriendlyErrorMessage(
+            error,
+            "Chưa lưu được khoản vay/nợ, bạn thử lại nhé."
+          ),
+        },
         { status: 500 }
       );
     }
@@ -266,7 +295,12 @@ export async function POST(request: Request) {
   } catch (err) {
     console.error("[POST /api/debts] Error:", err);
     return NextResponse.json(
-      { error: "Lỗi máy chủ khi lưu khoản vay/nợ." },
+      {
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa lưu được khoản vay/nợ, bạn thử lại nhé."
+        ),
+      },
       { status: 500 }
     );
   }
@@ -288,7 +322,12 @@ export async function PATCH(request: Request) {
     const parsed = patchDebtSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || "Dữ liệu cập nhật chưa hợp lệ." },
+        {
+          error: toFriendlyErrorMessage(
+            parsed.error.issues[0]?.message,
+            "Dữ liệu cập nhật chưa hợp lệ."
+          ),
+        },
         { status: 400 }
       );
     }
@@ -356,8 +395,14 @@ export async function PATCH(request: Request) {
       .single();
 
     if (error || !updated) {
+      console.error("[PATCH /api/debts] update error:", error);
       return NextResponse.json(
-        { error: error?.message || "Không thể cập nhật khoản này." },
+        {
+          error: toFriendlyErrorMessage(
+            error,
+            "Chưa cập nhật được khoản này, bạn thử lại nhé."
+          ),
+        },
         { status: 500 }
       );
     }
@@ -398,7 +443,12 @@ export async function PATCH(request: Request) {
   } catch (err) {
     console.error("[PATCH /api/debts] Error:", err);
     return NextResponse.json(
-      { error: "Lỗi máy chủ khi cập nhật khoản vay/nợ." },
+      {
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa cập nhật được khoản vay/nợ, bạn thử lại nhé."
+        ),
+      },
       { status: 500 }
     );
   }
@@ -430,8 +480,14 @@ export async function DELETE(request: Request) {
       .eq("user_id", user.id);
 
     if (error) {
+      console.error("[DELETE /api/debts] delete error:", error);
       return NextResponse.json(
-        { error: `Không thể xóa khoản này: ${error.message}` },
+        {
+          error: toFriendlyErrorMessage(
+            error,
+            "Chưa xóa được khoản này, bạn thử lại nhé."
+          ),
+        },
         { status: 500 }
       );
     }
@@ -440,7 +496,12 @@ export async function DELETE(request: Request) {
   } catch (err) {
     console.error("[DELETE /api/debts] Error:", err);
     return NextResponse.json(
-      { error: "Lỗi máy chủ khi xóa khoản vay/nợ." },
+      {
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa xóa được khoản vay/nợ, bạn thử lại nhé."
+        ),
+      },
       { status: 500 }
     );
   }

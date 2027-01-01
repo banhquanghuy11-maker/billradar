@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { getTodayInHoChiMinh } from "@/src/lib/billing-date";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import {
   computeNextDueDate,
   planInstallmentPayment,
@@ -42,7 +43,12 @@ export async function POST(request: Request, context: RouteContext) {
     const parsed = paySchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {
       return NextResponse.json(
-        { error: parsed.error.issues[0]?.message ?? "Thông tin thanh toán chưa hợp lệ." },
+        {
+          error: toFriendlyErrorMessage(
+            parsed.error.issues[0]?.message,
+            "Thông tin thanh toán chưa hợp lệ."
+          ),
+        },
         { status: 400 }
       );
     }
@@ -55,7 +61,16 @@ export async function POST(request: Request, context: RouteContext) {
       .eq("user_id", user.id)
       .maybeSingle();
     if (readError) {
-      return NextResponse.json({ error: readError.message }, { status: 500 });
+      console.error("[POST /api/installments/[id]/pay] read error:", readError);
+      return NextResponse.json(
+        {
+          error: toFriendlyErrorMessage(
+            readError,
+            "Chưa tải được thông tin khoản góp, bạn thử lại nhé."
+          ),
+        },
+        { status: 500 }
+      );
     }
     if (!installment) {
       return NextResponse.json({ error: "Không tìm thấy khoản góp." }, { status: 404 });
@@ -90,8 +105,14 @@ export async function POST(request: Request, context: RouteContext) {
       }
     );
     if (error || !paymentId) {
+      console.error("[POST /api/installments/[id]/pay] rpc error:", error);
       return NextResponse.json(
-        { error: error?.message ?? "Không thể ghi nhận kỳ góp." },
+        {
+          error: toFriendlyErrorMessage(
+            error,
+            "Chưa ghi nhận được kỳ góp, bạn thử lại nhé."
+          ),
+        },
         { status: 400 }
       );
     }
@@ -133,7 +154,12 @@ export async function POST(request: Request, context: RouteContext) {
   } catch (error) {
     console.error("[POST /api/installments/[id]/pay]", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Lỗi máy chủ khi thanh toán kỳ góp." },
+      {
+        error: toFriendlyErrorMessage(
+          error,
+          "Chưa thanh toán được kỳ góp, bạn thử lại nhé."
+        ),
+      },
       { status: 500 }
     );
   }

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import { uuidSchema } from "@/src/lib/validators";
 import {
   BALANCE_ADJUSTMENT_CATEGORY,
@@ -86,7 +87,7 @@ export async function POST(
 
     if (fetchErr || !walletRow) {
       return NextResponse.json(
-        { error: "Không tìm thấy ví bạn muốn sửa tiền thật." },
+        { error: "Không tìm thấy ví bạn muốn cập nhật số dư." },
         { status: 404 }
       );
     }
@@ -106,8 +107,14 @@ export async function POST(
       .single();
 
     if (updateErr || !updatedRow) {
+      console.error("[POST /api/wallets/[id]/reconcile] update error:", updateErr);
       return NextResponse.json(
-        { error: updateErr?.message || "Không thể cập nhật số dư ví." },
+        {
+          error: toFriendlyErrorMessage(
+            updateErr,
+            "Chưa cập nhật được số dư ví, bạn thử lại nhé."
+          ),
+        },
         { status: 500 }
       );
     }
@@ -129,7 +136,7 @@ export async function POST(
           type: plan.type,
           amount: plan.absDelta,
           category: BALANCE_ADJUSTMENT_CATEGORY,
-          note: "Sửa tiền thật",
+          note: "Điều chỉnh số dư",
           occurred_at: nowIso,
           created_at: nowIso,
         })
@@ -146,7 +153,7 @@ export async function POST(
           type: plan.type,
           amount: plan.absDelta,
           category: BALANCE_ADJUSTMENT_CATEGORY,
-          note: insertedTx.note ?? "Sửa tiền thật",
+          note: insertedTx.note ?? "Điều chỉnh số dư",
           occurred_at: insertedTx.occurred_at,
           created_at: insertedTx.created_at,
         };
@@ -162,7 +169,12 @@ export async function POST(
   } catch (err) {
     console.error("[POST /api/wallets/[id]/reconcile] Error:", err);
     return NextResponse.json(
-      { error: "Đã xảy ra lỗi khi sửa tiền thật cho ví." },
+      {
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa cập nhật được số dư cho ví, bạn thử lại nhé."
+        ),
+      },
       { status: 500 }
     );
   }

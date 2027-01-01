@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { buildGroupDTO, formatGroupDbError } from "@/lib/groups/server";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import {
   checkUserAndIpRateLimit,
   RATE_LIMIT_MESSAGE_VI,
@@ -162,10 +163,10 @@ export async function POST(request: Request) {
     console.error("[POST /api/groups/join] Error:", err);
     return NextResponse.json(
       {
-        error:
-          err instanceof Error
-            ? err.message
-            : "Đã xảy ra lỗi khi gia nhập nhóm.",
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa gia nhập được nhóm lúc này, bạn thử lại nhé."
+        ),
       },
       { status: 500 }
     );

@@ -10,6 +10,7 @@ import {
   loadGroupDetailPayload,
 } from "@/lib/groups/server";
 import { GROUP_ICON_KEYS } from "@/src/lib/groups";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import { uuidSchema } from "@/src/lib/validators";
 import type { Database } from "@/types/database";
 
@@ -56,10 +57,10 @@ export async function GET(
     console.error("[GET /api/groups/[id]] Error:", err);
     return NextResponse.json(
       {
-        error:
-          err instanceof Error
-            ? err.message
-            : "Đã xảy ra lỗi khi tải chi tiết nhóm.",
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa tải được chi tiết nhóm, bạn thử lại nhé."
+        ),
       },
       { status: 500 }
     );
@@ -134,8 +135,10 @@ export async function PATCH(
     if (!parsed.success) {
       return NextResponse.json(
         {
-          error:
-            parsed.error.issues[0]?.message ?? "Thông tin cập nhật không hợp lệ.",
+          error: toFriendlyErrorMessage(
+            parsed.error.issues[0]?.message,
+            "Thông tin cập nhật chưa hợp lệ."
+          ),
         },
         { status: 400 }
       );
@@ -215,10 +218,10 @@ export async function PATCH(
     console.error("[PATCH /api/groups/[id]] Error:", err);
     return NextResponse.json(
       {
-        error:
-          err instanceof Error
-            ? err.message
-            : "Đã xảy ra lỗi khi cập nhật nhóm.",
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa cập nhật được nhóm, bạn thử lại nhé."
+        ),
       },
       { status: 500 }
     );
@@ -292,8 +295,10 @@ export async function DELETE(
     console.error("[DELETE /api/groups/[id]] Error:", err);
     return NextResponse.json(
       {
-        error:
-          err instanceof Error ? err.message : "Đã xảy ra lỗi khi giải tán nhóm.",
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa giải tán được nhóm, bạn thử lại nhé."
+        ),
       },
       { status: 500 }
     );

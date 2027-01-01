@@ -5,6 +5,7 @@ import {
   formatGroupDbError,
   loadGroupDetailPayload,
 } from "@/lib/groups/server";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import { uuidSchema } from "@/src/lib/validators";
 
 export const runtime = "nodejs";
@@ -155,7 +156,12 @@ export async function DELETE(
   } catch (err) {
     console.error("[DELETE /api/groups/[id]/guests/[guestId]] Error:", err);
     return NextResponse.json(
-      { error: "Đã xảy ra lỗi khi xóa tên bạn." },
+      {
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa xóa được tên bạn lúc này, bạn thử lại nhé."
+        ),
+      },
       { status: 500 }
     );
   }

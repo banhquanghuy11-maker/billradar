@@ -299,7 +299,7 @@ export function RecapDialog({ open, onOpenChange }: RecapDialogProps) {
                 <div className="rounded-2xl border-2 border-violet-400 border-b-4 border-b-violet-600 bg-[#FFFDF9] p-2.5 text-slate-900">
                   <p className="inline-flex items-center gap-1 text-[10px] font-black text-violet-700">
                     <Flame className="size-3 fill-amber-500 text-amber-500" />
-                    04 · CHUỖI LỬA &amp; HUY HIỆU
+                    04 · CHUỖI NGÀY &amp; HUY HIỆU
                   </p>
                   <div className="mt-0.5 flex items-baseline justify-between gap-2">
                     <span className="text-base font-black tabular-nums">

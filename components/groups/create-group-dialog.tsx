@@ -8,6 +8,7 @@ import {
   type GroupDTO,
   type GroupIconKey,
 } from "@/src/lib/groups";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import type { GroupMode } from "@/types/database";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -84,14 +85,23 @@ export function CreateGroupDialog({
         return;
       }
       if (!res.ok || !data.group) {
-        setErrorMessage(data.error || "Không thể tạo nhóm mới.");
+        console.error("[CreateGroupDialog] create error:", data);
+        setErrorMessage(
+          toFriendlyErrorMessage(
+            data?.error ?? { status: res.status },
+            "Chưa tạo được nhóm mới, bạn thử lại nhé."
+          )
+        );
         return;
       }
 
       onOpenChange(false);
       onCreated(data.group as GroupDTO);
-    } catch {
-      setErrorMessage("Lỗi kết nối máy chủ. Vui lòng thử lại.");
+    } catch (err) {
+      console.error("[CreateGroupDialog] create network error:", err);
+      setErrorMessage(
+        toFriendlyErrorMessage(err, "Chưa tạo được nhóm mới, bạn thử lại nhé.")
+      );
     } finally {
       setSaving(false);
     }

@@ -85,7 +85,7 @@ export function InstallAppCard({ variant = "card" }: InstallAppCardProps) {
             </div>
             <div className="min-w-0">
               <p className="truncate text-sm font-black text-foreground">
-                📲 Cài TingVí ra màn hình chính
+                📲 Tải app ra màn hình chính
               </p>
               <p className="truncate text-xs font-semibold text-muted-foreground">
                 {platform === "ios"
@@ -167,7 +167,7 @@ export function InstallAppCard({ variant = "card" }: InstallAppCardProps) {
           </div>
           <div className="min-w-0">
             <h3 className="text-base font-black text-foreground">
-              📲 Cài TingVí ra màn hình chính
+              📲 Tải app ra màn hình chính
             </h3>
             <p className="text-xs font-semibold text-muted-foreground">
               {isStandalone || justInstalled

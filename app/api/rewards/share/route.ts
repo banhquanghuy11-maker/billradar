@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getRewardEconomySettings } from "@/lib/rewards/economy-server";
 import { getTodayInHoChiMinh } from "@/src/lib/billing-date";
 import { checkWeeklyShareRewardEligibility } from "@/src/lib/referral";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -76,7 +77,12 @@ export async function POST() {
   } catch (err) {
     console.error("[POST /api/rewards/share] Error:", err);
     return NextResponse.json(
-      { error: "Chưa thể ghi nhận quà chia sẻ lúc này." },
+      {
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa ghi nhận được quà chia sẻ lúc này, bạn thử lại nhé."
+        ),
+      },
       { status: 500 }
     );
   }

@@ -75,6 +75,14 @@ const SAMPLE_WHEEL: WheelPrizeDTO[] = [
     reward_value: 20,
     weight: 5,
   }),
+  makePrize({
+    id: "p-miss-1",
+    code: "miss_1",
+    name: "Chúc may mắn lần sau",
+    reward_type: "miss",
+    reward_value: 0,
+    weight: 25,
+  }),
 ];
 
 const BASE_BUDGET = {
@@ -152,14 +160,15 @@ describe("applyRewardBudgetCircuitBreaker (Khóa lỗ quỹ thưởng)", () => {
     expect(res.weeklyUsedVnd).toBe(20_000);
   });
 
-  it("cắt quà thật khi bật Khóa khẩn cấp", () => {
+  it("cắt quà thật khi bật Khóa khẩn cấp và giữ lại ô ảo + ô miss", () => {
     const res = applyBudget({
       proRevenueMonthVnd: 200_000,
       emergencyPauseCashPrizes: true,
     });
 
     expect(res.blockedCashCount).toBe(2);
-    expect(res.allowedPrizes).toHaveLength(3);
+    expect(res.allowedPrizes).toHaveLength(4);
+    expect(res.allowedPrizes.some((p) => p.reward_type === "miss")).toBe(true);
   });
 
   it("không vượt phần ngân sách tháng còn lại sau chi và khoản đang chờ", () => {

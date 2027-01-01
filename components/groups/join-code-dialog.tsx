@@ -16,6 +16,7 @@ import {
   type GroupDTO,
   type GroupPreviewDTO,
 } from "@/src/lib/groups";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -72,12 +73,21 @@ export function JoinCodeDialog({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setErrorMessage(data.error || "Không tìm thấy nhóm với mã mời này.");
+        console.error("[JoinCodeDialog] preview error:", data);
+        setErrorMessage(
+          toFriendlyErrorMessage(
+            data?.error ?? { status: res.status },
+            "Không tìm thấy nhóm với mã mời này."
+          )
+        );
         return;
       }
       setPreview(data as GroupPreviewDTO);
-    } catch {
-      setErrorMessage("Lỗi kết nối máy chủ khi kiểm tra mã mời.");
+    } catch (err) {
+      console.error("[JoinCodeDialog] preview network error:", err);
+      setErrorMessage(
+        toFriendlyErrorMessage(err, "Chưa kiểm tra được mã mời, bạn thử lại nhé.")
+      );
     } finally {
       setLoadingPreview(false);
     }
@@ -110,14 +120,23 @@ export function JoinCodeDialog({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.group) {
-        setErrorMessage(data.error || "Không thể gia nhập nhóm lúc này.");
+        console.error("[JoinCodeDialog] join error:", data);
+        setErrorMessage(
+          toFriendlyErrorMessage(
+            data?.error ?? { status: res.status },
+            "Chưa gia nhập được nhóm lúc này, bạn thử lại nhé."
+          )
+        );
         return;
       }
 
       onOpenChange(false);
       onJoined(data.group as GroupDTO, Boolean(data.alreadyJoined));
-    } catch {
-      setErrorMessage("Lỗi kết nối máy chủ. Vui lòng thử lại.");
+    } catch (err) {
+      console.error("[JoinCodeDialog] join network error:", err);
+      setErrorMessage(
+        toFriendlyErrorMessage(err, "Chưa gia nhập được nhóm lúc này, bạn thử lại nhé.")
+      );
     } finally {
       setJoining(false);
     }

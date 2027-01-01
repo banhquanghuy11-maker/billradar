@@ -11,6 +11,7 @@ import {
   calculateTotalMonthlyBurn,
   parseISODate,
 } from "@/src/lib/billing-date";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import {
   createRecurringItemSchema,
   formatZodError,
@@ -30,10 +31,7 @@ function formatSupabaseErrorMessage(
     hint?: string | null;
   } | null
 ): string {
-  if (!error?.message) return fallback;
-  const codePrefix = error.code ? `[${error.code}] ` : "";
-  const hintSuffix = error.hint ? ` (${error.hint})` : "";
-  return `${fallback}: ${codePrefix}${error.message}${hintSuffix}`;
+  return toFriendlyErrorMessage(error, fallback);
 }
 
 export async function GET(request: Request) {
@@ -131,8 +129,10 @@ export async function GET(request: Request) {
     console.error("[GET /api/items] Unexpected error:", err);
     return NextResponse.json(
       {
-        error:
-          err instanceof Error ? err.message : "Đã xảy ra lỗi khi tải khoản chi.",
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa tải được danh sách hóa đơn, bạn thử lại nhé."
+        ),
       },
       { status: 500 }
     );
@@ -250,12 +250,9 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error: formatSupabaseErrorMessage(
-            "Không thể tạo khoản chi mới",
+            "Chưa tạo được khoản chi mới, bạn thử lại nhé.",
             error
           ),
-          code: error?.code ?? null,
-          details: error?.details ?? error?.message ?? null,
-          hint: error?.hint ?? null,
         },
         { status: 500 }
       );
@@ -268,10 +265,10 @@ export async function POST(request: Request) {
     console.error("[POST /api/items] Unexpected error:", err);
     return NextResponse.json(
       {
-        error:
-          err instanceof Error
-            ? `Lỗi tạo khoản chi: ${err.message}`
-            : "Đã xảy ra lỗi không xác định khi tạo khoản chi.",
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa tạo được khoản chi mới, bạn thử lại nhé."
+        ),
       },
       { status: 500 }
     );

@@ -38,7 +38,7 @@ export async function GET(request: Request) {
     const proStatus = await getServerUserProStatus(admin, user.id, user.email);
     if (!proStatus.isPro) {
       return buildProRequiredResponse(
-        "Xuất báo cáo CSV lịch sử chi tiêu là đặc quyền của TingVí Pro (chỉ từ 5.000đ).",
+        "Xuất Excel lịch sử chi tiêu là đặc quyền của TingVí Pro (chỉ từ 5.000đ).",
         "recap_csv"
       );
     }

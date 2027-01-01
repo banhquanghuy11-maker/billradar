@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Loader2 } from "lucide-react";
 import { formatVND, getTodayInHoChiMinh } from "@/src/lib/billing-date";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import { computeNextDueDate } from "@/src/lib/installments";
 import { Button } from "@/components/ui/button";
 import {
@@ -143,13 +144,22 @@ export function InstallmentFormDialog({
       const json = await response.json().catch(() => ({}));
       const saved = json.installment as InstallmentDTO | undefined;
       if (!response.ok || !saved) {
-        setErrorMessage(json.error ?? "Không thể lưu khoản trả góp.");
+        console.error("[InstallmentFormDialog] save error:", json);
+        setErrorMessage(
+          toFriendlyErrorMessage(
+            json?.error ?? { status: response.status },
+            "Chưa lưu được khoản trả góp, bạn thử lại nhé."
+          )
+        );
         return;
       }
       onSaved(saved);
       onOpenChange(false);
-    } catch {
-      setErrorMessage("Không thể kết nối máy chủ. Vui lòng thử lại.");
+    } catch (err) {
+      console.error("[InstallmentFormDialog] save network error:", err);
+      setErrorMessage(
+        toFriendlyErrorMessage(err, "Chưa lưu được khoản trả góp, bạn thử lại nhé.")
+      );
     } finally {
       setSaving(false);
     }

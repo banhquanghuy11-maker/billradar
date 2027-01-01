@@ -8,11 +8,13 @@ import {
   Eye,
   EyeOff,
   Plus,
+  RotateCw,
   Scale,
 } from "lucide-react";
 import { cn } from "cn";
 import { formatVND } from "@/src/lib/billing-date";
 import { readClientCache, writeClientCache } from "@/src/lib/client-cache";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import { FREE_LIMITS } from "@/src/lib/pro-entitlements";
 import {
   getVnMonthKey,
@@ -140,8 +142,14 @@ export function WalletsDashboard() {
         );
         const json = await res.json().catch(() => ({}));
         if (!res.ok) {
+          console.error("[WalletsDashboard] fetchMonthData error:", json);
           if (!cached) {
-            setErrorMessage(json.error || "Chưa tải được dữ liệu ví.");
+            setErrorMessage(
+              toFriendlyErrorMessage(
+                json?.error ?? { status: res.status },
+                "Chưa tải được dữ liệu ví, bạn thử lại nhé."
+              )
+            );
           }
           return;
         }
@@ -160,8 +168,16 @@ export function WalletsDashboard() {
           summary: nextSummary,
           sixMonthTrend: nextTrend,
         });
-      } catch {
-        if (!cached) setErrorMessage("Lỗi kết nối máy chủ.");
+      } catch (err) {
+        console.error("[WalletsDashboard] fetchMonthData network error:", err);
+        if (!cached) {
+          setErrorMessage(
+            toFriendlyErrorMessage(
+              err,
+              "Chưa tải được dữ liệu ví, bạn thử lại nhé."
+            )
+          );
+        }
       } finally {
         setLoading(false);
         setLoadingMonth(false);
@@ -239,8 +255,16 @@ export function WalletsDashboard() {
       {errorMessage && (
         <Alert variant="destructive" className="rounded-2xl border-2">
           <AlertCircle className="size-4" />
-          <AlertDescription className="text-xs font-bold">
-            {errorMessage}
+          <AlertDescription className="flex items-center justify-between gap-2 text-xs font-bold">
+            <span className="min-w-0 flex-1">{errorMessage}</span>
+            <button
+              type="button"
+              onClick={() => void fetchMonthData(monthKey, false)}
+              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-current/25 bg-background/80 px-2.5 text-[11px] font-black text-foreground transition-colors hover:bg-background active:scale-95 cursor-pointer"
+            >
+              <RotateCw className="size-3" />
+              <span>Thử lại</span>
+            </button>
           </AlertDescription>
         </Alert>
       )}
@@ -250,7 +274,7 @@ export function WalletsDashboard() {
         <div className="flex items-start justify-between gap-2">
           <div>
             <p className="text-xs font-extrabold text-muted-foreground">
-              Tổng tiền thực có
+              Tổng số dư
             </p>
             <p className="mt-0.5 text-3xl sm:text-4xl font-black tracking-tight text-foreground tabular-nums">
               {loading ? (
@@ -386,7 +410,7 @@ export function WalletsDashboard() {
                       className="inline-flex h-8 shrink-0 items-center gap-1 rounded-xl border-2 border-border bg-muted/50 px-2.5 text-[11px] font-extrabold text-foreground transition-colors hover:border-emerald-300 hover:bg-[#E8FBF3]/60 active:scale-95 cursor-pointer dark:hover:bg-emerald-950/40"
                     >
                       <Scale className="size-3.5 text-emerald-600 dark:text-emerald-400" />
-                      <span>Sửa tiền thật</span>
+                      <span>Sửa số dư</span>
                     </button>
                   </div>
                 );

@@ -7,6 +7,7 @@ import {
   loadGroupDetailPayload,
 } from "@/lib/groups/server";
 import { MAX_GROUP_MEMBERS } from "@/src/lib/groups";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import { uuidSchema } from "@/src/lib/validators";
 
 export const runtime = "nodejs";
@@ -48,9 +49,10 @@ export async function POST(
     if (!parsed.success) {
       return NextResponse.json(
         {
-          error:
-            parsed.error.issues[0]?.message ||
-            "Tên bạn chưa hợp lệ.",
+          error: toFriendlyErrorMessage(
+            parsed.error.issues[0]?.message,
+            "Tên bạn chưa hợp lệ."
+          ),
         },
         { status: 400 }
       );
@@ -122,7 +124,12 @@ export async function POST(
   } catch (err) {
     console.error("[POST /api/groups/[id]/guests] Error:", err);
     return NextResponse.json(
-      { error: "Đã xảy ra lỗi khi thêm tên bạn." },
+      {
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa thêm được tên bạn lúc này, bạn thử lại nhé."
+        ),
+      },
       { status: 500 }
     );
   }

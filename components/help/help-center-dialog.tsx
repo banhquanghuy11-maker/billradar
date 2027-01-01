@@ -150,7 +150,7 @@ export function HelpCenterDialog({
               )}
             >
               <Smartphone className="size-3.5 shrink-0" />
-              <span className="truncate">Tải App</span>
+              <span className="truncate">Tải app</span>
             </button>
 
             <button

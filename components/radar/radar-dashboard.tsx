@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { AlertCircle, Search } from "lucide-react";
+import { AlertCircle, RotateCw, Search } from "lucide-react";
 import { cn } from "cn";
 import type { ItemStatus } from "@/types/database";
 import {
@@ -15,6 +15,7 @@ import {
   readClientCache,
   writeClientCache,
 } from "@/src/lib/client-cache";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import type { GroupContributionDTO, GroupDTO } from "@/src/lib/groups";
 import type { InstallmentLike } from "@/src/lib/installments";
 import type { PersonalDebtDTO } from "@/src/lib/debts";
@@ -146,7 +147,14 @@ export function RadarDashboard() {
         ];
 
       if (!itemsRes.ok && !txRes.ok) {
-        if (!silent) setErrorMessage("Chưa tải được dữ liệu Trang chủ.");
+        if (!silent) {
+          setErrorMessage(
+            toFriendlyErrorMessage(
+              { status: itemsRes.status === 401 || txRes.status === 401 ? 401 : 500 },
+              "Chưa tải được dữ liệu Trang chủ, bạn thử lại nhé."
+            )
+          );
+        }
         return;
       }
 
@@ -186,8 +194,16 @@ export function RadarDashboard() {
         installments: nextInstallments,
         debts: nextDebts,
       });
-    } catch {
-      if (!silent) setErrorMessage("Lỗi kết nối máy chủ. Vui lòng thử lại.");
+    } catch (err) {
+      console.error("[RadarDashboard] fetchAll error:", err);
+      if (!silent) {
+        setErrorMessage(
+          toFriendlyErrorMessage(
+            err,
+            "Chưa tải được dữ liệu Trang chủ, bạn thử lại nhé."
+          )
+        );
+      }
     } finally {
       setLoading(false);
     }
@@ -262,7 +278,42 @@ export function RadarDashboard() {
           prev.filter((row) => row.id !== detail.tempId)
         );
       }
-      if (detail?.error) setErrorMessage(detail.error);
+      if (detail?.error) {
+        setErrorMessage(
+          toFriendlyErrorMessage(
+            detail.error,
+            "Chưa lưu được giao dịch, bạn thử lại nhé."
+          )
+        );
+      }
+      void fetchAll(true);
+    };
+
+    const onUndone = (event: Event) => {
+      const detail = (
+        event as CustomEvent<{
+          txId?: string;
+          walletId?: string | null;
+          amount?: number;
+          type?: "expense" | "income";
+        }>
+      ).detail;
+      if (detail?.txId) {
+        setTransactions((prev) =>
+          prev.filter((row) => row.id !== detail.txId)
+        );
+      }
+      if (detail?.walletId && typeof detail.amount === "number") {
+        const undoDelta =
+          detail.type === "income" ? -detail.amount : detail.amount;
+        setWallets((prev) =>
+          prev.map((w) =>
+            w.id === detail.walletId
+              ? { ...w, balance: w.balance + undoDelta }
+              : w
+          )
+        );
+      }
       void fetchAll(true);
     };
 
@@ -285,6 +336,7 @@ export function RadarDashboard() {
     window.addEventListener("tingvi:tx-optimistic", onOptimistic);
     window.addEventListener("tingvi:tx-confirmed", onConfirmed);
     window.addEventListener("tingvi:tx-rollback", onRollback);
+    window.addEventListener("tingvi:tx-undone", onUndone);
     window.addEventListener("tingvi:tx-changed", onRefresh);
     window.addEventListener("tingvi:recurring-changed", onRefresh);
     window.addEventListener("tingvi:data-updated", onRefresh);
@@ -294,6 +346,7 @@ export function RadarDashboard() {
       window.removeEventListener("tingvi:tx-optimistic", onOptimistic);
       window.removeEventListener("tingvi:tx-confirmed", onConfirmed);
       window.removeEventListener("tingvi:tx-rollback", onRollback);
+      window.removeEventListener("tingvi:tx-undone", onUndone);
       window.removeEventListener("tingvi:tx-changed", onRefresh);
       window.removeEventListener("tingvi:recurring-changed", onRefresh);
       window.removeEventListener("tingvi:data-updated", onRefresh);
@@ -457,7 +510,7 @@ export function RadarDashboard() {
             amount: debt.remaining_amount,
             href: `/wallets?tab=debts&pay=${encodeURIComponent(debt.id)}`,
             daysUntilDue,
-            kind: debt.direction === "lent" ? "Thu nợ" : "Trả nợ",
+            kind: debt.direction === "lent" ? "Cần thu" : "Cần trả",
           }];
         }),
     ];
@@ -481,12 +534,7 @@ export function RadarDashboard() {
   return (
     <div className="space-y-4">
       {/* Thanh trên cùng 1 dòng */}
-      <HomeTopBar
-        userId={profile?.id}
-        displayName={displayName}
-        avatarUrl={profile?.avatar_url}
-        streakCount={streakCount}
-      />
+      <HomeTopBar displayName={displayName} />
 
       {/* Chỉ hiện nếu Quản trị viên có bật thông báo toàn app */}
       <AnnouncementBanner />
@@ -494,8 +542,16 @@ export function RadarDashboard() {
       {errorMessage && (
         <Alert variant="destructive" className="rounded-2xl border-2">
           <AlertCircle className="size-4" />
-          <AlertDescription className="text-xs font-bold">
-            {errorMessage}
+          <AlertDescription className="flex items-center justify-between gap-2 text-xs font-bold">
+            <span className="min-w-0 flex-1">{errorMessage}</span>
+            <button
+              type="button"
+              onClick={() => void fetchAll(false)}
+              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-current/25 bg-background/80 px-2.5 text-[11px] font-black text-foreground transition-colors hover:bg-background active:scale-95 cursor-pointer"
+            >
+              <RotateCw className="size-3" />
+              <span>Thử lại</span>
+            </button>
           </AlertDescription>
         </Alert>
       )}
@@ -519,11 +575,11 @@ export function RadarDashboard() {
 
       {urgentFinancialTasks.length > 0 && (
         <section
-          aria-label="Khoản cần xử lý sớm"
+          aria-label="Sắp đến hạn"
           className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3 dark:border-amber-900 dark:bg-amber-950/25"
         >
           <p className="mb-2 text-xs font-black text-amber-900 dark:text-amber-200">
-            Cần xử lý sớm
+            Sắp đến hạn
           </p>
           <div className="space-y-1.5">
             {urgentFinancialTasks.map((task) => (

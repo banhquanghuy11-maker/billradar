@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { DEFAULT_QUICK_PINS } from "@/src/lib/debts";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import { uuidSchema } from "@/src/lib/validators";
 
 export const runtime = "nodejs";
@@ -46,8 +47,14 @@ export async function GET() {
       .limit(20);
 
     if (error) {
+      console.error("[GET /api/quick-pins] query error:", error);
       return NextResponse.json(
-        { error: `Không thể tải phím ghi nhanh: ${error.message}` },
+        {
+          error: toFriendlyErrorMessage(
+            error,
+            "Chưa tải được phím ghi nhanh, bạn thử lại nhé."
+          ),
+        },
         { status: 500 }
       );
     }
@@ -87,7 +94,12 @@ export async function POST(request: Request) {
     const parsed = createPinSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || "Dữ liệu ghim chưa hợp lệ." },
+        {
+          error: toFriendlyErrorMessage(
+            parsed.error.issues[0]?.message,
+            "Dữ liệu ghim chưa hợp lệ."
+          ),
+        },
         { status: 400 }
       );
     }
@@ -122,8 +134,14 @@ export async function POST(request: Request) {
       .single();
 
     if (error || !created) {
+      console.error("[POST /api/quick-pins] insert error:", error);
       return NextResponse.json(
-        { error: error?.message || "Không thể tạo nút ghim." },
+        {
+          error: toFriendlyErrorMessage(
+            error,
+            "Chưa tạo được nút ghim, bạn thử lại nhé."
+          ),
+        },
         { status: 500 }
       );
     }
@@ -173,8 +191,14 @@ export async function DELETE(request: Request) {
       .eq("user_id", user.id);
 
     if (error) {
+      console.error("[DELETE /api/quick-pins] delete error:", error);
       return NextResponse.json(
-        { error: `Không thể xóa ghim: ${error.message}` },
+        {
+          error: toFriendlyErrorMessage(
+            error,
+            "Chưa xóa được nút ghim, bạn thử lại nhé."
+          ),
+        },
         { status: 500 }
       );
     }

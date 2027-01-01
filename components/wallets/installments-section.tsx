@@ -2,14 +2,17 @@
 
 import * as React from "react";
 import {
+  AlertCircle,
   CheckCircle2,
   Clock3,
   Loader2,
   Plus,
+  RotateCw,
   Trash2,
   WalletCards,
 } from "lucide-react";
 import { formatDisplayDate, formatVND } from "@/src/lib/billing-date";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import type { InstallmentOverview } from "@/src/lib/installments";
 import type { Database } from "@/types/database";
 import type { WalletDTO } from "@/src/lib/wallets";
@@ -75,7 +78,7 @@ function getStatusLabel(installment: InstallmentDTO): {
   return {
     label: installment.next_due_date
       ? `Hạn ${formatDisplayDate(installment.next_due_date)}`
-      : "Sắp tới",
+      : "Sắp đến hạn",
     className: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
   };
 }
@@ -107,7 +110,13 @@ export function InstallmentsSection({
       const response = await fetch("/api/installments", { cache: "no-store" });
       const json = await response.json().catch(() => ({}));
       if (!response.ok) {
-        setErrorMessage(json.error ?? "Chưa tải được danh sách trả góp.");
+        console.error("[InstallmentsSection] load error:", json);
+        setErrorMessage(
+          toFriendlyErrorMessage(
+            json?.error ?? { status: response.status },
+            "Chưa tải được danh sách trả góp, bạn thử lại nhé."
+          )
+        );
         return;
       }
       setInstallments((json.installments ?? []) as InstallmentDTO[]);
@@ -116,8 +125,14 @@ export function InstallmentsSection({
         dueThisMonthTotal: Number(json.summary?.dueThisMonthTotal ?? 0),
         activeCount: Number(json.summary?.activeCount ?? 0),
       });
-    } catch {
-      setErrorMessage("Lỗi kết nối máy chủ khi tải khoản trả góp.");
+    } catch (err) {
+      console.error("[InstallmentsSection] load network error:", err);
+      setErrorMessage(
+        toFriendlyErrorMessage(
+          err,
+          "Chưa tải được danh sách trả góp, bạn thử lại nhé."
+        )
+      );
     } finally {
       setLoading(false);
     }
@@ -167,13 +182,22 @@ export function InstallmentsSection({
       });
       const json = await response.json().catch(() => ({}));
       if (!response.ok) {
-        setErrorMessage(json.error ?? "Không thể xóa khoản góp.");
+        console.error("[InstallmentsSection] delete error:", json);
+        setErrorMessage(
+          toFriendlyErrorMessage(
+            json?.error ?? { status: response.status },
+            "Chưa xóa được khoản góp, bạn thử lại nhé."
+          )
+        );
         return;
       }
       setDetails(null);
       await load();
-    } catch {
-      setErrorMessage("Không thể kết nối máy chủ khi xóa khoản góp.");
+    } catch (err) {
+      console.error("[InstallmentsSection] delete network error:", err);
+      setErrorMessage(
+        toFriendlyErrorMessage(err, "Chưa xóa được khoản góp, bạn thử lại nhé.")
+      );
     } finally {
       setDeletingId(null);
     }
@@ -233,7 +257,7 @@ export function InstallmentsSection({
               {item.paid_periods} / {item.total_periods} kỳ
             </span>
             <span className="font-bold tabular-nums">
-              Còn {hideNumbers ? "••••" : formatVND(item.overview.remainingAmount)}
+              Còn lại {hideNumbers ? "••••" : formatVND(item.overview.remainingAmount)}
             </span>
           </div>
           <div
@@ -279,8 +303,19 @@ export function InstallmentsSection({
   return (
     <section className="space-y-4">
       {errorMessage && (
-        <Alert variant="destructive">
-          <AlertDescription>{errorMessage}</AlertDescription>
+        <Alert variant="destructive" className="rounded-2xl border-2">
+          <AlertCircle className="size-4" />
+          <AlertDescription className="flex items-center justify-between gap-2 text-xs font-bold">
+            <span className="min-w-0 flex-1">{errorMessage}</span>
+            <button
+              type="button"
+              onClick={() => void load()}
+              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-current/25 bg-background/80 px-2.5 text-[11px] font-black text-foreground transition-colors hover:bg-background active:scale-95 cursor-pointer"
+            >
+              <RotateCw className="size-3" />
+              <span>Thử lại</span>
+            </button>
+          </AlertDescription>
         </Alert>
       )}
       <div className="grid grid-cols-2 gap-2.5">
@@ -297,7 +332,7 @@ export function InstallmentsSection({
         <Card className="border-sky-200 dark:border-sky-900">
           <CardContent className="p-3.5">
             <p className="text-[11px] font-semibold text-muted-foreground">
-              Tổng dư góp còn lại
+              Còn lại
             </p>
             <p className="mt-1 text-lg font-black tabular-nums text-sky-700 dark:text-sky-300">
               {hideNumbers ? "••••••" : formatVND(summary.remainingTotal)}
@@ -328,9 +363,9 @@ export function InstallmentsSection({
         <Card className="border-dashed">
           <CardContent className="flex flex-col items-center gap-2 py-8 text-center">
             <Clock3 className="size-8 text-muted-foreground" />
-            <p className="text-sm font-semibold">Chưa có khoản trả góp nào.</p>
+            <p className="text-sm font-semibold">Chưa có khoản nào</p>
             <p className="text-xs text-muted-foreground">
-              Thêm khoản góp để theo dõi kỳ hạn và số dư còn lại.
+              Thêm khoản góp để theo dõi kỳ hạn và số tiền còn lại.
             </p>
           </CardContent>
         </Card>
@@ -415,7 +450,7 @@ export function InstallmentsSection({
               <div className="grid grid-cols-2 gap-2 pt-2">
                 {details.status === "active" && (
                   <Button type="button" onClick={() => openPay(details)}>
-                    Đóng kỳ / Trả hết 1 lần
+                    Đóng kỳ / Trả hết
                   </Button>
                 )}
                 <Button type="button" variant="outline" onClick={() => openEdit(details)}>

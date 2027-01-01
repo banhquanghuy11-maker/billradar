@@ -15,6 +15,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import type { GroupDetailPayload, GroupDTO } from "@/src/lib/groups";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import { ProCrownBadge } from "@/components/pro/pro-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -155,7 +156,13 @@ export function GroupMembersTab({
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.detail) {
-        setGuestError(json.error || "Chưa thêm được tên bạn.");
+        console.error("[GroupMembersTab] add guest error:", json);
+        setGuestError(
+          toFriendlyErrorMessage(
+            json?.error ?? { status: res.status },
+            "Chưa thêm được tên bạn, bạn thử lại nhé."
+          )
+        );
         return;
       }
       setGuestName("");
@@ -165,8 +172,11 @@ export function GroupMembersTab({
       } else {
         onGroupUpdated(nextDetail.group, `Đã thêm ${trimmed} vào nhóm!`);
       }
-    } catch {
-      setGuestError("Lỗi kết nối máy chủ.");
+    } catch (err) {
+      console.error("[GroupMembersTab] add guest network error:", err);
+      setGuestError(
+        toFriendlyErrorMessage(err, "Chưa thêm được tên bạn, bạn thử lại nhé.")
+      );
     } finally {
       setAddingGuest(false);
     }
@@ -201,7 +211,13 @@ export function GroupMembersTab({
               onGroupUpdated(nextDetail.group, `Đã xóa ${name} khỏi nhóm.`);
             }
           } else {
-            setGuestError(forceJson.error || "Chưa xóa được tên bạn.");
+            console.error("[GroupMembersTab] force delete guest error:", forceJson);
+            setGuestError(
+              toFriendlyErrorMessage(
+                forceJson?.error ?? { status: forceRes.status },
+                "Chưa xóa được tên bạn, bạn thử lại nhé."
+              )
+            );
           }
         } else if (!json.canForceDelete) {
           setGuestError(
@@ -212,7 +228,13 @@ export function GroupMembersTab({
       }
 
       if (!res.ok || !json.detail) {
-        setGuestError(json.error || "Chưa xóa được tên bạn.");
+        console.error("[GroupMembersTab] delete guest error:", json);
+        setGuestError(
+          toFriendlyErrorMessage(
+            json?.error ?? { status: res.status },
+            "Chưa xóa được tên bạn, bạn thử lại nhé."
+          )
+        );
         return;
       }
       const nextDetail = json.detail as GroupDetailPayload;
@@ -337,7 +359,7 @@ export function GroupMembersTab({
         <div className="flex items-center gap-1.5">
           <UserPlus className="size-3.5 text-emerald-600 dark:text-emerald-400" />
           <p className="text-xs font-black text-foreground">
-            Thêm tên bạn (không cần nick)
+            Thêm bạn (không cần app)
           </p>
         </div>
         <form onSubmit={(e) => void handleAddGuest(e)} className="flex gap-2">

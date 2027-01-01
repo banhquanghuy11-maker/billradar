@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { applyDebtPayment } from "@/src/lib/debts";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import { uuidSchema } from "@/src/lib/validators";
 
 export const runtime = "nodejs";
@@ -34,7 +35,12 @@ export async function POST(request: Request, context: RouteContext) {
     const parsed = paymentSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {
       return NextResponse.json(
-        { error: parsed.error.issues[0]?.message ?? "Thông tin thanh toán chưa hợp lệ." },
+        {
+          error: toFriendlyErrorMessage(
+            parsed.error.issues[0]?.message,
+            "Thông tin thanh toán chưa hợp lệ."
+          ),
+        },
         { status: 400 }
       );
     }
@@ -47,7 +53,16 @@ export async function POST(request: Request, context: RouteContext) {
       .eq("user_id", user.id)
       .maybeSingle();
     if (debtReadError) {
-      return NextResponse.json({ error: debtReadError.message }, { status: 500 });
+      console.error("[POST /api/debts/[id]/payments] read error:", debtReadError);
+      return NextResponse.json(
+        {
+          error: toFriendlyErrorMessage(
+            debtReadError,
+            "Chưa tải được khoản nợ, bạn thử lại nhé."
+          ),
+        },
+        { status: 500 }
+      );
     }
     if (!currentDebt) {
       return NextResponse.json({ error: "Không tìm thấy khoản nợ." }, { status: 404 });
@@ -64,10 +79,10 @@ export async function POST(request: Request, context: RouteContext) {
     } catch (validationError) {
       return NextResponse.json(
         {
-          error:
-            validationError instanceof Error
-              ? validationError.message
-              : "Số tiền thanh toán chưa hợp lệ.",
+          error: toFriendlyErrorMessage(
+            validationError,
+            "Số tiền thanh toán chưa hợp lệ."
+          ),
         },
         { status: 400 }
       );
@@ -81,8 +96,14 @@ export async function POST(request: Request, context: RouteContext) {
       p_note: parsed.data.note,
     });
     if (error || !paymentId) {
+      console.error("[POST /api/debts/[id]/payments] rpc error:", error);
       return NextResponse.json(
-        { error: error?.message ?? "Không thể ghi nhận thanh toán khoản nợ." },
+        {
+          error: toFriendlyErrorMessage(
+            error,
+            "Chưa ghi nhận được thanh toán khoản nợ, bạn thử lại nhé."
+          ),
+        },
         { status: 400 }
       );
     }
@@ -134,7 +155,12 @@ export async function POST(request: Request, context: RouteContext) {
   } catch (error) {
     console.error("[POST /api/debts/[id]/payments]", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Lỗi máy chủ khi ghi nhận thanh toán." },
+      {
+        error: toFriendlyErrorMessage(
+          error,
+          "Chưa ghi nhận được thanh toán, bạn thử lại nhé."
+        ),
+      },
       { status: 500 }
     );
   }

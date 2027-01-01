@@ -13,6 +13,7 @@ import {
 import { cn } from "cn";
 import { formatVND } from "@/src/lib/billing-date";
 import { playCoinTing } from "@/src/lib/chibi-sound";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import { formatShortCompactVnd } from "@/src/lib/piggy";
 import {
   FREE_LIMITS,
@@ -143,7 +144,13 @@ export function CategoryBudgetsSection({
           openUpsell("budgets");
           return;
         }
-        setFormError(json.error || "Không lưu được mức trần.");
+        console.error("[CategoryBudgetsSection] save error:", json);
+        setFormError(
+          toFriendlyErrorMessage(
+            json?.error ?? { status: res.status },
+            "Chưa lưu được mức trần, bạn thử lại nhé."
+          )
+        );
         return;
       }
 
@@ -151,8 +158,11 @@ export function CategoryBudgetsSection({
       playCoinTing();
       triggerSparkleBurst();
       await fetchBudgets();
-    } catch {
-      setFormError("Lỗi kết nối máy chủ.");
+    } catch (err) {
+      console.error("[CategoryBudgetsSection] save network error:", err);
+      setFormError(
+        toFriendlyErrorMessage(err, "Chưa lưu được mức trần, bạn thử lại nhé.")
+      );
     } finally {
       setSaving(false);
     }
@@ -168,13 +178,22 @@ export function CategoryBudgetsSection({
       });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
-        setFormError(json.error || "Không xóa được mức trần.");
+        console.error("[CategoryBudgetsSection] delete error:", json);
+        setFormError(
+          toFriendlyErrorMessage(
+            json?.error ?? { status: res.status },
+            "Chưa xóa được mức trần, bạn thử lại nhé."
+          )
+        );
         return;
       }
       setBudgets((prev) => prev.filter((b) => b.id !== editingBudgetId));
       setDialogOpen(false);
-    } catch {
-      setFormError("Lỗi kết nối máy chủ.");
+    } catch (err) {
+      console.error("[CategoryBudgetsSection] delete network error:", err);
+      setFormError(
+        toFriendlyErrorMessage(err, "Chưa xóa được mức trần, bạn thử lại nhé.")
+      );
     } finally {
       setDeleting(false);
     }
@@ -203,18 +222,14 @@ export function CategoryBudgetsSection({
           <Button
             type="button"
             size="xs"
-            variant={budgetLimitReached ? "default" : "secondary"}
+            variant="secondary"
             onClick={openAddDialog}
-            className={cn(
-              "shrink-0",
-              budgetLimitReached &&
-                "border-amber-500 border-b-emerald-700 bg-gradient-to-r from-amber-400 via-yellow-400 to-emerald-500 text-slate-950 font-black"
-            )}
+            className="shrink-0"
           >
             {budgetLimitReached ? (
               <>
-                <Crown className="size-3.5" />
-                <span>Thêm không giới hạn</span>
+                <Crown className="size-3 text-amber-500" />
+                <span>Thêm hũ</span>
               </>
             ) : (
               <>

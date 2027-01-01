@@ -2,15 +2,18 @@
 
 import * as React from "react";
 import {
+  AlertCircle,
   AlertTriangle,
   Camera,
   Loader2,
   Minus,
   Plus,
+  RotateCw,
   Trash2,
 } from "lucide-react";
 import { cn } from "cn";
 import { formatDisplayDate, formatVND } from "@/src/lib/billing-date";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import type {
   GroupBillCardPayload,
   GroupBillQrRecipient,
@@ -22,6 +25,7 @@ import type {
 } from "@/src/lib/groups";
 import { formatShortCompactVnd } from "@/src/lib/piggy";
 import { getTxCategoryMeta } from "@/src/lib/wallets";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -65,6 +69,7 @@ export function GroupDetailDialog({
   const [tab, setTab] = React.useState<DetailTab>("activity");
   const [detail, setDetail] = React.useState<GroupDetailPayload | null>(null);
   const [loading, setLoading] = React.useState(false);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
   const [expandedExpenseId, setExpandedExpenseId] = React.useState<
     string | null
   >(null);
@@ -78,12 +83,29 @@ export function GroupDetailDialog({
 
   const loadDetail = React.useCallback(async (groupId: string) => {
     setLoading(true);
+    setLoadError(null);
     try {
       const res = await fetch(`/api/groups/${groupId}`, { cache: "no-store" });
-      if (res.ok) {
-        const json = (await res.json()) as GroupDetailPayload;
-        setDetail(json);
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        console.error("[GroupDetailDialog] loadDetail error:", json);
+        setLoadError(
+          toFriendlyErrorMessage(
+            json?.error ?? { status: res.status },
+            "Chưa tải được chi tiết nhóm, bạn thử lại nhé."
+          )
+        );
+        return;
       }
+      setDetail(json as GroupDetailPayload);
+    } catch (err) {
+      console.error("[GroupDetailDialog] loadDetail network error:", err);
+      setLoadError(
+        toFriendlyErrorMessage(
+          err,
+          "Chưa tải được chi tiết nhóm, bạn thử lại nhé."
+        )
+      );
     } finally {
       setLoading(false);
     }
@@ -254,7 +276,7 @@ export function GroupDetailDialog({
                   { id: "activity" as const, label: "Hoạt động" },
                   {
                     id: "settle" as const,
-                    label: isFundMode ? "Thống kê quỹ" : "Ai trả ai",
+                    label: isFundMode ? "Thống kê quỹ" : "Tổng kết chia tiền",
                   },
                   { id: "members" as const, label: "Thành viên" },
                 ] as const
@@ -266,7 +288,7 @@ export function GroupDetailDialog({
                   aria-selected={tab === t.id}
                   onClick={() => setTab(t.id)}
                   className={cn(
-                    "relative min-h-8 rounded-xl px-2 text-xs font-black transition-all cursor-pointer",
+                    "relative min-h-8 rounded-xl px-1.5 py-1 text-[11px] sm:text-xs leading-tight font-black transition-all cursor-pointer",
                     tab === t.id
                       ? "bg-card text-foreground shadow-xs"
                       : "text-muted-foreground hover:text-foreground"
@@ -285,6 +307,22 @@ export function GroupDetailDialog({
 
           {/* Nội dung cuộn mượt */}
           <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] md:px-5">
+            {loadError && (
+              <Alert variant="destructive" className="mb-3 rounded-2xl border-2">
+                <AlertCircle className="size-4" />
+                <AlertDescription className="flex items-center justify-between gap-2 text-xs font-bold">
+                  <span className="min-w-0 flex-1">{loadError}</span>
+                  <button
+                    type="button"
+                    onClick={() => void loadDetail(group.id)}
+                    className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-current/25 bg-background/80 px-2.5 text-[11px] font-black text-foreground transition-colors hover:bg-background active:scale-95 cursor-pointer"
+                  >
+                    <RotateCw className="size-3" />
+                    <span>Thử lại</span>
+                  </button>
+                </AlertDescription>
+              </Alert>
+            )}
             {loading && !detail ? (
               <div className="space-y-2 py-2">
                 <Skeleton className="h-14 w-full rounded-2xl" />
@@ -295,7 +333,7 @@ export function GroupDetailDialog({
                 {(detail?.expenses ?? []).length === 0 ? (
                   <div className="rounded-2xl border-2 border-dashed border-border px-4 py-8 text-center">
                     <p className="text-sm font-black text-foreground">
-                      Chưa có hoạt động nào
+                      Chưa có giao dịch
                     </p>
                     <p className="mt-1 text-xs font-semibold text-muted-foreground">
                       {isFundMode

@@ -23,7 +23,6 @@ import {
 } from "@/src/lib/reward-shop";
 import { triggerSparkleBurst } from "@/components/brand/sparkle-burst";
 import { MascotEvolutionCard } from "@/components/mascot/mascot-evolution-card";
-import { ChibiCatchGame } from "@/components/rewards/chibi-catch-game";
 import {
   useMascot,
   type RewardShopTabKey,
@@ -191,7 +190,7 @@ export function RewardShopDialog() {
                 <span className="truncate">Cửa hàng Điểm Ting</span>
               </DialogTitle>
               <DialogDescription className="pl-10 text-[11px] font-semibold leading-snug">
-                Ghi chi tiêu nhận Điểm Ting → Quay quà thật hoặc Đổi thẳng Pro
+                Ghi chi tiêu nhận Điểm Ting → Quay quà thật hoặc Đổi quà Pro
                 &amp; Excel
               </DialogDescription>
             </DialogHeader>
@@ -224,10 +223,10 @@ export function RewardShopDialog() {
             </button>
           </div>
 
-          {/* Ba lối chơi và đổi quà gọn trong một hàng */}
+          {/* Hai tab gọn gàng: Vòng quay và Đổi quà */}
           <div
             role="tablist"
-            className="grid grid-cols-3 gap-1 rounded-2xl border-2 border-border bg-muted/50 p-1"
+            className="grid grid-cols-2 gap-1.5 rounded-2xl border-2 border-border bg-muted/50 p-1"
           >
             <button
               type="button"
@@ -263,25 +262,7 @@ export function RewardShopDialog() {
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
-              🎁 Đổi thẳng
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === "minigame"}
-              onClick={() => {
-                setTab("minigame");
-                setRewardShopTab("minigame");
-                setFeedback(null);
-              }}
-              className={cn(
-                "min-h-9 rounded-xl text-xs font-black transition-all cursor-pointer",
-                tab === "minigame"
-                  ? "bg-card text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              🎮 Hứng xu
+              🎁 Đổi quà
             </button>
           </div>
         </div>
@@ -316,8 +297,6 @@ export function RewardShopDialog() {
                 setRewardShopTab("pro");
               }}
             />
-          ) : tab === "minigame" ? (
-            <ChibiCatchGame />
           ) : tab === "mascot" ? (
             <div className="space-y-3">
               <Button
@@ -330,7 +309,7 @@ export function RewardShopDialog() {
                 }}
               >
                 <ArrowRight className="size-3.5 rotate-180" />
-                Quay lại Đổi thẳng
+                Quay lại Đổi quà
               </Button>
               <RewardShopMascotTab
                 onCloseShop={() => setRewardShopOpen(false)}
@@ -393,7 +372,7 @@ export function RewardShopDialog() {
                 </div>
                 <div className="flex items-center justify-between text-[11px] font-bold text-muted-foreground">
                   <span>📊 Lượt Excel: {excelExportCredits}</span>
-                  <span>🛡️ Khiên chuỗi: {streakFreezes}</span>
+                  <span>🛡️ Khiên giữ chuỗi: {streakFreezes}</span>
                 </div>
               </div>
 
@@ -406,7 +385,7 @@ export function RewardShopDialog() {
                 }}
                 className="w-full rounded-2xl font-black"
               >
-                🎀 Mở Tủ đồ Chibi
+                🎀 Mở Tủ đồ
               </Button>
 
               {/* 4 Thẻ quyền lợi thực tế */}
@@ -654,7 +633,7 @@ export function RewardShopDialog() {
                 Ghi chi tiêu mỗi ngày để nhận Điểm Ting.
               </li>
               <li className="rounded-2xl bg-muted/50 p-3">
-                Dùng điểm quay quà thật hoặc đổi Pro và lượt xuất báo cáo.
+                Dùng điểm quay quà thật hoặc đổi Pro và lượt Xuất Excel.
               </li>
               <li className="rounded-2xl bg-muted/50 p-3">
                 Yêu cầu nhận quà sẽ hiện trạng thái ngay trong ứng dụng.

@@ -18,6 +18,7 @@ import {
   getTodayInHoChiMinh,
 } from "@/src/lib/billing-date";
 import { playCoinTing } from "@/src/lib/chibi-sound";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import type {
   GroupBillCardPayload,
   GroupBillQrRecipient,
@@ -88,7 +89,31 @@ export function GroupSettlementsTab({
             ? `Đã chốt xong khoản ${formatShortCompactVnd(amount)}!`
             : "Đã gửi báo chuyển tiền! Đang chờ đối phương xác nhận."
         );
+      } else {
+        console.error("[GroupSettlementsTab] mark transferred error:", json);
+        window.dispatchEvent(
+          new CustomEvent("tingvi:toast", {
+            detail: {
+              text: toFriendlyErrorMessage(
+                json?.error ?? { status: res.status },
+                "Chưa gửi được xác nhận chuyển tiền, bạn thử lại nhé."
+              ),
+            },
+          })
+        );
       }
+    } catch (err) {
+      console.error("[GroupSettlementsTab] mark transferred network error:", err);
+      window.dispatchEvent(
+        new CustomEvent("tingvi:toast", {
+          detail: {
+            text: toFriendlyErrorMessage(
+              err,
+              "Chưa gửi được xác nhận chuyển tiền, bạn thử lại nhé."
+            ),
+          },
+        })
+      );
     } finally {
       setBusyKey(null);
     }
@@ -118,7 +143,31 @@ export function GroupSettlementsTab({
             ? `Đã chốt xong khoản ${formatShortCompactVnd(st.amount)}!`
             : "Đã báo chưa nhận được khoản chuyển."
         );
+      } else {
+        console.error("[GroupSettlementsTab] resolve settlement error:", json);
+        window.dispatchEvent(
+          new CustomEvent("tingvi:toast", {
+            detail: {
+              text: toFriendlyErrorMessage(
+                json?.error ?? { status: res.status },
+                "Chưa cập nhật được xác nhận, bạn thử lại nhé."
+              ),
+            },
+          })
+        );
       }
+    } catch (err) {
+      console.error("[GroupSettlementsTab] resolve settlement network error:", err);
+      window.dispatchEvent(
+        new CustomEvent("tingvi:toast", {
+          detail: {
+            text: toFriendlyErrorMessage(
+              err,
+              "Chưa cập nhật được xác nhận, bạn thử lại nhé."
+            ),
+          },
+        })
+      );
     } finally {
       setBusyKey(null);
     }
@@ -217,7 +266,7 @@ export function GroupSettlementsTab({
 
   const shareBillPayload: Omit<GroupBillCardPayload, "qrRecipient"> = {
     groupName: group.name,
-    subtitle: "Ai trả ai",
+    subtitle: "Tổng kết chia tiền",
     dateLabel: formatDisplayDate(getTodayInHoChiMinh()),
     totalAmount: totalGroupSplitSpend,
     lines: simplifiedDebts.transfers.map((tr) => {

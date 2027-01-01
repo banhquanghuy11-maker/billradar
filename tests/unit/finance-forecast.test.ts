@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   calculateWalletDynamicAllowance,
   computeMonthForecast,
+  formatCycleRemainingLabel,
   getCycleWindow,
   getMascotPetQuote,
   sumUpcomingCycleBills,
@@ -203,5 +204,28 @@ describe("getCycleWindow & calculateWalletDynamicAllowance (wallet_dynamic)", ()
     );
 
     expect(total).toBe(1_700_000);
+  });
+
+  it("formatCycleRemainingLabel hiển thị rõ ngữ cảnh chu kỳ và ngày cuối chu kỳ", () => {
+    expect(
+      formatCycleRemainingLabel({
+        remainingDays: 12,
+        cycleEndISO: "2027-01-31",
+      })
+    ).toBe("Còn 12 ngày · đến hết 31/01");
+
+    expect(
+      formatCycleRemainingLabel({
+        remainingDays: 1,
+        cycleEndISO: "2027-02-24",
+      })
+    ).toBe("Ngày cuối chu kỳ (24/02)");
+
+    expect(
+      formatCycleRemainingLabel({
+        remainingDays: 0,
+        cycleEndISO: "2027-01-10",
+      })
+    ).toBe("Ngày cuối chu kỳ (10/01)");
   });
 });

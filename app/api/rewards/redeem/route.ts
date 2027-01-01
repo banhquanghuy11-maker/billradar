@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import {
   computePro3dProgress,
   evaluateRewardRedemption,
@@ -92,8 +93,14 @@ export async function POST(request: Request) {
       .maybeSingle();
 
     if (updateErr) {
+      console.error("[POST /api/rewards/redeem] update error:", updateErr);
       return NextResponse.json(
-        { error: `Chưa thể đổi quà lúc này: ${updateErr.message}` },
+        {
+          error: toFriendlyErrorMessage(
+            updateErr,
+            "Chưa đổi được quà lúc này, bạn thử lại nhé."
+          ),
+        },
         { status: 500 }
       );
     }
@@ -148,7 +155,12 @@ export async function POST(request: Request) {
   } catch (err) {
     console.error("[POST /api/rewards/redeem] Error:", err);
     return NextResponse.json(
-      { error: "Lỗi máy chủ khi đổi quà Điểm Ting." },
+      {
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa đổi được quà lúc này, bạn thử lại nhé."
+        ),
+      },
       { status: 500 }
     );
   }

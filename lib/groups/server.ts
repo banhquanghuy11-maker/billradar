@@ -6,6 +6,7 @@ import {
   calculateMyShare,
   getRadarStatus,
 } from "@/src/lib/billing-date";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import {
   generateInviteCode,
   MAX_GROUP_MEMBERS,
@@ -38,23 +39,17 @@ export interface PublicMemberProfile {
 }
 
 /**
- * Chuẩn hóa thông báo lỗi DB cho API Nhóm chung — tránh rò lỗi kỹ thuật thô
- * và chỉ rõ nguyên nhân nếu gặp permission denied (42501).
+ * Chuẩn hóa thông báo lỗi DB cho API Nhóm chung — log chi tiết ở server
+ * và chỉ trả thông báo tiếng Việt thân thiện cho người dùng.
  */
 export function formatGroupDbError(
   fallback: string,
   error: { code?: string; message?: string } | null | undefined
 ): string {
-  if (!error?.message) return fallback;
-  const msg = error.message.toLowerCase();
-  if (
-    error.code === "42501" ||
-    msg.includes("permission denied") ||
-    msg.includes("row-level security")
-  ) {
-    return `${fallback}: Hệ thống cơ sở dữ liệu chưa cấp đủ quyền truy cập bảng Nhóm chung. Vui lòng kiểm tra SUPABASE_SERVICE_ROLE_KEY và quyền GRANT trên Supabase.`;
+  if (error) {
+    console.error("[groups/db]", fallback, error);
   }
-  return `${fallback}: ${error.message}`;
+  return toFriendlyErrorMessage(error, fallback);
 }
 
 /**

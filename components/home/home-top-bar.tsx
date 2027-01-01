@@ -6,13 +6,9 @@ import { getPersonaConfig } from "@/src/lib/persona-config";
 import { NotificationsPopover } from "@/components/layout/notifications-popover";
 import { useUserPrefs } from "@/components/layout/user-prefs-context";
 import { HomeInstallButton } from "@/components/pwa/home-install-button";
-import { UserAvatar } from "@/components/profile/user-avatar";
 
 interface HomeTopBarProps {
-  userId?: string;
   displayName: string;
-  avatarUrl?: string | null;
-  streakCount?: number;
 }
 
 function getShortName(name: string): string {
@@ -24,15 +20,10 @@ function getShortName(name: string): string {
 
 /**
  * Thanh trên cùng tĩnh, sạch kiểu app ngân hàng:
- * Trái: Avatar + lời chào ngắn.
+ * Trái: Lời chào ngắn gọn (không lặp lại ảnh đại diện vì đã có 1 avatar ở thanh điều hướng trên cùng).
  * Phải: Đúng 3 nút gọn (Chuông thông báo · Lịch · Tải app), không có chấm đỏ gây nhiễu.
  */
-export function HomeTopBar({
-  userId = "",
-  displayName,
-  avatarUrl = null,
-  streakCount = 0,
-}: HomeTopBarProps) {
+export function HomeTopBar({ displayName }: HomeTopBarProps) {
   const { userPersona } = useUserPrefs();
 
   const personaCfg = getPersonaConfig(userPersona);
@@ -42,24 +33,14 @@ export function HomeTopBar({
     <div className="flex items-center justify-between gap-2">
       <Link
         href="/profile"
-        className="flex min-w-0 items-center gap-2.5 rounded-2xl pr-2 py-0.5 transition-opacity active:opacity-80"
+        className="flex min-w-0 flex-col rounded-xl py-0.5 pr-2 transition-opacity active:opacity-80"
       >
-        <UserAvatar
-          avatarUrl={avatarUrl}
-          displayName={displayName}
-          seed={userId || displayName}
-          size="sm"
-          streakCount={streakCount}
-          className="size-9 shrink-0"
-        />
-        <div className="min-w-0 leading-tight">
-          <p className="truncate text-sm font-black text-foreground">
-            Chào {shortName}
-          </p>
-          <p className="truncate text-[11px] font-bold text-muted-foreground">
-            {personaCfg.shortLabel}
-          </p>
-        </div>
+        <p className="truncate text-base font-black tracking-tight text-foreground leading-tight">
+          Chào {shortName}
+        </p>
+        <p className="mt-0.5 truncate text-[11px] font-semibold text-muted-foreground">
+          {personaCfg.shortLabel}
+        </p>
       </Link>
 
       <div className="flex shrink-0 items-center gap-1.5">

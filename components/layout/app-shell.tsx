@@ -415,16 +415,18 @@ function AppShellInner({ user, children }: AppShellProps) {
       href="/pro"
       aria-label={isPro ? "Gói TingVí Pro của bạn" : "Nâng cấp TingVí Pro"}
       className={cn(
-        "inline-flex h-9 shrink-0 items-center justify-center gap-1 rounded-full border-2 border-b-3 px-2.5 text-xs font-black transition-all active:scale-95 cursor-pointer",
+        "inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-full border px-2.5 text-[11px] transition-all active:scale-95 cursor-pointer",
         isPro
-          ? "border-amber-400 border-b-amber-500 bg-gradient-to-r from-amber-300 via-yellow-300 to-orange-300 text-amber-950"
-          : "border-amber-400 border-b-amber-600 bg-gradient-to-r from-amber-400 via-orange-400 to-pink-500 text-white shadow-xs hover:brightness-105"
+          ? "border-amber-300/75 bg-amber-50/85 font-extrabold tracking-wide text-amber-800 hover:bg-amber-100/80 dark:border-amber-700/60 dark:bg-amber-950/45 dark:text-amber-300 dark:hover:bg-amber-950/70"
+          : "border-border/80 bg-muted/60 font-bold text-foreground/80 backdrop-blur-xs hover:bg-muted hover:text-foreground dark:border-slate-700/80 dark:bg-slate-800/60 dark:text-slate-200 dark:hover:bg-slate-800"
       )}
     >
       <Crown
         className={cn(
-          "size-3.5 shrink-0",
-          isPro ? "fill-amber-950/20" : "fill-yellow-200/40"
+          "size-3 shrink-0",
+          isPro
+            ? "text-amber-500 fill-amber-400/25 dark:text-amber-400"
+            : "text-amber-500/85 dark:text-amber-400/85"
         )}
       />
       <span className="whitespace-nowrap">{isPro ? "PRO" : "Pro"}</span>

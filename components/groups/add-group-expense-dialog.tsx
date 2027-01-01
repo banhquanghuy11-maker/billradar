@@ -5,6 +5,7 @@ import { AlertCircle, Check, Loader2, Sparkles } from "lucide-react";
 import { cn } from "cn";
 import { formatVND } from "@/src/lib/billing-date";
 import { playCoinTing } from "@/src/lib/chibi-sound";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import type { GroupDetailPayload, GroupDTO } from "@/src/lib/groups";
 import { calculateExpenseSplits } from "@/src/lib/group-split-engine";
 import { formatShortCompactVnd } from "@/src/lib/piggy";
@@ -191,7 +192,13 @@ export function AddGroupExpenseDialog({
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.detail) {
-        setError(json.error || "Chưa lưu được khoản này.");
+        console.error("[AddGroupExpenseDialog] submit error:", json);
+        setError(
+          toFriendlyErrorMessage(
+            json?.error ?? { status: res.status },
+            "Chưa lưu được khoản này, bạn thử lại nhé."
+          )
+        );
         return;
       }
 
@@ -200,8 +207,11 @@ export function AddGroupExpenseDialog({
       window.dispatchEvent(new CustomEvent("tingvi:tx-changed"));
       onOpenChange(false);
       onSaved(json.detail as GroupDetailPayload);
-    } catch {
-      setError("Lỗi kết nối máy chủ.");
+    } catch (err) {
+      console.error("[AddGroupExpenseDialog] submit network error:", err);
+      setError(
+        toFriendlyErrorMessage(err, "Chưa lưu được khoản này, bạn thử lại nhé.")
+      );
     } finally {
       setSubmitting(false);
     }
@@ -338,7 +348,7 @@ export function AddGroupExpenseDialog({
                     {(
                       [
                         { id: "equal" as const, label: "Chia đều" },
-                        { id: "custom" as const, label: "Nhập riêng" },
+                        { id: "custom" as const, label: "Chia theo số tiền" },
                       ] as const
                     ).map((m) => (
                       <button

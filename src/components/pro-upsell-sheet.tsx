@@ -37,7 +37,7 @@ const UPSELL_COPY: Record<
       "Lên TingVí Pro để đặt mức trần chi tiêu không giới hạn cho mọi danh mục.",
   },
   excel_export: {
-    title: "Xuất bảng chi tiêu Excel chỉ 1 chạm",
+    title: "Xuất Excel chỉ 1 chạm",
     subtitle:
       "Tải ngay bảng chi tiêu tháng đẹp chuẩn tiếng Việt mở mượt trên Excel.",
   },
@@ -52,7 +52,7 @@ const UPSELL_COPY: Record<
       "Lưu và chia sẻ thẻ tổng kết Vàng Hoàng Gia & Đêm Sao Pastel với TingVí Pro.",
   },
   calendar_sync: {
-    title: "Đồng bộ Lịch điện thoại 1 chạm",
+    title: "Đồng bộ Lịch 1 chạm",
     subtitle:
       "Đưa toàn bộ lịch hóa đơn vào Lịch iPhone & Google Calendar để điện thoại tự nhắc đúng giờ.",
   },
@@ -62,7 +62,7 @@ const UPSELL_COPY: Record<
       "Chia tiền phòng trọ, điện nước và các gói đăng ký cùng nhiều nhóm bạn mà không lo giới hạn.",
   },
   recap_csv: {
-    title: "Tổng kết tháng & Xuất bảng Excel",
+    title: "Tổng kết tháng & Xuất Excel",
     subtitle:
       "Xem thống kê chi tiết cuối tháng và tải ngay bảng Excel đầy đủ không lỗi dấu tiếng Việt.",
   },
@@ -86,8 +86,8 @@ const DEFAULT_UPSELL_COPY = {
 
 const TOP_PRO_PERKS = [
   "Không giới hạn Ví, khoản Trả góp & Sổ nợ",
-  "Đồng bộ Lịch điện thoại 1 chạm & Xuất bảng Excel chuẩn tiếng Việt",
-  "Nhân đôi Điểm Ting + Tặng 2 khiên/tháng + Bộ Hoàng gia VIP",
+  "Đồng bộ Lịch 1 chạm & Xuất Excel chuẩn tiếng Việt",
+  "Nhân đôi Điểm Ting + Tặng 2 Khiên giữ chuỗi/tháng + Tủ đồ VIP",
 ];
 
 interface ProUpsellSheetProps {

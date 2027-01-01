@@ -95,7 +95,7 @@ export function SettingsAccountCard({
             className="w-full"
           >
             <CalendarSync className="size-4.5" />
-            <span>Đồng bộ Lịch điện thoại</span>
+            <span>Đồng bộ Lịch</span>
             {!isPro && <ProCrownBadge size="xs" />}
           </Button>
 
@@ -111,7 +111,7 @@ export function SettingsAccountCard({
             ) : (
               <FileSpreadsheet className="size-4 text-emerald-600 dark:text-emerald-400" />
             )}
-            <span>Tải bảng Excel</span>
+            <span>Xuất Excel</span>
             {!isPro && <ProCrownBadge size="xs" />}
           </Button>
         </CardContent>
@@ -151,7 +151,7 @@ export function SettingsAccountCard({
             }
           >
             <Smartphone className="size-4" />
-            Cài về điện thoại
+            Tải app
           </Button>
 
           <Button

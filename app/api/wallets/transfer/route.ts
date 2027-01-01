@@ -6,6 +6,7 @@ import {
   adjustWalletBalance,
   ensureDefaultWallets,
 } from "@/lib/wallets/server";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,7 +39,12 @@ export async function POST(request: Request) {
     const parsed = transferSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || "Thông tin chuyển tiền chưa hợp lệ." },
+        {
+          error: toFriendlyErrorMessage(
+            parsed.error.issues[0]?.message,
+            "Thông tin chuyển tiền chưa hợp lệ."
+          ),
+        },
         { status: 400 }
       );
     }
@@ -93,8 +99,10 @@ export async function POST(request: Request) {
     console.error("[POST /api/wallets/transfer] Error:", err);
     return NextResponse.json(
       {
-        error:
-          err instanceof Error ? err.message : "Lỗi khi chuyển tiền giữa ví.",
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa chuyển được tiền giữa ví, bạn thử lại nhé."
+        ),
       },
       { status: 500 }
     );

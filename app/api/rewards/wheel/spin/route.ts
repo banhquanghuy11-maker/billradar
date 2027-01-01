@@ -17,7 +17,10 @@ import {
 import { checkUserAndIpRateLimit } from "@/lib/security/rate-limit";
 import { formatVND, getTodayInHoChiMinh } from "@/src/lib/billing-date";
 import {
+  buildEightSliceWheelPrizes,
   filterRealPrizesForUserEligibility,
+  getMissWheelMessage,
+  isMissPrizeType,
   isRealPrizeType,
   pickWeightedWheelPrize,
   WHEEL_SPIN_XP,
@@ -27,9 +30,13 @@ import { applyRewardBudgetCircuitBreaker } from "@/src/lib/reward-economy";
 import { FREE_LIMITS, PRO_LIMITS } from "@/src/lib/pro-entitlements";
 import { computeNextProExpiry, isUserPro } from "@/src/lib/subscription";
 import { getVnMonthKey } from "@/src/lib/wallets";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function pickVirtualFallback(
   prizes: WheelPrizeDTO[],
@@ -73,7 +80,7 @@ export async function POST(request: Request) {
     const currentMonthStartDate = `${getVnMonthKey()}-01`;
 
     const [
-      prizes,
+      rawPrizes,
       economySettings,
       profileRes,
       todaySpinsRes,
@@ -125,6 +132,8 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
+
+    const prizes = buildEightSliceWheelPrizes(rawPrizes);
 
     if (prizes.length === 0) {
       return NextResponse.json(
@@ -235,18 +244,20 @@ export async function POST(request: Request) {
       }
     }
 
-    const requiresPayout = isRealPrizeType(chosen.reward_type);
+    const isMiss = isMissPrizeType(chosen.reward_type);
+    const requiresPayout = !isMiss && isRealPrizeType(chosen.reward_type);
+    const prizeUuid = UUID_REGEX.test(chosen.id) ? chosen.id : null;
 
     // 4. Lưu lịch sử lượt quay `wheel_spins`
     const { data: spinRow, error: spinErr } = await admin
       .from("wheel_spins")
       .insert({
         user_id: user.id,
-        prize_id: chosen.id,
+        prize_id: prizeUuid,
         prize_code: chosen.code,
         prize_name: chosen.name,
         reward_type: chosen.reward_type,
-        reward_value: chosen.reward_value,
+        reward_value: isMiss ? 0 : chosen.reward_value,
         cost_points: spinCost,
         spin_date: todayISO,
         requires_payout: requiresPayout,
@@ -309,7 +320,10 @@ export async function POST(request: Request) {
       user.email
     );
 
-    if (chosen.reward_type === "points" && chosen.reward_value > 0) {
+    if (isMiss) {
+      // Ô trượt: KHÔNG cộng điểm hay quà, chỉ trừ lượt quay & điểm quay
+      rewardMessage = getMissWheelMessage(chosen.code);
+    } else if (chosen.reward_type === "points" && chosen.reward_value > 0) {
       finalCoins = coinsAfterCost + chosen.reward_value;
       await admin
         .from("profiles")
@@ -340,13 +354,13 @@ export async function POST(request: Request) {
         .from("profiles")
         .update({ streak_freezes: finalFreezes, updated_at: nowIso })
         .eq("id", user.id);
-      rewardMessage = `Đã tặng ngay +${chosen.reward_value} Khiên giữ chuỗi bảo vệ Streak!`;
+      rewardMessage = `Đã tặng ngay +${chosen.reward_value} Khiên giữ chuỗi!`;
     } else if (requiresPayout) {
       rewardMessage = `Tuyệt đỉnh! Bạn trúng ${chosen.name} — điền thông tin nhận quà ngay nhé!`;
     }
 
-    // 6. Cộng +15 mascot_xp cho Bé Ví
-    const xpResult = await grantMascotXp(admin, user.id, WHEEL_SPIN_XP);
+    // 6. Cộng +15 mascot_xp cho Bé Ví (chỉ khi trúng thưởng hoặc luôn giữ trải nghiệm tiến hóa nhẹ)
+    const xpResult = await grantMascotXp(admin, user.id, isMiss ? 0 : WHEEL_SPIN_XP);
     const prizeIndex = Math.max(
       0,
       prizes.findIndex((p) => p.id === chosen!.id)
@@ -356,9 +370,12 @@ export async function POST(request: Request) {
       ok: true,
       spinId: spinRow.id,
       prizeIndex,
+      prize_type: chosen.reward_type,
+      isMiss,
       requiresPayout,
       prize: {
         ...chosen,
+        prize_type: chosen.reward_type,
         remaining_stock: updatedRemainingStock,
       },
       message: rewardMessage,
@@ -374,7 +391,12 @@ export async function POST(request: Request) {
   } catch (err) {
     console.error("[POST /api/rewards/wheel/spin] Error:", err);
     return NextResponse.json(
-      { error: "Đã xảy ra lỗi khi quay thưởng. Bạn thử lại nhé!" },
+      {
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa quay thưởng được lúc này, bạn thử lại nhé."
+        ),
+      },
       { status: 500 }
     );
   }

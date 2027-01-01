@@ -6,6 +6,7 @@ import {
   adjustWalletBalance,
   txBalanceDelta,
 } from "@/lib/wallets/server";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import { uuidSchema } from "@/src/lib/validators";
 import type { TransactionType } from "@/types/database";
 
@@ -57,9 +58,10 @@ export async function PATCH(
     if (!parsed.success) {
       return NextResponse.json(
         {
-          error:
-            parsed.error.issues[0]?.message ||
-            "Dữ liệu cập nhật chưa hợp lệ.",
+          error: toFriendlyErrorMessage(
+            parsed.error.issues[0]?.message,
+            "Dữ liệu cập nhật chưa hợp lệ."
+          ),
         },
         { status: 400 }
       );
@@ -123,8 +125,14 @@ export async function PATCH(
       .single();
 
     if (updateErr || !updated) {
+      console.error("[PATCH /api/transactions/[id]] update error:", updateErr);
       return NextResponse.json(
-        { error: updateErr?.message || "Không thể sửa giao dịch." },
+        {
+          error: toFriendlyErrorMessage(
+            updateErr,
+            "Chưa sửa được giao dịch, bạn thử lại nhé."
+          ),
+        },
         { status: 500 }
       );
     }
@@ -156,7 +164,12 @@ export async function PATCH(
   } catch (err) {
     console.error("[PATCH /api/transactions/[id]] Error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Lỗi khi sửa giao dịch." },
+      {
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa sửa được giao dịch, bạn thử lại nhé."
+        ),
+      },
       { status: 500 }
     );
   }
@@ -211,8 +224,14 @@ export async function DELETE(
       .eq("user_id", user.id);
 
     if (deleteErr) {
+      console.error("[DELETE /api/transactions/[id]] delete error:", deleteErr);
       return NextResponse.json(
-        { error: `Không thể xóa giao dịch: ${deleteErr.message}` },
+        {
+          error: toFriendlyErrorMessage(
+            deleteErr,
+            "Chưa xóa được giao dịch, bạn thử lại nhé."
+          ),
+        },
         { status: 500 }
       );
     }
@@ -229,7 +248,12 @@ export async function DELETE(
   } catch (err) {
     console.error("[DELETE /api/transactions/[id]] Error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Lỗi khi xóa giao dịch." },
+      {
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa xóa được giao dịch, bạn thử lại nhé."
+        ),
+      },
       { status: 500 }
     );
   }

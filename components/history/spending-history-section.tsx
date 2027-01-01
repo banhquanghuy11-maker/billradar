@@ -517,7 +517,7 @@ export function SpendingHistorySection() {
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-base font-black">
             <FileSpreadsheet className="size-5 text-emerald-600 dark:text-emerald-400" />
-            <span>Tải bảng Excel lịch sử chi tiêu</span>
+            <span>Xuất Excel lịch sử chi tiêu</span>
           </CardTitle>
           <CardDescription className="text-xs font-semibold">
             Mở mượt trên Excel và Google Sheets, chuẩn tiếng Việt không lỗi chữ.
@@ -557,7 +557,7 @@ export function SpendingHistorySection() {
             ) : (
               <Download className="size-4" />
             )}
-            Tải bảng Excel
+            Xuất Excel
             {!isPro && <ProCrownBadge size="xs" />}
           </Button>
         </CardContent>

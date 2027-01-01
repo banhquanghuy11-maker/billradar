@@ -6,6 +6,7 @@ import { grantCoinsToUser } from "@/lib/coins/server";
 import { grantMascotXp } from "@/lib/mascot/xp-server";
 import { checkAndAwardReferralActiveBonus } from "@/lib/referral/server";
 import { adjustWalletBalance, ensureDefaultWallets } from "@/lib/wallets/server";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import { MASCOT_XP_REWARDS } from "@/src/lib/mascot-evolution";
 import type { TransactionDTO } from "@/src/lib/wallets";
 import { uuidSchema } from "@/src/lib/validators";
@@ -75,8 +76,14 @@ export async function POST(request: Request) {
       .select("*");
 
     if (insertErr || !inserted) {
+      console.error("[POST /api/transactions/batch] insert error:", insertErr);
       return NextResponse.json(
-        { error: `Không thể lưu các khoản vừa nhập: ${insertErr?.message ?? ""}` },
+        {
+          error: toFriendlyErrorMessage(
+            insertErr,
+            "Chưa lưu được các khoản vừa nhập, bạn thử lại nhé."
+          ),
+        },
         { status: 500 }
       );
     }
@@ -132,7 +139,12 @@ export async function POST(request: Request) {
   } catch (err) {
     console.error("[POST /api/transactions/batch] Error:", err);
     return NextResponse.json(
-      { error: "Lỗi máy chủ khi lưu danh sách giao dịch." },
+      {
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa lưu được danh sách giao dịch, bạn thử lại nhé."
+        ),
+      },
       { status: 500 }
     );
   }

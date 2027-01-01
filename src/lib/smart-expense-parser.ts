@@ -24,6 +24,351 @@ function capitalizeFirst(text: string): string {
   return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
 }
 
+const VN_DIGIT_MAP: Record<string, number> = {
+  khong: 0,
+  mot: 1,
+  hai: 2,
+  ba: 3,
+  bon: 4,
+  tu: 4,
+  nam: 5,
+  lam: 5,
+  nham: 5,
+  sau: 6,
+  bay: 7,
+  tam: 8,
+  chin: 9,
+};
+
+function parseVnDigitOrNumber(token: string | undefined): number | null {
+  if (!token) return null;
+  const trimmed = token.trim();
+  if (/^\d+(?:[.,]\d+)?$/.test(trimmed)) {
+    const val = Number(trimmed.replace(",", "."));
+    return Number.isFinite(val) ? val : null;
+  }
+  const key = stripAccents(trimmed);
+  return key in VN_DIGIT_MAP ? VN_DIGIT_MAP[key] : null;
+}
+
+const LB = String.raw`(?<![\p{L}\d])`;
+const RB = String.raw`(?![\p{L}\d])`;
+const D1_9 =
+  "(?:một|mot|hai|ba|bốn|bon|tư|tu|năm|nam|sáu|sau|bảy|bay|bẩy|tám|tam|chín|chin)";
+const D2_9 =
+  "(?:hai|ba|bốn|bon|tư|tu|năm|nam|sáu|sau|bảy|bay|bẩy|tám|tam|chín|chin)";
+const ONES_AFTER_MUOI =
+  "(?:mốt|mot|một|hai|ba|bốn|bon|tư|tu|năm|nam|lăm|lam|nhăm|nham|sáu|sau|bảy|bay|bẩy|tám|tam|chín|chin)";
+const ONES_AFTER_TEEN =
+  "(?:một|mot|hai|ba|bốn|bon|tư|tu|lăm|lam|nhăm|nham|sáu|sau|bảy|bay|bẩy|tám|tam|chín|chin)";
+const SHORT_ONES = "(?:mốt|tư|lăm|lam|nhăm|nham)";
+const K_UNIT = "(?:ca|ka|k|ngàn|ngan|nghìn|nghin|cành|canh)";
+const TR_UNIT = "(?:củ|cu|triệu|trieu|tr)";
+const XI_UNIT = "(?:xị|xi|lít|lit)";
+const RUOI = "(?:rưỡi|ruoi)";
+
+/**
+ * Chuẩn hóa câu tiếng Việt nói từ Mic trước khi tách khoản:
+ * - Gộp số bị tách khoảng trắng / dấu chấm phẩy thừa ("35 000" -> "35000")
+ * - Chuyển cách đọc số tiếng Việt đời thường sang số chuẩn:
+ *   "một trăm rưỡi"/"trăm rưỡi" -> "150k", "hai trăm rưỡi" -> "250k",
+ *   "năm chục"/"5 chục" -> "50k", "ba chục" -> "30k", "hai chục" -> "20k",
+ *   "ba lăm"/"ba mươi lăm" -> "35", "hai lăm"/"hai mươi lăm" -> "25",
+ *   "mười lăm" -> "15", "một triệu rưỡi"/"triệu rưỡi" -> "1500k",
+ *   "hai triệu rưỡi" -> "2500k"
+ * - Chuẩn hóa đơn vị mic hay nghe nhầm: "35 ca" -> "35k", "25 nghìn" -> "25k",
+ *   "2 củ" -> "2tr", "2 xị"/"2 lít" -> "200k"
+ * - Xóa dấu chấm/phẩy cuối câu do mic tự thêm ("cơm 35k." -> "cơm 35k")
+ */
+export function normalizeVietnameseVoiceText(raw: string): string {
+  let text = raw.replace(/\s+/g, " ").trim();
+  if (!text) return "";
+
+  // 0. Xóa dấu câu cuối câu do mic tự thêm
+  text = text.replace(/[.,!?;:]+\s*$/g, "").trim();
+
+  // 1. Gộp số bị mic tách khoảng trắng hoặc dấu chấm/phẩy hàng nghìn
+  // ("35.000", "35,000", "35. 000" -> "35000"; giữ nguyên số thập phân như "1,5tr", "15.5k")
+  text = text.replace(
+    /(?<![\p{L}\d])(\d{1,3})((?:(?:\s*\.\s*|,)\d{3})+)(?![\p{L}\d])/gu,
+    (_m, head: string, tail: string) =>
+      `${head}${tail.replace(/[\s.,]/g, "")}`
+  );
+  // ("35 000" -> "35000", "1 500 000" -> "1500000")
+  text = text.replace(
+    /(?<![\p{L}\d])(\d{1,3})((?:\s+\d{3})+)(?![\p{L}\d])/gu,
+    (_m, head: string, tail: string) => `${head}${tail.replace(/\s+/g, "")}`
+  );
+
+  // 2. Chuyển cụm 2 chữ số tiếng Việt (11..99) sang số chuẩn
+  // 2a. "<2..9> mươi <1..9>": "ba mươi lăm" -> "35", "hai mươi lăm" -> "25"
+  text = text.replace(
+    new RegExp(`${LB}(${D2_9})\\s+(?:mươi|muoi)\\s+(${ONES_AFTER_MUOI})${RB}`, "giu"),
+    (m, tens: string, ones: string) => {
+      const t = parseVnDigitOrNumber(tens);
+      const o = parseVnDigitOrNumber(ones);
+      return t !== null && o !== null ? String(t * 10 + o) : m;
+    }
+  );
+  // 2b. "<2..9> mươi": "hai mươi" -> "20", "năm mươi" -> "50"
+  text = text.replace(
+    new RegExp(`${LB}(${D2_9})\\s+(?:mươi|muoi)${RB}`, "giu"),
+    (m, tens: string) => {
+      const t = parseVnDigitOrNumber(tens);
+      return t !== null ? String(t * 10) : m;
+    }
+  );
+  // 2c. "mười <1..9>": "mười lăm" -> "15", "mười hai" -> "12"
+  text = text.replace(
+    new RegExp(`${LB}(?:mười|muoi)\\s+(${ONES_AFTER_TEEN})${RB}`, "giu"),
+    (m, ones: string) => {
+      const o = parseVnDigitOrNumber(ones);
+      return o !== null ? String(10 + o) : m;
+    }
+  );
+  // 2d. "mười năm" khi đi cùng đơn vị tiền -> "15"
+  text = text.replace(
+    new RegExp(
+      `${LB}(?:mười|muoi)\\s+(?:năm|nam)(?=\\s*(?:${K_UNIT}|${TR_UNIT}|chục|chuc)${RB})`,
+      "giu"
+    ),
+    "15"
+  );
+  // 2e. Nói tắt không có chữ "mươi": "ba lăm" -> "35", "hai lăm" -> "25", "hai tư" -> "24"
+  text = text.replace(
+    new RegExp(`${LB}(${D2_9})\\s+(${SHORT_ONES})${RB}`, "giu"),
+    (m, tens: string, ones: string) => {
+      const t = parseVnDigitOrNumber(tens);
+      const o = parseVnDigitOrNumber(ones);
+      return t !== null && o !== null ? String(t * 10 + o) : m;
+    }
+  );
+  // 2f. "mười" đứng trước đơn vị tiền ("mười nghìn", "mười triệu") -> "10"
+  text = text.replace(
+    new RegExp(
+      `${LB}(?:mười|muoi)(?=\\s*(?:${K_UNIT}|${TR_UNIT}|chục|chuc|${XI_UNIT})${RB})`,
+      "giu"
+    ),
+    "10"
+  );
+
+  // 3. Hàng triệu / củ (chạy trước hàng trăm để giữ đúng "hai triệu năm trăm")
+  // 3a. "<số/chữ> triệu rưỡi": "một triệu rưỡi" -> "1500k", "hai triệu rưỡi" -> "2500k"
+  text = text.replace(
+    new RegExp(`${LB}(\\d+|${D1_9})\\s*${TR_UNIT}\\s*${RUOI}${RB}`, "giu"),
+    (m, major: string) => {
+      const n = parseVnDigitOrNumber(major);
+      return n !== null ? `${Math.round(n * 1000 + 500)}k` : m;
+    }
+  );
+  // 3b. "triệu rưỡi" / "củ rưỡi" đứng không có "một" phía trước -> "1500k"
+  text = text.replace(
+    new RegExp(`${LB}(?:triệu|trieu|củ|cu)\\s+${RUOI}${RB}`, "giu"),
+    "1500k"
+  );
+  // 3c. "<số/chữ> triệu <1..9> trăm (nghìn/k/đồng)?": "hai triệu năm trăm" -> "2500k"
+  text = text.replace(
+    new RegExp(
+      `${LB}(\\d+|${D1_9})\\s*${TR_UNIT}\\s+(\\d|${D1_9})\\s+(?:trăm|tram)(?:\\s*(?:${K_UNIT}|đồng|dong))?${RB}`,
+      "giu"
+    ),
+    (m, major: string, hundreds: string) => {
+      const maj = parseVnDigitOrNumber(major);
+      const hun = parseVnDigitOrNumber(hundreds);
+      return maj !== null && hun !== null
+        ? `${Math.round(maj * 1000 + hun * 100)}k`
+        : m;
+    }
+  );
+  // 3d. "<số/chữ> triệu <1..9 chữ>": "một triệu hai" -> "1tr2", "hai triệu năm" -> "2tr5"
+  text = text.replace(
+    new RegExp(`${LB}(\\d+|${D1_9})\\s*${TR_UNIT}\\s+(${D1_9})${RB}`, "giu"),
+    (m, major: string, frac: string) => {
+      const maj = parseVnDigitOrNumber(major);
+      const d = parseVnDigitOrNumber(frac);
+      return maj !== null && d !== null ? `${maj}tr${d}` : m;
+    }
+  );
+  // 3e. "triệu <1..9 chữ>" không có "một" phía trước: "triệu hai" -> "1tr2"
+  text = text.replace(
+    new RegExp(`${LB}(?:triệu|trieu|củ|cu)\\s+(${D1_9})${RB}`, "giu"),
+    (m, frac: string) => {
+      const d = parseVnDigitOrNumber(frac);
+      return d !== null ? `1tr${d}` : m;
+    }
+  );
+  // 3f. "<chữ 1..9> triệu/củ": "hai triệu" -> "2tr", "ba củ" -> "3tr"
+  text = text.replace(
+    new RegExp(`${LB}(${D1_9})\\s*${TR_UNIT}${RB}`, "giu"),
+    (m, major: string) => {
+      const n = parseVnDigitOrNumber(major);
+      return n !== null ? `${n}tr` : m;
+    }
+  );
+  // 3g. "(\d+) (củ|triệu|tr)" -> "$1tr"
+  text = text.replace(
+    new RegExp(`${LB}(\\d+(?:[.,]\\d+)?)\\s*${TR_UNIT}${RB}`, "giu"),
+    "$1tr"
+  );
+
+  // 4. Hàng trăm (bỏ qua "phần trăm")
+  // 4a. "(một/hai/...)? trăm rưỡi": "một trăm rưỡi" -> "150k", "trăm rưỡi" -> "150k", "hai trăm rưỡi" -> "250k"
+  text = text.replace(
+    new RegExp(
+      `(?<!(?:phần|phan)\\s)${LB}(?:(\\d|${D1_9})\\s+)?(?:trăm|tram)\\s+${RUOI}(?:\\s*(?:${K_UNIT}|đồng|dong))?${RB}`,
+      "giu"
+    ),
+    (_m, hundreds?: string) => {
+      const h = hundreds ? (parseVnDigitOrNumber(hundreds) ?? 1) : 1;
+      return `${Math.round(h * 100 + 50)}k`;
+    }
+  );
+  // 4b. "(một/hai/...)? trăm linh/lẻ <1..9>": "một trăm linh năm nghìn" -> "105k"
+  text = text.replace(
+    new RegExp(
+      `(?<!(?:phần|phan)\\s)${LB}(?:(\\d|${D1_9})\\s+)?(?:trăm|tram)\\s+(?:linh|lẻ|le)\\s+(\\d|${D1_9})(?:\\s*(?:${K_UNIT}|đồng|dong))?${RB}`,
+      "giu"
+    ),
+    (m, hundreds: string | undefined, ones: string) => {
+      const h = hundreds ? (parseVnDigitOrNumber(hundreds) ?? 1) : 1;
+      const o = parseVnDigitOrNumber(ones);
+      return o !== null ? `${Math.round(h * 100 + o)}k` : m;
+    }
+  );
+  // 4c. "(một/hai/...)? trăm <2 chữ số hoặc X chục>": "một trăm 25 nghìn" -> "125k", "hai trăm năm chục" -> "250k"
+  text = text.replace(
+    new RegExp(
+      `(?<!(?:phần|phan)\\s)${LB}(?:(\\d|${D1_9})\\s+)?(?:trăm|tram)\\s+(?:(\\d{2})|(\\d|${D1_9})\\s*(?:chục|chuc))(?:\\s*(?:${K_UNIT}|đồng|dong))?${RB}`,
+      "giu"
+    ),
+    (
+      m,
+      hundreds: string | undefined,
+      twoDigit: string | undefined,
+      chucDigit: string | undefined
+    ) => {
+      const h = hundreds ? (parseVnDigitOrNumber(hundreds) ?? 1) : 1;
+      if (twoDigit) {
+        return `${Math.round(h * 100 + Number(twoDigit))}k`;
+      }
+      const c = parseVnDigitOrNumber(chucDigit);
+      return c !== null ? `${Math.round(h * 100 + c * 10)}k` : m;
+    }
+  );
+  // 4d. "(một/hai/...)? trăm <2..9>": "trăm hai" -> "120k", "hai trăm năm" -> "250k"
+  text = text.replace(
+    new RegExp(
+      `(?<!(?:phần|phan)\\s)${LB}(?:(\\d|${D1_9})\\s+)?(?:trăm|tram)\\s+(${D2_9})(?:\\s*(?:${K_UNIT}|đồng|dong))?${RB}`,
+      "giu"
+    ),
+    (m, hundreds: string | undefined, tens: string) => {
+      const h = hundreds ? (parseVnDigitOrNumber(hundreds) ?? 1) : 1;
+      const t = parseVnDigitOrNumber(tens);
+      return t !== null ? `${Math.round(h * 100 + t * 10)}k` : m;
+    }
+  );
+  // 4e. "<1..9> trăm (nghìn/k/đồng)?": "một trăm" -> "100k", "hai trăm nghìn" -> "200k"
+  text = text.replace(
+    new RegExp(
+      `(?<!(?:phần|phan)\\s)${LB}(\\d|${D1_9})\\s+(?:trăm|tram)(?:\\s*(?:${K_UNIT}|đồng|dong))?${RB}`,
+      "giu"
+    ),
+    (m, hundreds: string) => {
+      const h = parseVnDigitOrNumber(hundreds);
+      return h !== null ? `${Math.round(h * 100)}k` : m;
+    }
+  );
+  // 4f. "trăm nghìn / trăm ngàn / trăm k" -> "100k"
+  text = text.replace(
+    new RegExp(`(?<!(?:phần|phan)\\s)${LB}(?:trăm|tram)\\s+${K_UNIT}${RB}`, "giu"),
+    "100k"
+  );
+
+  // 5. Xị / Lít (1 xị = 1 lít = 100k)
+  // 5a. "(một/hai/1/2)? xị/lít rưỡi" -> 150k / 250k
+  text = text.replace(
+    new RegExp(`${LB}(?:(\\d+|${D1_9})\\s*)?${XI_UNIT}\\s+${RUOI}${RB}`, "giu"),
+    (_m, num?: string) => {
+      const n = num ? (parseVnDigitOrNumber(num) ?? 1) : 1;
+      return `${Math.round(n * 100 + 50)}k`;
+    }
+  );
+  // 5b. "(2 / 1,5 / hai) (xị|lít)" -> nhân 100k ("2 xị" -> "200k")
+  text = text.replace(
+    new RegExp(`${LB}(\\d+(?:[.,]\\d+)?|${D1_9})\\s*${XI_UNIT}${RB}`, "giu"),
+    (m, num: string) => {
+      const n = parseVnDigitOrNumber(num);
+      return n !== null ? `${Math.round(n * 100)}k` : m;
+    }
+  );
+
+  // 6. Chục (1 chục = 10k): "năm chục"/"5 chục" -> "50k", "ba chục" -> "30k", "hai chục" -> "20k"
+  text = text.replace(
+    new RegExp(
+      `${LB}(\\d{1,2}|${D1_9})\\s*(?:chục|chuc)\\s+${RUOI}(?:\\s*${K_UNIT})?${RB}`,
+      "giu"
+    ),
+    (m, num: string) => {
+      const n = parseVnDigitOrNumber(num);
+      return n !== null ? `${Math.round(n * 10 + 5)}k` : m;
+    }
+  );
+  text = text.replace(
+    new RegExp(
+      `${LB}(\\d{1,2}|${D1_9})\\s*(?:chục|chuc)(?:\\s*${K_UNIT})?${RB}`,
+      "giu"
+    ),
+    (m, num: string) => {
+      const n = parseVnDigitOrNumber(num);
+      return n !== null ? `${Math.round(n * 10)}k` : m;
+    }
+  );
+
+  // 7. Chữ số đứng trực tiếp trước đơn vị nghìn/ca/k ("hai năm nghìn", "năm ca", "năm nghìn rưỡi")
+  text = text.replace(
+    new RegExp(`${LB}(${D2_9})\\s+(${D1_9})\\s*${K_UNIT}${RB}`, "giu"),
+    (m, tens: string, ones: string) => {
+      const t = parseVnDigitOrNumber(tens);
+      const o = parseVnDigitOrNumber(ones);
+      return t !== null && o !== null ? `${t * 10 + o}k` : m;
+    }
+  );
+  text = text.replace(
+    new RegExp(`${LB}(${D1_9})\\s*${K_UNIT}\\s+${RUOI}${RB}`, "giu"),
+    (m, digit: string) => {
+      const d = parseVnDigitOrNumber(digit);
+      return d !== null ? `${d}.5k` : m;
+    }
+  );
+  text = text.replace(
+    new RegExp(`${LB}(${D1_9})\\s*${K_UNIT}${RB}`, "giu"),
+    (m, digit: string) => {
+      const d = parseVnDigitOrNumber(digit);
+      return d !== null ? `${d}k` : m;
+    }
+  );
+
+  // 8. Chuẩn hóa đơn vị mà mic hay nghe nhầm sau chữ số:
+  // "5 nghìn rưỡi" -> "5.5k", "35 ca" -> "35k", "25 nghìn" -> "25k"
+  text = text.replace(
+    new RegExp(`${LB}(\\d+)\\s*${K_UNIT}\\s+${RUOI}${RB}`, "giu"),
+    "$1.5k"
+  );
+  text = text.replace(
+    new RegExp(`${LB}(\\d+(?:[.,]\\d+)?)\\s*${K_UNIT}${RB}`, "giu"),
+    "$1k"
+  );
+
+  // 9. Xóa dấu chấm câu bám sau đơn vị tiền và cuối câu
+  text = text
+    .replace(/(\d+(?:[.,]\d+)?(?:k|tr|đ|d))\.(?=\s|$)/giu, "$1")
+    .replace(/[.,!?;:]+\s*$/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  return text;
+}
+
 interface AmountToken {
   start: number;
   end: number;
@@ -467,7 +812,7 @@ function classifySingleSegment(
  * - "nhận làm thêm 300k, mẹ gửi 1tr5" -> 2 khoản thu
  */
 export function parseSmartInput(rawText: string): SmartParsedItem[] {
-  const input = rawText.trim();
+  const input = normalizeVietnameseVoiceText(rawText);
   if (!input) return [];
 
   const tokens = findAllAmountTokens(input);

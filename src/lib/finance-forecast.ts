@@ -183,6 +183,25 @@ export function getCycleWindow(
 }
 
 /**
+ * Định dạng nhãn ngữ cảnh cho số ngày còn lại của chu kỳ hiện tại trên Thẻ tiền chính.
+ * - Ngày cuối chu kỳ (<= 1 ngày): `Ngày cuối chu kỳ (DD/MM)`
+ * - Còn nhiều ngày: `Còn X ngày · đến hết DD/MM`
+ */
+export function formatCycleRemainingLabel(params: {
+  remainingDays: number;
+  cycleEndISO: string;
+}): string {
+  const days = Math.max(1, Math.round(Number(params.remainingDays) || 1));
+  const match = params.cycleEndISO.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const endDdMm = match ? `${match[3]}/${match[2]}` : params.cycleEndISO;
+
+  if (days <= 1) {
+    return `Ngày cuối chu kỳ (${endDdMm})`;
+  }
+  return `Còn ${days} ngày · đến hết ${endDdMm}`;
+}
+
+/**
  * Công thức Tiền Thực Có (`wallet_dynamic`):
  * Hôm nay được tiêu = max(0, (Tổng tiền thực có trong các Ví - Tổng hóa đơn dự kiến còn lại trong chu kỳ) / Số ngày còn lại trong chu kỳ)
  */

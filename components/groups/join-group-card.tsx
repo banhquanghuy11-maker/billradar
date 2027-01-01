@@ -17,6 +17,7 @@ import {
   normalizeInviteCode,
   type GroupPreviewDTO,
 } from "@/src/lib/groups";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import { TingViNotFoundMascot } from "@/components/brand/tingvi-illustrations";
 import { TingViLogo, TingViMascot } from "@/components/brand/tingvi-mascot";
 import { ThemeQuickToggle } from "@/components/theme/theme-toggle";
@@ -72,18 +73,25 @@ export function JoinGroupCard({ rawCode }: JoinGroupCardProps) {
 
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
+          console.error("[JoinGroupCard] preview error:", data);
           setNotFoundError(
-            data.error ||
+            toFriendlyErrorMessage(
+              data?.error ?? { status: res.status },
               "Mã mời không tồn tại hoặc trưởng nhóm đã đổi sang mã mới rồi."
+            )
           );
           return;
         }
 
         setPreview(data as GroupPreviewDTO);
-      } catch {
+      } catch (err) {
+        console.error("[JoinGroupCard] preview network error:", err);
         if (active) {
           setNotFoundError(
-            "Không thể kết nối tới máy chủ để kiểm tra mã mời. Vui lòng thử lại."
+            toFriendlyErrorMessage(
+              err,
+              "Chưa kiểm tra được mã mời, bạn thử lại nhé."
+            )
           );
         }
       } finally {
@@ -110,7 +118,13 @@ export function JoinGroupCard({ rawCode }: JoinGroupCardProps) {
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.group) {
-        setJoinError(data.error || "Không thể gia nhập nhóm lúc này.");
+        console.error("[JoinGroupCard] join error:", data);
+        setJoinError(
+          toFriendlyErrorMessage(
+            data?.error ?? { status: res.status },
+            "Chưa gia nhập được nhóm lúc này, bạn thử lại nhé."
+          )
+        );
         return;
       }
 
@@ -119,8 +133,11 @@ export function JoinGroupCard({ rawCode }: JoinGroupCardProps) {
         router.replace(`/groups?open=${encodeURIComponent(data.group.id)}`);
         router.refresh();
       }, 650);
-    } catch {
-      setJoinError("Lỗi kết nối máy chủ. Vui lòng thử lại.");
+    } catch (err) {
+      console.error("[JoinGroupCard] join network error:", err);
+      setJoinError(
+        toFriendlyErrorMessage(err, "Chưa gia nhập được nhóm lúc này, bạn thử lại nhé.")
+      );
     } finally {
       setJoining(false);
     }

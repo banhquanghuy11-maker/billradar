@@ -6,6 +6,7 @@ import { grantCoinsToUser } from "@/lib/coins/server";
 import { grantMascotXp } from "@/lib/mascot/xp-server";
 import { checkAndAwardReferralActiveBonus } from "@/lib/referral/server";
 import { MASCOT_XP_REWARDS } from "@/src/lib/mascot-evolution";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import {
   adjustWalletBalance,
   ensureDefaultWallets,
@@ -111,8 +112,14 @@ export async function GET(request: Request) {
     ]);
 
     if (txRes.error) {
+      console.error("[GET /api/transactions] query error:", txRes.error);
       return NextResponse.json(
-        { error: `Không thể tải sổ giao dịch: ${txRes.error.message}` },
+        {
+          error: toFriendlyErrorMessage(
+            txRes.error,
+            "Chưa tải được sổ giao dịch, bạn thử lại nhé."
+          ),
+        },
         { status: 500 }
       );
     }
@@ -209,8 +216,10 @@ export async function GET(request: Request) {
     console.error("[GET /api/transactions] Error:", err);
     return NextResponse.json(
       {
-        error:
-          err instanceof Error ? err.message : "Không thể tải danh sách chi tiêu.",
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa tải được danh sách chi tiêu, bạn thử lại nhé."
+        ),
       },
       { status: 500 }
     );
@@ -237,9 +246,10 @@ export async function POST(request: Request) {
     if (!parsed.success) {
       return NextResponse.json(
         {
-          error:
-            parsed.error.issues[0]?.message ||
-            "Thông tin giao dịch chưa hợp lệ.",
+          error: toFriendlyErrorMessage(
+            parsed.error.issues[0]?.message,
+            "Thông tin giao dịch chưa hợp lệ."
+          ),
         },
         { status: 400 }
       );
@@ -328,8 +338,14 @@ export async function POST(request: Request) {
           -txBalanceDelta(input.type, amount)
         ).catch(() => null);
       }
+      console.error("[POST /api/transactions] insert error:", insertRes.error);
       return NextResponse.json(
-        { error: insertRes.error?.message || "Không thể lưu giao dịch." },
+        {
+          error: toFriendlyErrorMessage(
+            insertRes.error,
+            "Chưa lưu được giao dịch, bạn thử lại nhé."
+          ),
+        },
         { status: 500 }
       );
     }
@@ -414,7 +430,12 @@ export async function POST(request: Request) {
   } catch (err) {
     console.error("[POST /api/transactions] Error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Lỗi khi lưu giao dịch." },
+      {
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa lưu được giao dịch, bạn thử lại nhé."
+        ),
+      },
       { status: 500 }
     );
   }

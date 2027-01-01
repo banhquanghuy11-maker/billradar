@@ -1,4 +1,5 @@
 import type { TransactionType } from "@/types/database";
+import { normalizeVietnameseVoiceText } from "@/src/lib/smart-expense-parser";
 
 export interface ParsedQuickTx {
   type: TransactionType;
@@ -691,7 +692,7 @@ function detectCategory(
  * Phân tích câu nhập chi tiêu / thu nhập tiếng Việt 1 dòng & giọng nói trong 3 giây.
  */
 export function parseQuickTransaction(rawInput: string): ParsedQuickTx {
-  const trimmed = rawInput.trim();
+  const trimmed = normalizeVietnameseVoiceText(rawInput);
   if (!trimmed) {
     return {
       type: "expense",

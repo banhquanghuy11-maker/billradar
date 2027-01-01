@@ -14,6 +14,7 @@ import {
   toUserParticipantId,
 } from "@/src/lib/group-split-engine";
 import { formatShortCompactVnd } from "@/src/lib/piggy";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import { uuidSchema } from "@/src/lib/validators";
 
 export const runtime = "nodejs";
@@ -71,9 +72,10 @@ export async function POST(
     if (!parsed.success) {
       return NextResponse.json(
         {
-          error:
-            parsed.error.issues[0]?.message ||
-            "Thông tin tất toán chưa hợp lệ.",
+          error: toFriendlyErrorMessage(
+            parsed.error.issues[0]?.message,
+            "Thông tin tất toán chưa hợp lệ."
+          ),
         },
         { status: 400 }
       );
@@ -159,8 +161,14 @@ export async function POST(
       .single();
 
     if (insertErr || !settlement) {
+      console.error("[POST /api/groups/[id]/settlements] insert error:", insertErr);
       return NextResponse.json(
-        { error: insertErr?.message || "Không thể ghi nhận tất toán." },
+        {
+          error: toFriendlyErrorMessage(
+            insertErr,
+            "Chưa ghi nhận được tất toán, bạn thử lại nhé."
+          ),
+        },
         { status: 500 }
       );
     }
@@ -197,7 +205,12 @@ export async function POST(
   } catch (err) {
     console.error("[POST /api/groups/[id]/settlements] Error:", err);
     return NextResponse.json(
-      { error: "Lỗi máy chủ khi gửi yêu cầu tất toán." },
+      {
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa gửi được yêu cầu tất toán, bạn thử lại nhé."
+        ),
+      },
       { status: 500 }
     );
   }

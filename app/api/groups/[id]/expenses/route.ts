@@ -12,6 +12,7 @@ import {
 } from "@/lib/groups/server";
 import { adjustWalletBalance } from "@/lib/wallets/server";
 import { getTodayInHoChiMinh } from "@/src/lib/billing-date";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import {
   calculateExpenseSplits,
   normalizeParticipantId,
@@ -93,9 +94,10 @@ export async function POST(
     if (!parsed.success) {
       return NextResponse.json(
         {
-          error:
-            parsed.error.issues[0]?.message ||
-            "Thông tin khoản chi nhóm chưa hợp lệ.",
+          error: toFriendlyErrorMessage(
+            parsed.error.issues[0]?.message,
+            "Thông tin khoản chi nhóm chưa hợp lệ."
+          ),
         },
         { status: 400 }
       );
@@ -213,8 +215,14 @@ export async function POST(
         .single();
 
       if (expErr || !createdExpense) {
+        console.error("[POST /api/groups/[id]/expenses] insert split_bill error:", expErr);
         return NextResponse.json(
-          { error: expErr?.message || "Không thể lưu hóa đơn nhóm." },
+          {
+            error: toFriendlyErrorMessage(
+              expErr,
+              "Chưa lưu được hóa đơn nhóm, bạn thử lại nhé."
+            ),
+          },
           { status: 500 }
         );
       }
@@ -343,8 +351,14 @@ export async function POST(
       .single();
 
     if (expErr || !createdExpense) {
+      console.error("[POST /api/groups/[id]/expenses] insert fund error:", expErr);
       return NextResponse.json(
-        { error: expErr?.message || "Không thể ghi nhận giao dịch quỹ." },
+        {
+          error: toFriendlyErrorMessage(
+            expErr,
+            "Chưa ghi nhận được giao dịch quỹ, bạn thử lại nhé."
+          ),
+        },
         { status: 500 }
       );
     }
@@ -418,7 +432,12 @@ export async function POST(
   } catch (err) {
     console.error("[POST /api/groups/[id]/expenses] Error:", err);
     return NextResponse.json(
-      { error: "Đã xảy ra lỗi khi lưu khoản chi nhóm." },
+      {
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa lưu được khoản chi nhóm, bạn thử lại nhé."
+        ),
+      },
       { status: 500 }
     );
   }

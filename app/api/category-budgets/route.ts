@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getServerUserProStatus } from "@/lib/pro/server";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import {
   buildProLimitReachedBody,
   canCreateLimitedResource,
@@ -40,8 +41,14 @@ export async function GET() {
       .order("created_at", { ascending: true });
 
     if (error) {
+      console.error("[GET /api/category-budgets] query error:", error);
       return NextResponse.json(
-        { error: `Không thể tải giới hạn chi tiêu: ${error.message}` },
+        {
+          error: toFriendlyErrorMessage(
+            error,
+            "Chưa tải được giới hạn chi tiêu, bạn thử lại nhé."
+          ),
+        },
         { status: 500 }
       );
     }
@@ -56,10 +63,10 @@ export async function GET() {
     console.error("[GET /api/category-budgets] Error:", err);
     return NextResponse.json(
       {
-        error:
-          err instanceof Error
-            ? err.message
-            : "Lỗi khi tải giới hạn chi tiêu.",
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa tải được giới hạn chi tiêu, bạn thử lại nhé."
+        ),
       },
       { status: 500 }
     );
@@ -82,7 +89,12 @@ export async function POST(request: Request) {
     const parsed = upsertBudgetSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || "Dữ liệu chưa hợp lệ." },
+        {
+          error: toFriendlyErrorMessage(
+            parsed.error.issues[0]?.message,
+            "Dữ liệu chưa hợp lệ."
+          ),
+        },
         { status: 400 }
       );
     }
@@ -143,8 +155,14 @@ export async function POST(request: Request) {
 
     const { data, error } = await query;
     if (error || !data) {
+      console.error("[POST /api/category-budgets] upsert error:", error);
       return NextResponse.json(
-        { error: error?.message || "Không thể lưu mức trần." },
+        {
+          error: toFriendlyErrorMessage(
+            error,
+            "Chưa lưu được mức trần, bạn thử lại nhé."
+          ),
+        },
         { status: 500 }
       );
     }
@@ -158,7 +176,12 @@ export async function POST(request: Request) {
   } catch (err) {
     console.error("[POST /api/category-budgets] Error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Lỗi khi lưu mức trần." },
+      {
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa lưu được mức trần, bạn thử lại nhé."
+        ),
+      },
       { status: 500 }
     );
   }
@@ -203,8 +226,14 @@ export async function DELETE(request: Request) {
 
     const { error } = await delQuery;
     if (error) {
+      console.error("[DELETE /api/category-budgets] delete error:", error);
       return NextResponse.json(
-        { error: `Không thể xóa mức trần: ${error.message}` },
+        {
+          error: toFriendlyErrorMessage(
+            error,
+            "Chưa xóa được mức trần, bạn thử lại nhé."
+          ),
+        },
         { status: 500 }
       );
     }
@@ -213,7 +242,12 @@ export async function DELETE(request: Request) {
   } catch (err) {
     console.error("[DELETE /api/category-budgets] Error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Lỗi khi xóa mức trần." },
+      {
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa xóa được mức trần, bạn thử lại nhé."
+        ),
+      },
       { status: 500 }
     );
   }

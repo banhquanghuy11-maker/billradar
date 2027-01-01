@@ -11,6 +11,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { formatVND } from "@/src/lib/billing-date";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import { formatShortCompactVnd } from "@/src/lib/piggy";
 import { triggerSparkleBurst } from "@/components/brand/sparkle-burst";
 import { useMascot } from "@/components/mascot/mascot-context";
@@ -105,9 +106,15 @@ export function WalletStatsTab({
           else openUpsell("excel_export");
           return;
         }
+        console.error("[WalletStatsTab] export excel error:", json);
         window.dispatchEvent(
           new CustomEvent("tingvi:toast", {
-            detail: { text: json.error || "Chưa xuất được bảng Excel." },
+            detail: {
+              text: toFriendlyErrorMessage(
+                json?.error ?? { status: res.status },
+                "Chưa xuất được bảng Excel, bạn thử lại nhé."
+              ),
+            },
           })
         );
         return;
@@ -139,10 +146,16 @@ export function WalletStatsTab({
           detail: { text: "Đã tải bảng chi tiêu Excel thành công!" },
         })
       );
-    } catch {
+    } catch (err) {
+      console.error("[WalletStatsTab] export excel network error:", err);
       window.dispatchEvent(
         new CustomEvent("tingvi:toast", {
-          detail: { text: "Lỗi kết nối khi tải bảng Excel." },
+          detail: {
+            text: toFriendlyErrorMessage(
+              err,
+              "Chưa tải được bảng Excel, bạn thử lại nhé."
+            ),
+          },
         })
       );
     } finally {
@@ -224,27 +237,6 @@ export function WalletStatsTab({
           </Button>
         </div>
       </div>
-
-      {/* Gợi ý 1 dòng nếu Free còn lượt miễn phí hoặc chưa có lượt */}
-      {!isPro && (
-        <div className="flex items-center justify-between gap-2 rounded-2xl border-2 border-amber-200/80 bg-[#FEF3C7]/45 px-3 py-2 text-[11px] font-bold text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
-          <span>
-            {canExportFree
-              ? `📊 Bạn đang có ${excelExportCredits} lượt Xuất Excel miễn phí đã đổi từ Điểm Ting.`
-              : "💡 Đổi bằng 100 Điểm Ting miễn phí hoặc nâng cấp Pro từ 2k để xuất Excel."}
-          </span>
-          {!canExportFree && (
-            <button
-              type="button"
-              onClick={openRewardShop}
-              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-black text-amber-950 cursor-pointer"
-            >
-              <Sparkles className="size-3" />
-              Đổi điểm
-            </button>
-          )}
-        </div>
-      )}
 
       {/* Tóm tắt Thu / Chi tháng */}
       <div className="grid grid-cols-2 gap-2.5">

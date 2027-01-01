@@ -81,8 +81,8 @@ export function HomeInstallButton() {
         type="button"
         onClick={() => void handleInstallClick()}
         disabled={installing}
-        aria-label="Tải app về máy"
-        title="Tải app về máy"
+        aria-label="Tải app"
+        title="Tải app"
         className="flex size-9 items-center justify-center rounded-full border-2 border-border border-b-3 bg-card text-foreground transition-all hover:bg-muted/60 active:border-b-0 active:translate-y-0.5 disabled:opacity-60"
       >
         {installing ? (
@@ -99,7 +99,7 @@ export function HomeInstallButton() {
               <span className="flex size-9 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
                 <Smartphone className="size-5" />
               </span>
-              Cài TingVí nhanh
+              Tải app
             </DialogTitle>
             <DialogDescription className="text-xs font-semibold leading-relaxed">
               {inAppBrowser

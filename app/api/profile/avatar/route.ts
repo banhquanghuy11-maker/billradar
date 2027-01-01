@@ -86,12 +86,16 @@ async function handleConfigAction(
 
     const avatarConfigJson: Json = {
       gender: config.gender,
-      skinTone: config.skinTone,
-      hairStyle: config.hairStyle,
+      hair: config.hair,
       hairColor: config.hairColor,
-      outfit: config.outfit,
-      hat: config.hat,
-      accessory: config.accessory,
+      eyes: config.eyes,
+      eyebrows: config.eyebrows,
+      mouth: config.mouth,
+      glasses: config.glasses,
+      earrings: config.earrings,
+      features: config.features,
+      skinColor: config.skinColor,
+      backgroundColor: config.backgroundColor,
       mood: config.mood,
     };
     const { data: savedProfile, error } = await admin

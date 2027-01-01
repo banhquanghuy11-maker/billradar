@@ -243,7 +243,7 @@ export function PwaInstallGuide() {
             ) : (
               <Download className="size-4" />
             )}
-            Cài TingVí ngay (1 chạm)
+            Tải app ngay (1 chạm)
           </Button>
           {installMessage && (
             <p className="text-xs font-semibold text-muted-foreground">
@@ -342,7 +342,7 @@ export function PwaInstallGuide() {
             </span>
             <p className="text-sm font-extrabold">Mở TingVí bằng trình duyệt Chrome</p>
             <p className="text-xs font-medium text-muted-foreground">
-              Nếu có nút <strong>&ldquo;Cài TingVí ngay (1 chạm)&rdquo;</strong> ở phía trên, bạn chỉ cần bấm vào nút đó là xong!
+              Nếu có nút <strong>&ldquo;Tải app ngay (1 chạm)&rdquo;</strong> ở phía trên, bạn chỉ cần bấm vào nút đó là xong!
             </p>
           </div>
 

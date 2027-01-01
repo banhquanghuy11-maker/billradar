@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { buildGroupDTO, formatGroupDbError } from "@/lib/groups/server";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import { uuidSchema } from "@/src/lib/validators";
 
 export const runtime = "nodejs";
@@ -95,9 +96,13 @@ export async function DELETE(
       .eq("id", targetMembership.id);
 
     if (deleteError) {
+      console.error("[DELETE /api/groups/[id]/members/[userId]] delete error:", deleteError);
       return NextResponse.json(
         {
-          error: `Không thể mời thành viên ra khỏi nhóm: ${deleteError.message}`,
+          error: toFriendlyErrorMessage(
+            deleteError,
+            "Chưa mời được thành viên ra khỏi nhóm, bạn thử lại nhé."
+          ),
         },
         { status: 500 }
       );
@@ -115,10 +120,10 @@ export async function DELETE(
     console.error("[DELETE /api/groups/[id]/members/[userId]] Error:", err);
     return NextResponse.json(
       {
-        error:
-          err instanceof Error
-            ? err.message
-            : "Đã xảy ra lỗi khi mời thành viên ra khỏi nhóm.",
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa mời được thành viên ra khỏi nhóm, bạn thử lại nhé."
+        ),
       },
       { status: 500 }
     );

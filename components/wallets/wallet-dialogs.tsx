@@ -5,6 +5,7 @@ import { AlertCircle, ArrowLeftRight, Loader2, Trash2 } from "lucide-react";
 import { cn } from "cn";
 import { formatVND } from "@/src/lib/billing-date";
 import { playCoinTing } from "@/src/lib/chibi-sound";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import { PRO_LIMIT_REACHED_CODE } from "@/src/lib/pro-entitlements";
 import {
   getWalletVisual,
@@ -141,7 +142,13 @@ export function WalletFormDialog({
           openUpsell("wallets");
           return;
         }
-        setError(json.error || "Chưa lưu được ví.");
+        console.error("[WalletFormDialog] save error:", json);
+        setError(
+          toFriendlyErrorMessage(
+            json?.error ?? { status: res.status },
+            "Chưa lưu được ví, bạn thử lại nhé."
+          )
+        );
         onSynced();
         return;
       }
@@ -153,8 +160,9 @@ export function WalletFormDialog({
       triggerSparkleBurst();
       onOpenChange(false);
       onSynced();
-    } catch {
-      setError("Lỗi kết nối máy chủ.");
+    } catch (err) {
+      console.error("[WalletFormDialog] save network error:", err);
+      setError(toFriendlyErrorMessage(err, "Chưa lưu được ví, bạn thử lại nhé."));
       onSynced();
     } finally {
       setSaving(false);
@@ -171,14 +179,21 @@ export function WalletFormDialog({
       });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
-        setError(json.error || "Không thể xóa ví này.");
+        console.error("[WalletFormDialog] delete error:", json);
+        setError(
+          toFriendlyErrorMessage(
+            json?.error ?? { status: res.status },
+            "Chưa xóa được ví này, bạn thử lại nhé."
+          )
+        );
         onSynced();
         return;
       }
       onOpenChange(false);
       onSynced();
-    } catch {
-      setError("Lỗi kết nối khi xóa ví.");
+    } catch (err) {
+      console.error("[WalletFormDialog] delete network error:", err);
+      setError(toFriendlyErrorMessage(err, "Chưa xóa được ví, bạn thử lại nhé."));
       onSynced();
     } finally {
       setDeleting(false);
@@ -376,9 +391,15 @@ export function WalletTransferDialog({
       });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
+        console.error("[WalletTransferDialog] transfer error:", json);
         window.dispatchEvent(
           new CustomEvent("tingvi:toast", {
-            detail: { text: json.error || "Chuyển ví thất bại, đã hoàn tác." },
+            detail: {
+              text: toFriendlyErrorMessage(
+                json?.error ?? { status: res.status },
+                "Chuyển ví chưa thành công, đã hoàn lại số dư."
+              ),
+            },
           })
         );
       } else {

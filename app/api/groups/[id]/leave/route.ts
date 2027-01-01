@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { dissolveGroupSafely, formatGroupDbError } from "@/lib/groups/server";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import { uuidSchema } from "@/src/lib/validators";
 
 export const runtime = "nodejs";
@@ -86,9 +87,13 @@ export async function POST(
         .eq("id", nextOwner.id);
 
       if (promoteError) {
+        console.error("[POST /api/groups/[id]/leave] promote error:", promoteError);
         return NextResponse.json(
           {
-            error: `Không thể chuyển quyền trưởng nhóm: ${promoteError.message}`,
+            error: toFriendlyErrorMessage(
+              promoteError,
+              "Chưa chuyển được quyền trưởng nhóm, bạn thử lại nhé."
+            ),
           },
           { status: 500 }
         );
@@ -108,8 +113,14 @@ export async function POST(
         .eq("id", currentMember.id);
 
       if (removeSelfError) {
+        console.error("[POST /api/groups/[id]/leave] remove self error:", removeSelfError);
         return NextResponse.json(
-          { error: `Không thể rời nhóm: ${removeSelfError.message}` },
+          {
+            error: toFriendlyErrorMessage(
+              removeSelfError,
+              "Chưa rời được nhóm lúc này, bạn thử lại nhé."
+            ),
+          },
           { status: 500 }
         );
       }
@@ -130,8 +141,14 @@ export async function POST(
       .eq("id", currentMember.id);
 
     if (deleteError) {
+      console.error("[POST /api/groups/[id]/leave] delete error:", deleteError);
       return NextResponse.json(
-        { error: `Không thể rời nhóm: ${deleteError.message}` },
+        {
+          error: toFriendlyErrorMessage(
+            deleteError,
+            "Chưa rời được nhóm lúc này, bạn thử lại nhé."
+          ),
+        },
         { status: 500 }
       );
     }
@@ -145,8 +162,10 @@ export async function POST(
     console.error("[POST /api/groups/[id]/leave] Error:", err);
     return NextResponse.json(
       {
-        error:
-          err instanceof Error ? err.message : "Đã xảy ra lỗi khi rời nhóm.",
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa rời được nhóm lúc này, bạn thử lại nhé."
+        ),
       },
       { status: 500 }
     );

@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { getServerUserProStatus } from "@/lib/pro/server";
 import { ensureDefaultWallets } from "@/lib/wallets/server";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import { buildProLimitReachedBody } from "@/src/lib/pro-entitlements";
 import {
   buildTransactionsExcelCsv,
@@ -113,8 +114,14 @@ export async function GET(request: Request) {
     ]);
 
     if (txRes.error) {
+      console.error("[GET /api/transactions/export] query error:", txRes.error);
       return NextResponse.json(
-        { error: `Không thể xuất báo cáo: ${txRes.error.message}` },
+        {
+          error: toFriendlyErrorMessage(
+            txRes.error,
+            "Chưa xuất được báo cáo lúc này, bạn thử lại nhé."
+          ),
+        },
         { status: 500 }
       );
     }
@@ -155,7 +162,12 @@ export async function GET(request: Request) {
   } catch (err) {
     console.error("[GET /api/transactions/export] Error:", err);
     return NextResponse.json(
-      { error: "Không thể xuất bảng chi tiêu Excel lúc này." },
+      {
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa xuất được bảng chi tiêu Excel lúc này, bạn thử lại nhé."
+        ),
+      },
       { status: 500 }
     );
   }

@@ -54,7 +54,7 @@ export const PRO_TOUR_DEFINITIONS: Record<ProTourKey, ProTourDefinition> = {
         route: "/wallets?tab=stats",
         rewardShopAction: "close",
         targetTourId: "pro-stats-export",
-        title: "Thống kê 6 tháng & Xuất báo cáo Excel",
+        title: "Thống kê 6 tháng & Xuất Excel",
         badge: "Thống kê VIP",
         stepsAZ: [
           "Dùng mũi tên < > chọn tháng → kéo xuống xem biểu đồ tròn & xu hướng 6 tháng.",
@@ -68,10 +68,10 @@ export const PRO_TOUR_DEFINITIONS: Record<ProTourKey, ProTourDefinition> = {
         route: "/calendar",
         rewardShopAction: "close",
         targetTourId: "pro-calendar-sync",
-        title: "Đồng bộ Lịch điện thoại 1 chạm",
+        title: "Đồng bộ Lịch 1 chạm",
         badge: "Nhắc hạn tự động",
         stepsAZ: [
-          "Chạm thẻ “Đồng bộ Lịch điện thoại” ngay trên đầu trang Lịch.",
+          "Chạm thẻ “Đồng bộ Lịch” ngay trên đầu trang Lịch.",
           "Chọn “iPhone” hoặc “Google Calendar” → xác nhận đăng ký chỉ 1 lần duy nhất.",
           "Mọi hóa đơn định kỳ sẽ tự hiện và reo chuông nhắc ngay trên điện thoại của bạn.",
         ],
@@ -86,7 +86,7 @@ export const PRO_TOUR_DEFINITIONS: Record<ProTourKey, ProTourDefinition> = {
         badge: "Nhóm & Quỹ chung",
         stepsAZ: [
           "Chạm “+ Tạo nhóm” → lập bao nhiêu nhóm Phòng trọ, Gia đình hay Đi chơi tùy thích.",
-          "Chọn chế độ Chia tiền (tự cấn trừ nợ chéo + mã QR) hoặc Quỹ chung minh bạch.",
+          "Chọn chế độ Chia tiền (tự tổng kết chia tiền + mã QR) hoặc Quỹ chung minh bạch.",
           "Gửi mã mời 6 ký tự cho bạn bè vào nhóm chỉ trong 3 giây.",
         ],
         tip: "Tách riêng từng nhóm đi ăn, ở ghép, du lịch cho tiền bạc luôn rạch ròi 100%!",
@@ -96,21 +96,21 @@ export const PRO_TOUR_DEFINITIONS: Record<ProTourKey, ProTourDefinition> = {
         route: "/profile",
         rewardShopAction: "close",
         targetTourId: "pro-profile-streak",
-        title: "x2 Điểm Ting, Khiên giữ chuỗi & Tủ đồ Chibi VIP",
+        title: "x2 Điểm Ting, Khiên giữ chuỗi & Tủ đồ VIP",
         badge: "Đặc quyền VIP",
         stepsAZ: [
-          "Thành viên Pro tự động nhận x2 Điểm Ting mỗi ngày và +2 Khiên đầu mỗi tháng.",
-          "Khiên tự động bật lên bảo vệ chuỗi lửa nếu bạn lỡ quên ghi chi tiêu 1 ngày.",
-          "Mở tab “Bé Ví” trong Đổi thưởng để thử Vương miện và trang phục VIP.",
+          "Thành viên Pro tự động nhận x2 Điểm Ting mỗi ngày và +2 Khiên giữ chuỗi đầu mỗi tháng.",
+          "Khiên tự động bật lên bảo vệ Chuỗi ngày nếu bạn lỡ quên ghi chi tiêu 1 ngày.",
+          "Mở Tủ đồ trong Đổi quà để thử Vương miện và trang phục VIP.",
         ],
-        tip: "Thử Tủ đồ Chibi VIP và giữ chuỗi ghi chép đều tay mỗi ngày!",
+        tip: "Thử Tủ đồ VIP và giữ Chuỗi ngày ghi chép đều tay mỗi ngày!",
       },
     ],
   },
 
   excel_export: {
     key: "excel_export",
-    name: "Hướng dẫn Xuất báo cáo Excel",
+    name: "Hướng dẫn Xuất Excel",
     mascotCrown: false,
     steps: [
       {
@@ -118,7 +118,7 @@ export const PRO_TOUR_DEFINITIONS: Record<ProTourKey, ProTourDefinition> = {
         route: "/wallets?tab=stats",
         rewardShopAction: "close",
         targetTourId: "pro-stats-export",
-        title: "Xuất bảng chi tiêu Excel trong 1 chạm",
+        title: "Xuất Excel trong 1 chạm",
         badge: "Lượt Xuất Excel",
         stepsAZ: [
           "Chọn đúng tháng bạn muốn tổng hợp bằng nút < > ở góc trái.",
@@ -140,10 +140,10 @@ export const PRO_TOUR_DEFINITIONS: Record<ProTourKey, ProTourDefinition> = {
         route: "/profile",
         rewardShopAction: "close",
         targetTourId: "pro-profile-streak",
-        title: "Khiên bảo vệ chuỗi lửa Streak",
+        title: "Khiên giữ chuỗi bảo vệ Chuỗi ngày",
         badge: "Khiên giữ chuỗi",
         stepsAZ: [
-          "Số lượng 🛡️ Khiên hiện ngay cạnh chuỗi lửa ghi chi tiêu của bạn.",
+          "Số lượng 🛡️ Khiên giữ chuỗi hiện ngay cạnh Chuỗi ngày ghi chi tiêu của bạn.",
           "Nếu bận quá lỡ quên ghi 1 ngày → Khiên tự kích hoạt giữ nguyên chuỗi không bị về 0.",
           "Ghi chi tiêu đều mỗi ngày để tích thêm Điểm Ting quay quà thật hoặc đổi thêm Khiên.",
         ],
@@ -210,17 +210,17 @@ export const PRO_WELCOME_HIGHLIGHTS: Array<{
   },
   {
     emoji: "📊",
-    title: "Xuất báo cáo & Khung Story VIP",
-    desc: "Tải bảng chi tiêu dạng CSV, mở trực tiếp bằng Excel",
+    title: "Xuất Excel & Khung Story VIP",
+    desc: "Xuất Excel bảng chi tiêu chi tiết, mở trực tiếp ngay",
   },
   {
     emoji: "📅",
-    title: "Đồng bộ Lịch điện thoại",
+    title: "Đồng bộ Lịch",
     desc: "Nhận nhắc hạn tự động trên lịch của bạn",
   },
   {
     emoji: "👑",
-    title: "x2 Điểm Ting, +2 Khiên/tháng & Tủ đồ Chibi VIP",
+    title: "x2 Điểm Ting, +2 Khiên giữ chuỗi/tháng & Tủ đồ VIP",
     desc: "Mở sẵn trang phục, mũ và phụ kiện đặc biệt",
   },
 ];

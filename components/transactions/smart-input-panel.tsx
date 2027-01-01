@@ -3,8 +3,12 @@
 import * as React from "react";
 import { Check, Loader2, Mic, Sparkles, Square, X } from "lucide-react";
 import { cn } from "cn";
-import { useVoiceInput } from "@/src/hooks/use-voice-input";
+import {
+  useVoiceInput,
+  VOICE_UNSUPPORTED_MESSAGE,
+} from "@/src/hooks/use-voice-input";
 import { formatVND } from "@/src/lib/billing-date";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import {
   parseSmartInput,
   type SmartParsedItem,
@@ -44,26 +48,46 @@ export function SmartInputPanel({
   const [rawText, setRawText] = React.useState("");
   const [items, setItems] = React.useState<SmartParsedItem[]>([]);
   const [voiceFallbackHint, setVoiceFallbackHint] = React.useState(false);
+  const [voiceNoAmountHint, setVoiceNoAmountHint] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
 
   const voice = useVoiceInput({
-    onTranscript: (text) => {
-      handleRawChange(text);
+    onTranscript: (text, isFinal) => {
+      onError(null);
+      setVoiceFallbackHint(false);
+      setRawText(text);
+      if (isFinal) {
+        // Chỉ đổ kết quả đã tách ra preview khi nhận kết quả cuối (không bao giờ tự lưu)
+        const parsed = parseSmartInput(text);
+        setItems(parsed);
+        setVoiceNoAmountHint(parsed.length === 0 && text.trim().length > 0);
+      } else {
+        setVoiceNoAmountHint(false);
+      }
     },
   });
 
+  const {
+    listening: voiceListening,
+    stopListening: stopVoiceListening,
+    clearError: clearVoiceError,
+  } = voice;
+
   React.useEffect(() => {
     if (!open) {
-      if (voice.listening) voice.stopListening();
+      if (voiceListening) stopVoiceListening();
+      clearVoiceError();
       setRawText("");
       setItems([]);
       setVoiceFallbackHint(false);
+      setVoiceNoAmountHint(false);
     }
-  }, [open, voice]);
+  }, [open, voiceListening, stopVoiceListening, clearVoiceError]);
 
   function handleRawChange(nextText: string) {
     setRawText(nextText);
     onError(null);
+    setVoiceNoAmountHint(false);
     setItems(parseSmartInput(nextText));
   }
 
@@ -73,6 +97,7 @@ export function SmartInputPanel({
       return;
     }
     setVoiceFallbackHint(false);
+    setVoiceNoAmountHint(false);
     voice.toggleListening();
   }
 
@@ -145,10 +170,15 @@ export function SmartInputPanel({
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
+        console.error("[SmartInputPanel] batch error:", json);
+        const friendly = toFriendlyErrorMessage(
+          json?.error ?? { status: res.status },
+          "Chưa lưu được danh sách, bạn thử lại nhé."
+        );
         for (const tempId of tempIds) {
           window.dispatchEvent(
             new CustomEvent("tingvi:tx-rollback", {
-              detail: { tempId, error: json.error || "Chưa lưu được danh sách." },
+              detail: { tempId, error: friendly },
             })
           );
         }
@@ -164,11 +194,16 @@ export function SmartInputPanel({
       );
       window.dispatchEvent(new CustomEvent("tingvi:quest-refresh"));
       window.dispatchEvent(new CustomEvent("tingvi:tx-changed"));
-    } catch {
+    } catch (err) {
+      console.error("[SmartInputPanel] batch network error:", err);
+      const friendly = toFriendlyErrorMessage(
+        err,
+        "Chưa lưu được danh sách, bạn thử lại nhé."
+      );
       for (const tempId of tempIds) {
         window.dispatchEvent(
           new CustomEvent("tingvi:tx-rollback", {
-            detail: { tempId, error: "Mất kết nối mạng, thử lại nhé!" },
+            detail: { tempId, error: friendly },
           })
         );
       }
@@ -220,21 +255,39 @@ export function SmartInputPanel({
           </div>
 
           {voice.listening && (
-            <p className="flex items-center gap-1.5 px-1 text-xs font-extrabold text-rose-600 dark:text-rose-300">
-              <span className="size-2 rounded-full bg-rose-500 animate-ping" />
-              <span>Đang nghe... VD: &ldquo;cơm sườn 35k trà đá 5k gửi xe 5k&rdquo;</span>
-            </p>
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex items-center gap-2 rounded-xl border border-rose-200/80 bg-rose-50/75 px-2.5 py-1.5 text-xs font-extrabold text-rose-700 dark:border-rose-900/70 dark:bg-rose-950/40 dark:text-rose-200"
+            >
+              <span
+                aria-hidden="true"
+                className="flex h-3.5 items-end gap-0.5 shrink-0"
+              >
+                <span className="w-0.5 h-2 rounded-full bg-rose-500 animate-pulse" />
+                <span className="w-0.5 h-3.5 rounded-full bg-rose-500 animate-pulse [animation-delay:120ms]" />
+                <span className="w-0.5 h-2.5 rounded-full bg-rose-500 animate-pulse [animation-delay:240ms]" />
+                <span className="w-0.5 h-3 rounded-full bg-rose-500 animate-pulse [animation-delay:360ms]" />
+              </span>
+              <span className="truncate">Đang nghe... (VD: Cơm 35k)</span>
+            </div>
           )}
 
           {voiceFallbackHint && (
             <p className="px-1 text-[11px] font-bold text-amber-700 dark:text-amber-300">
-              Trình duyệt này chưa hỗ trợ ghi âm, bạn gõ nhanh hoặc bấm mic bàn phím nhé
+              {VOICE_UNSUPPORTED_MESSAGE}
             </p>
           )}
 
           {voice.error && !voice.listening && (
             <p className="px-1 text-[11px] font-bold text-rose-600 dark:text-rose-400">
               {voice.error}
+            </p>
+          )}
+
+          {voiceNoAmountHint && !voice.listening && !voice.error && (
+            <p className="px-1 text-[11px] font-bold text-amber-700 dark:text-amber-300">
+              Chưa thấy số tiền trong câu vừa nói — bạn thêm số tiền (VD: 35k) hoặc bấm Mic nói lại nhé.
             </p>
           )}
         </div>
@@ -266,20 +319,22 @@ export function SmartInputPanel({
           </div>
         )}
 
-        {/* Xem trước trực tiếp các khoản vừa tách */}
+        {/* Xem trước trực tiếp các khoản vừa tách (luôn chờ xác nhận, không tự lưu) */}
         {items.length === 0 ? (
           <div className="rounded-2xl border-2 border-dashed border-border bg-muted/25 px-3.5 py-5 text-center space-y-1.5">
             <p className="text-xs font-black text-foreground">
-              Gõ hoặc nói liền nhiều khoản 1 lúc — TingVí tự tách tức thì!
+              {voice.listening
+                ? "Đang nhận diện giọng nói của bạn..."
+                : "Gõ hoặc nói liền nhiều khoản 1 lúc — TingVí tự tách tức thì!"}
             </p>
             <p className="text-[11px] font-semibold text-muted-foreground">
-              Hỗ trợ: 35k, 60 nghìn, 25 cành, 2 xị, 1tr5, nhận lương...
+              Hỗ trợ: 35 ca, năm chục, hai lăm nghìn, một trăm rưỡi, 2 xị, hai triệu rưỡi...
             </p>
           </div>
         ) : (
           <div className="space-y-2">
             <p className="text-[11px] font-black text-muted-foreground">
-              Đã tách được {items.length} khoản (chạm để sửa nhanh):
+              Đã tách được {items.length} khoản — xem nhanh hoặc chạm để sửa trước khi lưu:
             </p>
             {items.map((item) => {
               const catList =

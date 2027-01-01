@@ -8,6 +8,7 @@ import {
   REWARD_SHOP_ITEMS,
 } from "@/src/lib/reward-shop";
 import { isUserPro } from "@/src/lib/subscription";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -72,7 +73,12 @@ export async function GET() {
   } catch (err) {
     console.error("[GET /api/rewards] Error:", err);
     return NextResponse.json(
-      { error: "Không thể tải Cửa hàng Điểm Ting lúc này." },
+      {
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa tải được Cửa hàng Điểm Ting lúc này, bạn thử lại nhé."
+        ),
+      },
       { status: 500 }
     );
   }

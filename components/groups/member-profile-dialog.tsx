@@ -16,6 +16,7 @@ import {
 import { cn } from "cn";
 import { getCoverThemeMeta } from "@/src/lib/avatar-presets";
 import { buildVietQRUrl } from "@/src/lib/billing-date";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import type { GamificationBadge } from "@/src/lib/gamification";
 import { getBankShortName } from "@/src/lib/presets";
 import { ProCrownBadge } from "@/components/pro/pro-badge";
@@ -118,14 +119,26 @@ export function MemberProfileDialog({
         const json = await res.json().catch(() => ({}));
         if (!active) return;
         if (!res.ok) {
-          setErrorMessage(json.error || "Không thể tải hồ sơ thành viên.");
+          console.error("[MemberProfileDialog] load error:", json);
+          setErrorMessage(
+            toFriendlyErrorMessage(
+              json?.error ?? { status: res.status },
+              "Chưa tải được hồ sơ thành viên, bạn thử lại nhé."
+            )
+          );
           return;
         }
         setProfile(json as MemberProfileDTO);
       })
-      .catch(() => {
+      .catch((err) => {
+        console.error("[MemberProfileDialog] load network error:", err);
         if (active) {
-          setErrorMessage("Lỗi kết nối máy chủ khi tải hồ sơ thành viên.");
+          setErrorMessage(
+            toFriendlyErrorMessage(
+              err,
+              "Chưa tải được hồ sơ thành viên, bạn thử lại nhé."
+            )
+          );
         }
       })
       .finally(() => {
@@ -278,7 +291,7 @@ export function MemberProfileDialog({
                       {profile.streak.current}
                     </p>
                     <p className="text-[10px] font-bold text-muted-foreground">
-                      Chuỗi hiện tại
+                      Chuỗi ngày
                     </p>
                   </div>
 

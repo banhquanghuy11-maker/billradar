@@ -6,11 +6,13 @@ import {
   ChevronRight,
   KeyRound,
   Plus,
+  RotateCw,
   Users,
 } from "lucide-react";
 import { cn } from "cn";
 import { formatVND } from "@/src/lib/billing-date";
 import { readClientCache, writeClientCache } from "@/src/lib/client-cache";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import type { GroupDTO } from "@/src/lib/groups";
 import { formatShortCompactVnd } from "@/src/lib/piggy";
 import { FREE_MAX_OWNED_GROUPS } from "@/src/lib/subscription";
@@ -45,8 +47,14 @@ export function GroupsManager() {
       const res = await fetch("/api/groups", { cache: "no-store" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        console.error("[GroupsManager] fetchGroups error:", data);
         if (!silent) {
-          setErrorMessage(data.error || "Chưa tải được danh sách nhóm.");
+          setErrorMessage(
+            toFriendlyErrorMessage(
+              data?.error ?? { status: res.status },
+              "Chưa tải được danh sách nhóm, bạn thử lại nhé."
+            )
+          );
         }
         return;
       }
@@ -65,8 +73,16 @@ export function GroupsManager() {
           : window.location.pathname;
         window.history.replaceState({}, "", nextUrl);
       }
-    } catch {
-      if (!silent) setErrorMessage("Lỗi kết nối máy chủ.");
+    } catch (err) {
+      console.error("[GroupsManager] fetchGroups network error:", err);
+      if (!silent) {
+        setErrorMessage(
+          toFriendlyErrorMessage(
+            err,
+            "Chưa tải được danh sách nhóm, bạn thử lại nhé."
+          )
+        );
+      }
     } finally {
       setLoading(false);
     }
@@ -141,8 +157,16 @@ export function GroupsManager() {
       {errorMessage && (
         <Alert variant="destructive" className="rounded-2xl border-2">
           <AlertCircle className="size-4" />
-          <AlertDescription className="text-xs font-bold">
-            {errorMessage}
+          <AlertDescription className="flex items-center justify-between gap-2 text-xs font-bold">
+            <span className="min-w-0 flex-1">{errorMessage}</span>
+            <button
+              type="button"
+              onClick={() => void fetchGroups(false)}
+              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-current/25 bg-background/80 px-2.5 text-[11px] font-black text-foreground transition-colors hover:bg-background active:scale-95 cursor-pointer"
+            >
+              <RotateCw className="size-3" />
+              <span>Thử lại</span>
+            </button>
           </AlertDescription>
         </Alert>
       )}
@@ -157,7 +181,7 @@ export function GroupsManager() {
               Chưa có nhóm chia tiền hoặc quỹ chung
             </h2>
             <p className="text-xs font-semibold text-muted-foreground">
-              Tạo nhóm phòng trọ để biết ai trả ai, hoặc cùng gia đình theo dõi Quỹ chung.
+              Tạo nhóm phòng trọ để tổng kết chia tiền rõ ràng, hoặc cùng gia đình theo dõi Quỹ chung.
             </p>
           </div>
           <div className="flex w-full max-w-xs gap-2 pt-1">

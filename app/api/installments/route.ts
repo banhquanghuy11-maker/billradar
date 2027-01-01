@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { getTodayInHoChiMinh } from "@/src/lib/billing-date";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import {
   computeNextDueDate,
   getInstallmentOverview,
@@ -58,8 +59,14 @@ export async function GET() {
       .order("next_due_date", { ascending: true });
 
     if (error) {
+      console.error("[GET /api/installments] installments query:", error);
       return NextResponse.json(
-        { error: `Không thể tải danh sách trả góp: ${error.message}` },
+        {
+          error: toFriendlyErrorMessage(
+            error,
+            "Chưa tải được danh sách trả góp, bạn thử lại nhé."
+          ),
+        },
         { status: 500 }
       );
     }
@@ -74,8 +81,14 @@ export async function GET() {
           .order("paid_at", { ascending: false })
       : { data: [], error: null };
     if (paymentsRes.error) {
+      console.error("[GET /api/installments] payments query:", paymentsRes.error);
       return NextResponse.json(
-        { error: `Không thể tải lịch sử góp: ${paymentsRes.error.message}` },
+        {
+          error: toFriendlyErrorMessage(
+            paymentsRes.error,
+            "Chưa tải được lịch sử đóng góp, bạn thử lại nhé."
+          ),
+        },
         { status: 500 }
       );
     }
@@ -130,7 +143,12 @@ export async function GET() {
   } catch (error) {
     console.error("[GET /api/installments]", error);
     return NextResponse.json(
-      { error: "Lỗi máy chủ khi tải danh sách trả góp." },
+      {
+        error: toFriendlyErrorMessage(
+          error,
+          "Chưa tải được danh sách trả góp, bạn thử lại nhé."
+        ),
+      },
       { status: 500 }
     );
   }
@@ -146,7 +164,12 @@ export async function POST(request: Request) {
     const parsed = installmentInputSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {
       return NextResponse.json(
-        { error: parsed.error.issues[0]?.message ?? "Thông tin trả góp chưa hợp lệ." },
+        {
+          error: toFriendlyErrorMessage(
+            parsed.error.issues[0]?.message,
+            "Thông tin trả góp chưa hợp lệ."
+          ),
+        },
         { status: 400 }
       );
     }
@@ -190,8 +213,14 @@ export async function POST(request: Request) {
       .single();
 
     if (error || !data) {
+      console.error("[POST /api/installments] insert error:", error);
       return NextResponse.json(
-        { error: error?.message ?? "Không thể tạo khoản trả góp." },
+        {
+          error: toFriendlyErrorMessage(
+            error,
+            "Chưa tạo được khoản trả góp, bạn thử lại nhé."
+          ),
+        },
         { status: 500 }
       );
     }
@@ -209,7 +238,12 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("[POST /api/installments]", error);
     return NextResponse.json(
-      { error: "Lỗi máy chủ khi tạo khoản trả góp." },
+      {
+        error: toFriendlyErrorMessage(
+          error,
+          "Chưa tạo được khoản trả góp, bạn thử lại nhé."
+        ),
+      },
       { status: 500 }
     );
   }

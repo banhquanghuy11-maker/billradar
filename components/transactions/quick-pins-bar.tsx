@@ -1,10 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { Loader2, Pin, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { Check, Loader2, Pin, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { cn } from "cn";
 import { formatVND } from "@/src/lib/billing-date";
 import { playCoinTing } from "@/src/lib/chibi-sound";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import { getPersonaConfig } from "@/src/lib/persona-config";
 import { formatShortCompactVnd } from "@/src/lib/piggy";
 import { EXPENSE_CATEGORIES, type TransactionDTO } from "@/src/lib/wallets";
@@ -33,6 +34,30 @@ export interface QuickPinItem {
 }
 
 const PIN_EMOJIS = ["☕", "🍜", "⛽", "🧋", "🥐", "🚌", "🛒", "🎬", "💊", "✨"];
+const TAP_COOLDOWN_MS = 600;
+const UNDO_TOAST_MS = 4500;
+
+type QuickPinToastState =
+  | {
+      kind: "undo";
+      txId: string;
+      tempId: string;
+      title: string;
+      amount: number;
+      type: "expense" | "income";
+      walletId: string | null;
+      walletName: string | null;
+    }
+  | {
+      kind: "undone";
+      message: string;
+    };
+
+function formatWalletSuffix(walletName: string | null | undefined): string {
+  const trimmed = walletName?.trim();
+  if (!trimmed) return "";
+  return /^ví\b/i.test(trimmed) ? `(${trimmed})` : `(Ví ${trimmed})`;
+}
 
 export function QuickPinsBar() {
   const { userPersona } = useUserPrefs();
@@ -49,14 +74,13 @@ export function QuickPinsBar() {
   const [savingPin, setSavingPin] = React.useState(false);
   const [pinError, setPinError] = React.useState<string | null>(null);
 
-  // Toast 5 giây kèm nút Hoàn tác (Undo)
-  const [undoToast, setUndoToast] = React.useState<{
-    txId: string | null;
-    tempId: string;
-    label: string;
-    amount: number;
-  } | null>(null);
+  // Toast 4.5 giây kèm nút Hoàn tác (Undo) + trạng thái đang hoàn tác
+  const [undoToast, setUndoToast] = React.useState<QuickPinToastState | null>(
+    null
+  );
+  const [undoing, setUndoing] = React.useState(false);
   const undoTimerRef = React.useRef<number | null>(null);
+  const cooldownTimerRef = React.useRef<number | null>(null);
 
   const loadPins = React.useCallback(async () => {
     try {
@@ -81,6 +105,7 @@ export function QuickPinsBar() {
   React.useEffect(() => {
     return () => {
       if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current);
+      if (cooldownTimerRef.current) window.clearTimeout(cooldownTimerRef.current);
     };
   }, []);
 
@@ -101,6 +126,7 @@ export function QuickPinsBar() {
   async function handleTapPin(pin: QuickPinItem) {
     if (busyKey) return;
     setBusyKey(pin.id);
+    const startedAt = Date.now();
 
     const tempId = `temp-pin-${Date.now()}`;
     const nowIso = new Date().toISOString();
@@ -124,17 +150,6 @@ export function QuickPinsBar() {
       new CustomEvent("tingvi:tx-optimistic", { detail: { tx: optimisticTx } })
     );
 
-    if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current);
-    setUndoToast({
-      txId: null,
-      tempId,
-      label: `${pin.emoji} ${pin.title}`,
-      amount: pin.amount,
-    });
-    undoTimerRef.current = window.setTimeout(() => {
-      setUndoToast(null);
-    }, 5200);
-
     try {
       const res = await fetch("/api/transactions", {
         method: "POST",
@@ -150,9 +165,16 @@ export function QuickPinsBar() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.transaction) {
+        console.error("[QuickPinsBar] Create transaction error:", json);
         window.dispatchEvent(
           new CustomEvent("tingvi:tx-rollback", {
-            detail: { tempId, error: json.error || "Chưa ghi được khoản này." },
+            detail: {
+              tempId,
+              error: toFriendlyErrorMessage(
+                json?.error ?? { status: res.status },
+                "Chưa ghi được khoản này, bạn thử lại nhé."
+              ),
+            },
           })
         );
         setUndoToast(null);
@@ -160,9 +182,26 @@ export function QuickPinsBar() {
       }
 
       const savedTx = json.transaction as TransactionDTO;
-      setUndoToast((prev) =>
-        prev && prev.tempId === tempId ? { ...prev, txId: savedTx.id } : prev
-      );
+      const walletName =
+        (json.wallet as { name?: string } | null)?.name ??
+        savedTx.wallet_name ??
+        null;
+
+      if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current);
+      setUndoToast({
+        kind: "undo",
+        txId: savedTx.id,
+        tempId,
+        title: pin.title,
+        amount: savedTx.amount,
+        type: savedTx.type,
+        walletId: savedTx.wallet_id ?? null,
+        walletName,
+      });
+      undoTimerRef.current = window.setTimeout(() => {
+        setUndoToast(null);
+      }, UNDO_TOAST_MS);
+
       if (json.coin_reward?.granted > 0) {
         notifyCoinReward(json.coin_reward);
       }
@@ -177,36 +216,93 @@ export function QuickPinsBar() {
           detail: { tempId, tx: savedTx, wallet: json.wallet ?? null },
         })
       );
-    } catch {
+    } catch (err) {
+      console.error("[QuickPinsBar] Create transaction network error:", err);
       window.dispatchEvent(
         new CustomEvent("tingvi:tx-rollback", {
-          detail: { tempId, error: "Lỗi mạng, chưa ghi được khoản vừa bấm." },
+          detail: {
+            tempId,
+            error: toFriendlyErrorMessage(
+              err,
+              "Chưa ghi được khoản vừa bấm, bạn thử lại nhé."
+            ),
+          },
         })
       );
       setUndoToast(null);
     } finally {
-      setBusyKey(null);
+      const elapsed = Date.now() - startedAt;
+      const remaining = Math.max(0, TAP_COOLDOWN_MS - elapsed);
+      if (cooldownTimerRef.current) window.clearTimeout(cooldownTimerRef.current);
+      if (remaining > 0) {
+        cooldownTimerRef.current = window.setTimeout(() => {
+          setBusyKey((curr) => (curr === pin.id ? null : curr));
+          cooldownTimerRef.current = null;
+        }, remaining);
+      } else {
+        setBusyKey((curr) => (curr === pin.id ? null : curr));
+      }
     }
   }
 
   async function handleUndo() {
-    if (!undoToast) return;
+    if (!undoToast || undoToast.kind !== "undo" || undoing) return;
     const target = undoToast;
-    setUndoToast(null);
+    setUndoing(true);
     if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current);
 
-    if (!target.txId) {
-      window.dispatchEvent(
-        new CustomEvent("tingvi:tx-rollback", { detail: { tempId: target.tempId } })
-      );
-      return;
-    }
-
     try {
-      await fetch(`/api/transactions/${target.txId}`, { method: "DELETE" });
+      const res = await fetch(`/api/transactions/${target.txId}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        console.error("[QuickPinsBar] Undo delete error:", json);
+        setUndoToast(null);
+        window.dispatchEvent(
+          new CustomEvent("tingvi:toast", {
+            detail: {
+              text: toFriendlyErrorMessage(
+                json?.error ?? { status: res.status },
+                "Chưa hoàn tác được, bạn thử xóa trong danh sách nhé."
+              ),
+            },
+          })
+        );
+        return;
+      }
+
+      window.dispatchEvent(
+        new CustomEvent("tingvi:tx-undone", {
+          detail: {
+            txId: target.txId,
+            walletId: target.walletId,
+            amount: target.amount,
+            type: target.type,
+          },
+        })
+      );
       window.dispatchEvent(new CustomEvent("tingvi:tx-changed"));
-    } catch {
-      // Bỏ qua
+
+      setUndoToast({ kind: "undone", message: "Đã hoàn tác" });
+      undoTimerRef.current = window.setTimeout(() => {
+        setUndoToast(null);
+      }, 2200);
+    } catch (err) {
+      console.error("[QuickPinsBar] Undo network error:", err);
+      setUndoToast(null);
+      window.dispatchEvent(
+        new CustomEvent("tingvi:toast", {
+          detail: {
+            text: toFriendlyErrorMessage(
+              err,
+              "Chưa hoàn tác được lúc này, bạn thử lại nhé."
+            ),
+          },
+        })
+      );
+    } finally {
+      setUndoing(false);
     }
   }
 
@@ -238,15 +334,22 @@ export function QuickPinsBar() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setPinError(json.error || "Chưa tạo được nút ghim.");
+        console.error("[QuickPinsBar] Create pin error:", json);
+        setPinError(
+          toFriendlyErrorMessage(
+            json?.error ?? { status: res.status },
+            "Chưa tạo được nút ghim, bạn thử lại nhé."
+          )
+        );
         return;
       }
       setCustomPins((prev) => [...prev, json.pin as QuickPinItem]);
       setTitle("");
       setAmountInput("");
       playCoinTing();
-    } catch {
-      setPinError("Lỗi kết nối, thử lại nhé!");
+    } catch (err) {
+      console.error("[QuickPinsBar] Create pin network error:", err);
+      setPinError(toFriendlyErrorMessage(err, "Chưa tạo được nút ghim, bạn thử lại nhé."));
     } finally {
       setSavingPin(false);
     }
@@ -315,26 +418,59 @@ export function QuickPinsBar() {
         </button>
       </div>
 
-      {/* Thanh Hoàn tác (Undo) nổi 5 giây sau khi bấm ghim */}
+      {/* Thanh Hoàn tác (Undo) nổi 4.5 giây ngay trên thanh điều hướng đáy */}
       {undoToast && (
         <div
           role="status"
-          className="fixed inset-x-3 bottom-[calc(5.2rem+env(safe-area-inset-bottom,0px))] z-[82] mx-auto flex max-w-md items-center justify-between gap-2.5 rounded-2xl border-2 border-emerald-400 bg-[#1A202B] px-3.5 py-2.5 text-white shadow-xl animate-in fade-in-0 slide-in-from-bottom-2 duration-150 md:bottom-6"
+          aria-live="polite"
+          className={cn(
+            "fixed inset-x-3 bottom-[calc(5.2rem+env(safe-area-inset-bottom,0px))] z-[82] mx-auto flex items-center justify-between gap-2.5 rounded-2xl border-2 px-3.5 py-2.5 text-white shadow-xl animate-in fade-in-0 slide-in-from-bottom-2 duration-150 md:bottom-6",
+            undoToast.kind === "undo"
+              ? "max-w-md border-emerald-400/90 bg-[#18202C] dark:border-emerald-500/80 dark:bg-[#141A26]"
+              : "w-fit max-w-xs border-emerald-400/80 bg-[#18202C] px-4 dark:bg-[#141A26]"
+          )}
         >
-          <p className="truncate text-xs font-extrabold">
-            Đã ghi {undoToast.label} ·{" "}
-            <span className="text-rose-300 tabular-nums">
-              -{formatVND(undoToast.amount)}
-            </span>
-          </p>
-          <button
-            type="button"
-            onClick={() => void handleUndo()}
-            className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-xl border-2 border-amber-400 border-b-3 border-b-amber-500 bg-amber-300 px-2.5 py-1 text-xs font-black text-amber-950 active:border-b-0 active:translate-y-0.5 cursor-pointer"
-          >
-            <RotateCcw className="size-3.5" />
-            Hoàn tác
-          </button>
+          {undoToast.kind === "undo" ? (
+            <>
+              <p className="min-w-0 flex-1 text-xs font-extrabold leading-snug line-clamp-2">
+                Đã ghi {undoToast.title} ·{" "}
+                <span
+                  className={cn(
+                    "tabular-nums whitespace-nowrap",
+                    undoToast.type === "income"
+                      ? "text-emerald-300"
+                      : "text-rose-300"
+                  )}
+                >
+                  {undoToast.type === "income" ? "+" : "-"}
+                  {formatVND(undoToast.amount)}
+                </span>
+                {formatWalletSuffix(undoToast.walletName) && (
+                  <span className="ml-1 font-bold text-slate-300">
+                    {formatWalletSuffix(undoToast.walletName)}
+                  </span>
+                )}
+              </p>
+              <button
+                type="button"
+                disabled={undoing}
+                onClick={() => void handleUndo()}
+                className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-xl border border-amber-300/90 bg-amber-300 px-2.5 py-1 text-xs font-black text-amber-950 shadow-xs transition-transform hover:bg-amber-200 active:scale-95 disabled:opacity-60 cursor-pointer"
+              >
+                {undoing ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <RotateCcw className="size-3.5" />
+                )}
+                <span>Hoàn tác</span>
+              </button>
+            </>
+          ) : (
+            <p className="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-300">
+              <Check className="size-3.5 shrink-0" />
+              <span>{undoToast.message}</span>
+            </p>
+          )}
         </div>
       )}
 

@@ -14,8 +14,12 @@ import {
   Zap,
 } from "lucide-react";
 import { cn } from "cn";
-import { useVoiceInput } from "@/src/hooks/use-voice-input";
+import {
+  useVoiceInput,
+  VOICE_UNSUPPORTED_MESSAGE,
+} from "@/src/hooks/use-voice-input";
 import { formatVND } from "@/src/lib/billing-date";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import { getPersonaConfig } from "@/src/lib/persona-config";
 import { parseQuickTransaction } from "@/src/lib/tx-quick-parse";
 import {
@@ -95,22 +99,37 @@ export function QuickAddSheet({
   const [inputMode, setInputMode] = React.useState<"smart" | "manual">("smart");
   const [saving, setSaving] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+  const [voiceFallbackHint, setVoiceFallbackHint] = React.useState(false);
 
   const manualTypeRef = React.useRef(false);
   const manualCategoryRef = React.useRef(false);
 
   const voice = useVoiceInput({
-    onTranscript: (text) => {
-      handleQuickInputChange(text);
+    onTranscript: (text, isFinal) => {
+      setVoiceFallbackHint(false);
+      setErrorMessage(null);
+      if (isFinal) {
+        handleQuickInputChange(text);
+      } else {
+        setQuickInput(text);
+      }
     },
   });
 
+  const {
+    listening: voiceListening,
+    stopListening: stopVoiceListening,
+    clearError: clearVoiceError,
+  } = voice;
+
   // Dừng ghi âm nếu đóng sheet
   React.useEffect(() => {
-    if (!open && voice.listening) {
-      voice.stopListening();
+    if (!open) {
+      if (voiceListening) stopVoiceListening();
+      clearVoiceError();
+      setVoiceFallbackHint(false);
     }
-  }, [open, voice]);
+  }, [open, voiceListening, stopVoiceListening, clearVoiceError]);
 
   React.useEffect(() => {
     if (externalWallets && externalWallets.length > 0) {
@@ -271,7 +290,13 @@ export function QuickAddSheet({
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.transaction) {
-        setErrorMessage(json.error || "Chưa nhân bản được giao dịch.");
+        console.error("[QuickAddSheet] duplicate error:", json);
+        setErrorMessage(
+          toFriendlyErrorMessage(
+            json?.error ?? { status: res.status },
+            "Chưa nhân bản được giao dịch, bạn thử lại nhé."
+          )
+        );
         return;
       }
       triggerSparkleBurst();
@@ -279,8 +304,11 @@ export function QuickAddSheet({
       onOpenChange(false);
       onSaved?.(json.transaction as TransactionDTO);
       window.dispatchEvent(new CustomEvent("tingvi:tx-changed"));
-    } catch {
-      setErrorMessage("Lỗi kết nối, thử lại nhé!");
+    } catch (err) {
+      console.error("[QuickAddSheet] duplicate network error:", err);
+      setErrorMessage(
+        toFriendlyErrorMessage(err, "Chưa nhân bản được giao dịch, bạn thử lại nhé.")
+      );
     } finally {
       setSaving(false);
     }
@@ -295,13 +323,22 @@ export function QuickAddSheet({
       });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
-        setErrorMessage(json.error || "Chưa xóa được giao dịch.");
+        console.error("[QuickAddSheet] delete error:", json);
+        setErrorMessage(
+          toFriendlyErrorMessage(
+            json?.error ?? { status: res.status },
+            "Chưa xóa được giao dịch, bạn thử lại nhé."
+          )
+        );
         return;
       }
       onOpenChange(false);
       window.dispatchEvent(new CustomEvent("tingvi:tx-changed"));
-    } catch {
-      setErrorMessage("Lỗi kết nối khi xóa giao dịch.");
+    } catch (err) {
+      console.error("[QuickAddSheet] delete network error:", err);
+      setErrorMessage(
+        toFriendlyErrorMessage(err, "Chưa xóa được giao dịch, bạn thử lại nhé.")
+      );
     } finally {
       setSaving(false);
     }
@@ -342,7 +379,13 @@ export function QuickAddSheet({
         });
         const json = await res.json().catch(() => ({}));
         if (!res.ok) {
-          setErrorMessage(json.error || "Không thể sửa giao dịch.");
+          console.error("[QuickAddSheet] patch error:", json);
+          setErrorMessage(
+            toFriendlyErrorMessage(
+              json?.error ?? { status: res.status },
+              "Chưa sửa được giao dịch, bạn thử lại nhé."
+            )
+          );
           return;
         }
         const updatedTx: TransactionDTO = {
@@ -362,8 +405,11 @@ export function QuickAddSheet({
         window.dispatchEvent(
           new CustomEvent("tingvi:tx-changed", { detail: { tx: updatedTx } })
         );
-      } catch {
-        setErrorMessage("Lỗi kết nối, thử lại nhé!");
+      } catch (err) {
+        console.error("[QuickAddSheet] patch network error:", err);
+        setErrorMessage(
+          toFriendlyErrorMessage(err, "Chưa sửa được giao dịch, bạn thử lại nhé.")
+        );
       } finally {
         setSaving(false);
       }
@@ -412,11 +458,15 @@ export function QuickAddSheet({
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.transaction) {
+        console.error("[QuickAddSheet] create error:", json);
         window.dispatchEvent(
           new CustomEvent("tingvi:tx-rollback", {
             detail: {
               tempId,
-              error: json.error || "Không lưu được khoản vừa ghi.",
+              error: toFriendlyErrorMessage(
+                json?.error ?? { status: res.status },
+                "Chưa lưu được khoản vừa ghi, bạn thử lại nhé."
+              ),
             },
           })
         );
@@ -439,12 +489,16 @@ export function QuickAddSheet({
           detail: { tempId, tx: savedTx, wallet: json.wallet ?? null },
         })
       );
-    } catch {
+    } catch (err) {
+      console.error("[QuickAddSheet] create network error:", err);
       window.dispatchEvent(
         new CustomEvent("tingvi:tx-rollback", {
           detail: {
             tempId,
-            error: "Mất kết nối mạng, chưa lưu được khoản vừa ghi.",
+            error: toFriendlyErrorMessage(
+              err,
+              "Chưa lưu được khoản vừa ghi, bạn thử lại nhé."
+            ),
           },
         })
       );
@@ -570,36 +624,59 @@ export function QuickAddSheet({
                     />
                   </div>
 
-                  {voice.supported && (
-                    <button
-                      type="button"
-                      onClick={voice.toggleListening}
-                      aria-label={
-                        voice.listening
-                          ? "Dừng nghe giọng nói"
-                          : "Nói để ghi chi tiêu"
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!voice.supported) {
+                        setVoiceFallbackHint(true);
+                        return;
                       }
-                      title="Nói là ghi"
-                      className={cn(
-                        "relative inline-flex size-11 shrink-0 items-center justify-center rounded-2xl border-2 border-b-4 transition-all active:border-b-0 active:translate-y-[3px] cursor-pointer",
-                        voice.listening
-                          ? "border-rose-600 border-b-rose-700 bg-rose-500 text-white animate-pulse ring-4 ring-rose-300/50"
-                          : "border-rose-200 border-b-rose-300 bg-[#FFE4EC] text-rose-600 hover:bg-[#FFD6E3] dark:border-rose-800 dark:border-b-rose-950 dark:bg-rose-950/60 dark:text-rose-300"
-                      )}
-                    >
-                      {voice.listening ? (
-                        <Square className="size-4 fill-current" />
-                      ) : (
-                        <Mic className="size-5" />
-                      )}
-                    </button>
-                  )}
+                      setVoiceFallbackHint(false);
+                      voice.toggleListening();
+                    }}
+                    aria-label={
+                      voice.listening
+                        ? "Dừng nghe giọng nói"
+                        : "Nói để ghi chi tiêu"
+                    }
+                    title="Nói là ghi"
+                    className={cn(
+                      "relative inline-flex size-11 shrink-0 items-center justify-center rounded-2xl border-2 border-b-4 transition-all active:border-b-0 active:translate-y-[3px] cursor-pointer",
+                      voice.listening
+                        ? "border-rose-600 border-b-rose-700 bg-rose-500 text-white animate-pulse ring-4 ring-rose-300/50"
+                        : "border-rose-200 border-b-rose-300 bg-[#FFE4EC] text-rose-600 hover:bg-[#FFD6E3] dark:border-rose-800 dark:border-b-rose-950 dark:bg-rose-950/60 dark:text-rose-300"
+                    )}
+                  >
+                    {voice.listening ? (
+                      <Square className="size-4 fill-current" />
+                    ) : (
+                      <Mic className="size-5" />
+                    )}
+                  </button>
                 </div>
 
                 {voice.listening && (
-                  <p className="flex items-center gap-1.5 px-1 text-xs font-extrabold text-rose-600 dark:text-rose-300">
-                    <span className="size-2 rounded-full bg-rose-500 animate-ping" />
-                    <span>Đang nghe... VD: &ldquo;trà sữa 35 nghìn&rdquo;</span>
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="flex items-center gap-2 rounded-xl border border-rose-200/80 bg-rose-50/75 px-2.5 py-1.5 text-xs font-extrabold text-rose-700 dark:border-rose-900/70 dark:bg-rose-950/40 dark:text-rose-200"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="flex h-3.5 items-end gap-0.5 shrink-0"
+                    >
+                      <span className="w-0.5 h-2 rounded-full bg-rose-500 animate-pulse" />
+                      <span className="w-0.5 h-3.5 rounded-full bg-rose-500 animate-pulse [animation-delay:120ms]" />
+                      <span className="w-0.5 h-2.5 rounded-full bg-rose-500 animate-pulse [animation-delay:240ms]" />
+                      <span className="w-0.5 h-3 rounded-full bg-rose-500 animate-pulse [animation-delay:360ms]" />
+                    </span>
+                    <span className="truncate">Đang nghe... (VD: Cơm 35k)</span>
+                  </div>
+                )}
+
+                {voiceFallbackHint && (
+                  <p className="px-1 text-[11px] font-bold text-amber-700 dark:text-amber-300">
+                    {VOICE_UNSUPPORTED_MESSAGE}
                   </p>
                 )}
 

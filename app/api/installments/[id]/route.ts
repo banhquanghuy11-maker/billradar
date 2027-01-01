@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { getTodayInHoChiMinh } from "@/src/lib/billing-date";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import { computeNextDueDate, getInstallmentOverview } from "@/src/lib/installments";
 import { isoDateSchema, uuidSchema } from "@/src/lib/validators";
 
@@ -40,7 +41,12 @@ export async function PATCH(request: Request, context: RouteContext) {
     const parsed = patchSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {
       return NextResponse.json(
-        { error: parsed.error.issues[0]?.message ?? "Thông tin cập nhật chưa hợp lệ." },
+        {
+          error: toFriendlyErrorMessage(
+            parsed.error.issues[0]?.message,
+            "Thông tin cập nhật chưa hợp lệ."
+          ),
+        },
         { status: 400 }
       );
     }
@@ -56,7 +62,16 @@ export async function PATCH(request: Request, context: RouteContext) {
       .eq("user_id", user.id)
       .maybeSingle();
     if (readError) {
-      return NextResponse.json({ error: readError.message }, { status: 500 });
+      console.error("[PATCH /api/installments/[id]] read error:", readError);
+      return NextResponse.json(
+        {
+          error: toFriendlyErrorMessage(
+            readError,
+            "Chưa tải được thông tin khoản góp, bạn thử lại nhé."
+          ),
+        },
+        { status: 500 }
+      );
     }
     if (!current) {
       return NextResponse.json({ error: "Không tìm thấy khoản góp." }, { status: 404 });
@@ -108,8 +123,14 @@ export async function PATCH(request: Request, context: RouteContext) {
       .select("*")
       .single();
     if (error || !data) {
+      console.error("[PATCH /api/installments/[id]] update error:", error);
       return NextResponse.json(
-        { error: error?.message ?? "Không thể cập nhật khoản góp." },
+        {
+          error: toFriendlyErrorMessage(
+            error,
+            "Chưa cập nhật được khoản góp, bạn thử lại nhé."
+          ),
+        },
         { status: 500 }
       );
     }
@@ -119,7 +140,12 @@ export async function PATCH(request: Request, context: RouteContext) {
   } catch (error) {
     console.error("[PATCH /api/installments/[id]]", error);
     return NextResponse.json(
-      { error: "Lỗi máy chủ khi cập nhật khoản góp." },
+      {
+        error: toFriendlyErrorMessage(
+          error,
+          "Chưa cập nhật được khoản góp, bạn thử lại nhé."
+        ),
+      },
       { status: 500 }
     );
   }
@@ -147,7 +173,16 @@ export async function DELETE(_request: Request, context: RouteContext) {
       .select("id")
       .maybeSingle();
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      console.error("[DELETE /api/installments/[id]] delete error:", error);
+      return NextResponse.json(
+        {
+          error: toFriendlyErrorMessage(
+            error,
+            "Chưa xóa được khoản góp, bạn thử lại nhé."
+          ),
+        },
+        { status: 500 }
+      );
     }
     if (!data) {
       return NextResponse.json({ error: "Không tìm thấy khoản góp." }, { status: 404 });
@@ -156,7 +191,12 @@ export async function DELETE(_request: Request, context: RouteContext) {
   } catch (error) {
     console.error("[DELETE /api/installments/[id]]", error);
     return NextResponse.json(
-      { error: "Lỗi máy chủ khi xóa khoản góp." },
+      {
+        error: toFriendlyErrorMessage(
+          error,
+          "Chưa xóa được khoản góp, bạn thử lại nhé."
+        ),
+      },
       { status: 500 }
     );
   }

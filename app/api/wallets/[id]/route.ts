@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formatWalletRow } from "@/lib/wallets/server";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import { uuidSchema } from "@/src/lib/validators";
 import type { Database } from "@/types/database";
 
@@ -61,7 +62,12 @@ export async function PATCH(
     const parsed = updateWalletSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || "Dữ liệu cập nhật chưa hợp lệ." },
+        {
+          error: toFriendlyErrorMessage(
+            parsed.error.issues[0]?.message,
+            "Dữ liệu cập nhật chưa hợp lệ."
+          ),
+        },
         { status: 400 }
       );
     }
@@ -99,8 +105,14 @@ export async function PATCH(
       .maybeSingle();
 
     if (error) {
+      console.error("[PATCH /api/wallets/[id]] update error:", error);
       return NextResponse.json(
-        { error: `Không thể sửa ví: ${error.message}` },
+        {
+          error: toFriendlyErrorMessage(
+            error,
+            "Chưa cập nhật được ví, bạn thử lại nhé."
+          ),
+        },
         { status: 500 }
       );
     }
@@ -115,7 +127,12 @@ export async function PATCH(
   } catch (err) {
     console.error("[PATCH /api/wallets/[id]] Error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Lỗi khi cập nhật ví." },
+      {
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa cập nhật được ví, bạn thử lại nhé."
+        ),
+      },
       { status: 500 }
     );
   }
@@ -191,8 +208,14 @@ export async function DELETE(
       .eq("user_id", user.id);
 
     if (deleteErr) {
+      console.error("[DELETE /api/wallets/[id]] delete error:", deleteErr);
       return NextResponse.json(
-        { error: `Không thể xóa ví: ${deleteErr.message}` },
+        {
+          error: toFriendlyErrorMessage(
+            deleteErr,
+            "Chưa xóa được ví, bạn thử lại nhé."
+          ),
+        },
         { status: 500 }
       );
     }
@@ -214,7 +237,12 @@ export async function DELETE(
   } catch (err) {
     console.error("[DELETE /api/wallets/[id]] Error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Lỗi khi xóa ví." },
+      {
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa xóa được ví, bạn thử lại nhé."
+        ),
+      },
       { status: 500 }
     );
   }

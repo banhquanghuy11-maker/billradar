@@ -9,6 +9,7 @@ import {
   resolvePublicMemberProfiles,
 } from "@/lib/groups/server";
 import { formatShortCompactVnd } from "@/src/lib/piggy";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import { uuidSchema } from "@/src/lib/validators";
 
 export const runtime = "nodejs";
@@ -96,8 +97,14 @@ export async function PATCH(
       .maybeSingle();
 
     if (updateErr || !updated) {
+      console.error("[PATCH /api/groups/[id]/settlements/[settlementId]] update error:", updateErr);
       return NextResponse.json(
-        { error: updateErr?.message || "Chưa thể cập nhật xác nhận." },
+        {
+          error: toFriendlyErrorMessage(
+            updateErr,
+            "Chưa cập nhật được xác nhận, bạn thử lại nhé."
+          ),
+        },
         { status: 500 }
       );
     }
@@ -145,7 +152,12 @@ export async function PATCH(
   } catch (err) {
     console.error("[PATCH /api/groups/[id]/settlements/[settlementId]] Error:", err);
     return NextResponse.json(
-      { error: "Lỗi máy chủ khi xác nhận khoản tất toán." },
+      {
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa xác nhận được khoản tất toán, bạn thử lại nhé."
+        ),
+      },
       { status: 500 }
     );
   }

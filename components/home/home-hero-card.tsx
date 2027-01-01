@@ -10,6 +10,7 @@ import {
 } from "@/src/lib/billing-date";
 import {
   calculateWalletDynamicAllowance,
+  formatCycleRemainingLabel,
   getCycleWindow,
   sumUpcomingCycleBills,
 } from "@/src/lib/finance-forecast";
@@ -157,6 +158,10 @@ export function HomeHeroCard({
         : fixedAllowance.mood;
 
   const todayKey = React.useMemo(() => getTodayInHoChiMinh(), []);
+  const fixedMonthWindow = React.useMemo(
+    () => getCycleWindow("monthly", 1, todayKey),
+    [todayKey]
+  );
   const { todayTxCount, todayExpense } = React.useMemo(() => {
     let count = 0;
     let spent = 0;
@@ -214,8 +219,8 @@ export function HomeHeroCard({
       <button
         type="button"
         onClick={openWardrobe}
-        aria-label="Mở Phòng thay đồ"
-        title="Mở Phòng thay đồ"
+        aria-label="Mở Tủ đồ"
+        title="Mở Tủ đồ"
         className="flex size-12 shrink-0 items-center justify-center rounded-2xl border-2 border-white/80 bg-card/90 shadow-xs transition-transform active:scale-90 cursor-pointer dark:border-border"
       >
         <ChibiAvatar
@@ -237,11 +242,11 @@ export function HomeHeroCard({
           onClick={onOpenReconcile}
           className="min-w-0 flex-1 truncate text-left text-[11px] font-extrabold text-amber-800 hover:underline dark:text-amber-300 cursor-pointer"
         >
-          Lâu rồi chưa ghi · Sửa tiền thật trong 3 giây?
+          Lâu rồi chưa ghi · Cập nhật số dư trong 3 giây?
         </button>
       ) : (
         <span className="truncate text-[11px] font-bold text-muted-foreground tabular-nums">
-          Tiền đang có: {hideAmounts ? "••••••" : formatShortCompactVnd(totalWalletBalance)}
+          Tổng số dư: {hideAmounts ? "••••••" : formatShortCompactVnd(totalWalletBalance)}
         </span>
       )}
       <button
@@ -250,7 +255,7 @@ export function HomeHeroCard({
         className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-border bg-card/90 px-2.5 text-[11px] font-extrabold text-foreground transition-colors hover:border-emerald-300 active:scale-95 cursor-pointer"
       >
         <Scale className="size-3 text-emerald-600 dark:text-emerald-400" />
-        <span>Sửa tiền thật</span>
+        <span>Sửa số dư</span>
       </button>
     </div>
   ) : null;
@@ -286,6 +291,16 @@ export function HomeHeroCard({
           ? "bg-amber-400"
           : "bg-emerald-500";
 
+    const remainingLabel = isDynamic
+      ? formatCycleRemainingLabel({
+          remainingDays: dynamicAllowance.remainingDays,
+          cycleEndISO: dynamicAllowance.cycleEndISO,
+        })
+      : formatCycleRemainingLabel({
+          remainingDays: fixedAllowance.daysRemaining,
+          cycleEndISO: fixedMonthWindow.cycleEndISO,
+        });
+
     return (
       <section
         className={cn(
@@ -295,14 +310,14 @@ export function HomeHeroCard({
       >
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="text-xs font-extrabold text-muted-foreground">
-              Hôm nay được tiêu
-              <span className="ml-1.5 rounded-full bg-background/80 px-2 py-0.5 text-[10px] font-black text-foreground">
-                {isDynamic
-                  ? `Còn ${dynamicAllowance.remainingDays} ngày`
-                  : `Còn ${fixedAllowance.daysRemaining} ngày`}
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+              <p className="text-xs font-extrabold text-muted-foreground">
+                Hôm nay được tiêu
+              </p>
+              <span className="inline-flex items-center rounded-full border border-border/60 bg-background/85 px-2 py-0.5 text-[10px] font-bold text-foreground/85 whitespace-nowrap">
+                {remainingLabel}
               </span>
-            </p>
+            </div>
             <p
               className={cn(
                 "mt-1 text-3xl sm:text-4xl font-black tracking-tight tabular-nums",
@@ -337,7 +352,7 @@ export function HomeHeroCard({
           </div>
           <div>
             <span className="font-bold text-muted-foreground">
-              Tiền sắp phải đóng:{" "}
+              Sắp đến hạn:{" "}
             </span>
             <strong className="font-black text-foreground tabular-nums">
               {hideAmounts
@@ -370,7 +385,7 @@ export function HomeHeroCard({
         <div className="flex items-start justify-between gap-2">
           <div>
             <p className="text-xs font-extrabold text-muted-foreground">
-              Số dư thực có trong các ví
+              Tổng số dư
             </p>
             <p className="mt-0.5 text-2xl sm:text-3xl font-black tracking-tight text-foreground tabular-nums">
               {hideAmounts ? (
@@ -415,11 +430,11 @@ export function HomeHeroCard({
 
     const groupStatusText = hasSplitGroup && totalNetSplit !== 0
       ? totalNetSplit > 0
-        ? `Cần thu lại: +${formatShortCompactVnd(totalNetSplit)}`
-        : `Cần trả nhóm: -${formatShortCompactVnd(Math.abs(totalNetSplit))}`
+        ? `Cần thu: +${formatShortCompactVnd(totalNetSplit)}`
+        : `Cần trả: -${formatShortCompactVnd(Math.abs(totalNetSplit))}`
       : hasFundGroup
         ? `Quỹ chung còn: ${formatShortCompactVnd(totalFundBalance)}`
-        : `Ví hiện có: ${formatShortCompactVnd(totalWalletBalance)}`;
+        : `Tổng số dư: ${formatShortCompactVnd(totalWalletBalance)}`;
 
     return (
       <section
@@ -431,7 +446,7 @@ export function HomeHeroCard({
         <div className="flex items-start justify-between gap-2">
           <div>
             <p className="text-xs font-extrabold text-muted-foreground">
-              Hóa đơn sắp tới ({upcomingBillsCount} khoản)
+              Sắp đến hạn ({upcomingBillsCount} khoản)
             </p>
             <p className="mt-0.5 text-3xl font-black tracking-tight text-foreground tabular-nums">
               {hideAmounts
@@ -537,7 +552,7 @@ export function HomeHeroCard({
         </div>
       ) : (
         <p className="text-xs font-bold text-muted-foreground">
-          Chưa có khoản chi nào tháng này — chạm nút + để ghi gọn nhé!
+          Chưa có giao dịch tháng này — chạm nút + để ghi gọn nhé!
         </p>
       )}
       {reconcileFooter}

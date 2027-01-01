@@ -410,6 +410,23 @@ export function CalendarView() {
   const selectedDayTx = txByDate.get(selectedDate)?.list ?? [];
   const selectedDayExpense = txByDate.get(selectedDate)?.expense ?? 0;
   const selectedDayIncome = txByDate.get(selectedDate)?.income ?? 0;
+  const hasOverdueOnCalendar = React.useMemo(
+    () =>
+      items.some((item) => item.status === "active" && item.days_left < 0) ||
+      installments.some(
+        (installment) =>
+          installment.status === "active" &&
+          Boolean(installment.next_due_date) &&
+          calculateDaysLeft(installment.next_due_date!, todayISO) < 0
+      ) ||
+      debts.some(
+        (debt) =>
+          !debt.is_settled &&
+          Boolean(debt.due_date) &&
+          calculateDaysLeft(debt.due_date!, todayISO) < 0
+      ),
+    [items, installments, debts, todayISO]
+  );
 
   return (
     <div className="space-y-4">
@@ -440,7 +457,7 @@ export function CalendarView() {
           <div className="min-w-0 space-y-0.5">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-sm font-black text-foreground">
-                Đồng bộ Lịch điện thoại
+                Đồng bộ Lịch
               </span>
               <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-black text-sky-700 dark:bg-sky-950/70 dark:text-sky-300">
                 iPhone &amp; Android
@@ -449,8 +466,8 @@ export function CalendarView() {
             </div>
             <p className="truncate text-xs font-semibold text-muted-foreground">
               {isPro
-                ? "Đăng ký lịch 1 chạm — tự cập nhật & nhắc trên điện thoại"
-                : `Đưa lịch hóa đơn vào iPhone & Android — chỉ từ ${getLowestProPriceShortLabel()}`}
+                ? "Đăng ký lịch 1 chạm — tự nhắc để không quá hạn"
+                : `Đồng bộ lịch hóa đơn vào iPhone & Android — chỉ từ ${getLowestProPriceShortLabel()}`}
             </p>
           </div>
         </div>
@@ -522,9 +539,16 @@ export function CalendarView() {
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <CardTitle className="text-base">
-                  Tháng {viewMonth}/{viewYear}
-                </CardTitle>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <CardTitle className="text-base">
+                    Tháng {viewMonth}/{viewYear}
+                  </CardTitle>
+                  {!loading && !hasOverdueOnCalendar && (
+                    <span className="rounded-full bg-[#E8FBF3] px-2 py-0.5 text-[10px] font-black text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">
+                      Không quá hạn
+                    </span>
+                  )}
+                </div>
                 <CardDescription className="text-xs">
                   Dự kiến đóng trong tháng (phần bạn):{" "}
                   <strong className="text-foreground">
@@ -741,7 +765,7 @@ export function CalendarView() {
                   selectedDayInstallments.length > 0 ||
                   selectedDayDebts.length > 0
                     ? `${selectedDayTx.length} giao dịch · ${selectedDayItems.length} hóa đơn · ${selectedDayInstallments.length} trả góp · ${selectedDayDebts.length} khoản nợ`
-                    : "Chưa có giao dịch hay hóa đơn trong ngày này."}
+                    : "Chưa có giao dịch"}
                 </CardDescription>
               </div>
               <Button
@@ -819,7 +843,9 @@ export function CalendarView() {
                             </span>
                             <div className="min-w-0">
                               <p className="truncate text-xs font-black text-foreground">
-                                {tx.note?.trim() || cat.label}
+                                {tx.note === "Sửa tiền thật"
+                                  ? "Điều chỉnh số dư"
+                                  : tx.note?.trim() || cat.label}
                               </p>
                               <p className="truncate text-[10px] font-bold text-muted-foreground">
                                 {cat.label}
@@ -982,7 +1008,7 @@ export function CalendarView() {
                             {debt.person_name}
                           </p>
                           <p className="truncate text-[11px] text-muted-foreground">
-                            {debt.direction === "lent" ? "Thu nợ" : "Trả nợ"}
+                            {debt.direction === "lent" ? "Cần thu" : "Cần trả"}
                             {debt.note ? ` · ${debt.note}` : ""}
                           </p>
                         </div>

@@ -1,20 +1,23 @@
+/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import * as React from "react";
+import { createAvatar } from "@dicebear/core";
+import { adventurer } from "@dicebear/collection";
 import {
   AlertCircle,
-  Crown,
   Glasses,
-  Lock,
   Loader2,
+  Lock,
   Palette,
   Save,
   Scissors,
-  Shirt,
-  Shuffle,
+  Smile,
+  Sparkles,
 } from "lucide-react";
 import { cn } from "cn";
 import { ChibiAvatar } from "@/components/avatar/chibi-avatar";
+import { usePro } from "@/components/pro/pro-context";
 import { TingPointBadge } from "@/components/rewards/ting-coin-badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -26,25 +29,29 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  CHIBI_ACCESSORIES,
+  buildAdventurerOptions,
+  CHIBI_BG_COLORS,
+  CHIBI_EARRINGS,
+  CHIBI_EXPRESSION_PRESETS,
+  CHIBI_EYES,
+  CHIBI_FEATURES,
   CHIBI_GENDERS,
+  CHIBI_GLASSES,
   CHIBI_HAIR_COLORS,
   CHIBI_HAIR_STYLES,
-  CHIBI_HATS,
-  CHIBI_MOODS,
-  CHIBI_OUTFITS,
-  CHIBI_SKIN_TONES,
+  CHIBI_MOUTHS,
+  CHIBI_SKIN_COLORS,
   DEFAULT_CHIBI_AVATAR_CONFIG,
   getLockedAvatarItem,
   normalizeChibiAvatarConfig,
   randomFreeChibiConfig,
   type ChibiAvatarConfig,
-  type ChibiMood,
+  type ChibiGender,
 } from "@/src/lib/chibi-avatar-config";
 import { playCoinTing } from "@/src/lib/chibi-sound";
-import { usePro } from "@/components/pro/pro-context";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 
-type WardrobeTab = "hair" | "outfit" | "hat" | "accessory" | "skin";
+type WardrobeTab = "hair" | "expression" | "accessory" | "skin" | "background";
 
 interface WardrobeDialogProps {
   open: boolean;
@@ -65,11 +72,35 @@ const TABS: Array<{
   Icon: typeof Scissors;
 }> = [
   { id: "hair", label: "Tóc", Icon: Scissors },
-  { id: "outfit", label: "Quần áo", Icon: Shirt },
-  { id: "hat", label: "Mũ", Icon: Crown },
+  { id: "expression", label: "Biểu cảm", Icon: Smile },
   { id: "accessory", label: "Phụ kiện", Icon: Glasses },
-  { id: "skin", label: "Da", Icon: Palette },
+  { id: "skin", label: "Màu da", Icon: Palette },
+  { id: "background", label: "Nền", Icon: Sparkles },
 ];
+
+function MiniAvatarThumb({
+  config,
+  alt,
+  className,
+}: {
+  config: ChibiAvatarConfig;
+  alt: string;
+  className?: string;
+}) {
+  const uri = React.useMemo(
+    () =>
+      createAvatar(adventurer, buildAdventurerOptions(config, "auto")).toDataUri(),
+    [config]
+  );
+  return (
+    <img
+      src={uri}
+      alt={alt}
+      draggable={false}
+      className={cn("size-11 rounded-full object-cover", className)}
+    />
+  );
+}
 
 export function WardrobeDialog({
   open,
@@ -81,7 +112,10 @@ export function WardrobeDialog({
 }: WardrobeDialogProps) {
   const { isPro } = usePro();
   const [draft, setDraft] = React.useState<ChibiAvatarConfig>(
-    avatarConfig ?? DEFAULT_CHIBI_AVATAR_CONFIG
+    normalizeChibiAvatarConfig(avatarConfig ?? DEFAULT_CHIBI_AVATAR_CONFIG)
+  );
+  const [hairGroup, setHairGroup] = React.useState<ChibiGender>(
+    draft.gender
   );
   const [tab, setTab] = React.useState<WardrobeTab>("hair");
   const [unlocked, setUnlocked] = React.useState(unlockedAvatarItems);
@@ -92,6 +126,7 @@ export function WardrobeDialog({
   const [unlocking, setUnlocking] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [saved, setSaved] = React.useState(false);
+
   const latestState = React.useRef({
     avatarConfig,
     unlockedAvatarItems,
@@ -100,13 +135,18 @@ export function WardrobeDialog({
   const syncStateRef = React.useRef(syncAvatarState);
   latestState.current = { avatarConfig, unlockedAvatarItems, tingCoins };
   syncStateRef.current = syncAvatarState;
+
   const proAccess = isPro || serverIsPro;
   const lockedItem = getLockedAvatarItem(draft, unlocked, proAccess);
 
   React.useEffect(() => {
     if (!open) return;
     let active = true;
-    setDraft(latestState.current.avatarConfig);
+    const initialConfig = normalizeChibiAvatarConfig(
+      latestState.current.avatarConfig
+    );
+    setDraft(initialConfig);
+    setHairGroup(initialConfig.gender);
     setUnlocked(latestState.current.unlockedAvatarItems);
     setCoins(latestState.current.tingCoins);
     setError(null);
@@ -117,7 +157,12 @@ export function WardrobeDialog({
         const res = await fetch("/api/profile/avatar", { cache: "no-store" });
         const json = await res.json().catch(() => ({}));
         if (!res.ok) {
-          throw new Error(json.error || "Không tải được tủ đồ.");
+          throw new Error(
+            toFriendlyErrorMessage(
+              json?.error ?? { status: res.status },
+              "Chưa tải được Tủ đồ, bạn thử lại nhé."
+            )
+          );
         }
         if (!active) return;
         const config = normalizeChibiAvatarConfig(json.avatar_config);
@@ -128,6 +173,7 @@ export function WardrobeDialog({
           : [];
         const nextCoins = Math.max(0, Number(json.ting_coins ?? 0));
         setDraft(config);
+        setHairGroup(config.gender);
         setUnlocked(nextUnlocked);
         setCoins(nextCoins);
         setServerIsPro(Boolean(json.is_pro));
@@ -139,9 +185,10 @@ export function WardrobeDialog({
       } catch (loadError) {
         if (active) {
           setError(
-            loadError instanceof Error
-              ? loadError.message
-              : "Không tải được tủ đồ."
+            toFriendlyErrorMessage(
+              loadError,
+              "Chưa tải được Tủ đồ, bạn thử lại nhé."
+            )
           );
         }
       } finally {
@@ -159,6 +206,18 @@ export function WardrobeDialog({
     setError(null);
   }
 
+  function handleGenderSwitch(gender: ChibiGender) {
+    setHairGroup(gender);
+    const defaultHair = gender === "boy" ? "short04" : "long04";
+    updateDraft({ gender, hair: defaultHair });
+  }
+
+  function handleRandomize() {
+    const next = randomFreeChibiConfig();
+    setHairGroup(next.gender);
+    updateDraft(next);
+  }
+
   async function handleUnlock() {
     if (!lockedItem) return;
     setUnlocking(true);
@@ -170,7 +229,14 @@ export function WardrobeDialog({
         body: JSON.stringify({ action: "unlock", item_id: lockedItem.id }),
       });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || "Chưa mở khóa được món này.");
+      if (!res.ok) {
+        throw new Error(
+          toFriendlyErrorMessage(
+            json?.error ?? { status: res.status },
+            "Chưa mở khóa được món này."
+          )
+        );
+      }
       const nextUnlocked = Array.isArray(json.unlocked_avatar_items)
         ? json.unlocked_avatar_items.filter(
             (item: unknown): item is string => typeof item === "string"
@@ -187,9 +253,7 @@ export function WardrobeDialog({
       window.dispatchEvent(new CustomEvent("tingvi:data-updated"));
     } catch (unlockError) {
       setError(
-        unlockError instanceof Error
-          ? unlockError.message
-          : "Chưa mở khóa được món này."
+        toFriendlyErrorMessage(unlockError, "Chưa mở khóa được món này.")
       );
     } finally {
       setUnlocking(false);
@@ -207,7 +271,14 @@ export function WardrobeDialog({
         body: JSON.stringify({ action: "save", avatar_config: draft }),
       });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || "Chưa lưu được nhân vật.");
+      if (!res.ok) {
+        throw new Error(
+          toFriendlyErrorMessage(
+            json?.error ?? { status: res.status },
+            "Chưa lưu được nhân vật."
+          )
+        );
+      }
       const config = normalizeChibiAvatarConfig(json.avatar_config);
       syncAvatarState({ avatarConfig: config });
       setDraft(config);
@@ -222,68 +293,28 @@ export function WardrobeDialog({
       onOpenChange(false);
     } catch (saveError) {
       setError(
-        saveError instanceof Error ? saveError.message : "Chưa lưu được nhân vật."
+        toFriendlyErrorMessage(saveError, "Chưa lưu được nhân vật.")
       );
     } finally {
       setSaving(false);
     }
   }
 
-  const renderChoice = (
-    id: string,
-    label: string,
-    emoji: string,
-    selected: boolean,
-    onSelect: () => void,
-    unlockCost?: number
-  ) => {
-    const itemId =
-      tab === "outfit" || tab === "hat" ? `${tab}:${id}` : null;
-    const itemUnlocked = !itemId || unlocked.includes(itemId) || proAccess;
-    return (
-      <button
-        key={id}
-        type="button"
-        onClick={onSelect}
-        aria-pressed={selected}
-        className={cn(
-          "relative flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border-2 px-1.5 py-2 text-center transition-colors",
-          selected
-            ? "border-emerald-500 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/45 dark:text-emerald-100"
-            : "border-border bg-card text-foreground hover:bg-muted/60"
-        )}
-      >
-        <span className="text-xl leading-none">{emoji}</span>
-        <span className="line-clamp-2 text-[10px] font-extrabold leading-tight">
-          {label}
-        </span>
-        {unlockCost && !itemUnlocked && (
-          <span className="absolute -right-1 -top-1 inline-flex items-center gap-0.5">
-            <Lock className="size-3 text-slate-700 dark:text-slate-200" />
-            <TingPointBadge points={unlockCost} size="sm" />
-          </span>
-        )}
-      </button>
-    );
-  };
+  const isItemUnlocked = (unlockKey: string | null) =>
+    !unlockKey || unlocked.includes(unlockKey) || proAccess;
 
-  const renderItems = () => {
+  const filteredHairs = React.useMemo(
+    () => CHIBI_HAIR_STYLES.filter((item) => item.genders?.includes(hairGroup)),
+    [hairGroup]
+  );
+
+  const renderTabContent = () => {
     if (tab === "hair") {
       return (
-        <div className="space-y-3">
-          <div className="grid grid-cols-3 gap-2">
-            {CHIBI_HAIR_STYLES.map((style) =>
-              renderChoice(
-                style.id,
-                style.label,
-                style.genders.includes(draft.gender) ? "✂️" : "💇",
-                draft.hairStyle === style.id,
-                () => updateDraft({ hairStyle: style.id })
-              )
-            )}
-          </div>
-          <div>
-            <p className="mb-1.5 text-[11px] font-black text-muted-foreground">
+        <div className="space-y-3.5">
+          {/* Màu tóc */}
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-black text-muted-foreground">
               Màu tóc
             </p>
             <div className="flex flex-wrap gap-2">
@@ -296,88 +327,373 @@ export function WardrobeDialog({
                   aria-pressed={draft.hairColor === color.id}
                   onClick={() => updateDraft({ hairColor: color.id })}
                   className={cn(
-                    "size-8 rounded-full border-2 ring-offset-2 ring-offset-background",
+                    "size-7 rounded-full border-2 ring-offset-2 ring-offset-background transition-transform active:scale-95 cursor-pointer",
                     draft.hairColor === color.id
-                      ? "border-foreground ring-2 ring-emerald-500"
-                      : "border-white/80"
+                      ? "border-foreground ring-2 ring-emerald-500 scale-105"
+                      : "border-white/80 dark:border-slate-700"
                   )}
                   style={{ backgroundColor: color.color }}
                 />
               ))}
             </div>
           </div>
+
+          {/* Nhóm gợi ý Nam / Nữ */}
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-black text-muted-foreground">
+              Kiểu tóc ({filteredHairs.length})
+            </p>
+            <div className="inline-flex rounded-full border border-border bg-muted/50 p-0.5">
+              {CHIBI_GENDERS.map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => setHairGroup(g.id)}
+                  className={cn(
+                    "rounded-full px-2.5 py-0.5 text-[10px] font-black transition-colors cursor-pointer",
+                    hairGroup === g.id
+                      ? "bg-card text-foreground shadow-xs"
+                      : "text-muted-foreground"
+                  )}
+                >
+                  {g.emoji} {g.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-4 gap-2">
+            {filteredHairs.map((style) => {
+              const unlockKey = style.unlockCost ? `hair:${style.id}` : null;
+              const unlockedNow = isItemUnlocked(unlockKey);
+              const selected = draft.hair === style.id;
+              return (
+                <button
+                  key={style.id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() =>
+                    updateDraft({ hair: style.id, gender: hairGroup })
+                  }
+                  className={cn(
+                    "relative flex flex-col items-center gap-1 rounded-2xl border-2 p-1.5 text-center transition-colors cursor-pointer",
+                    selected
+                      ? "border-emerald-500 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/45 dark:text-emerald-100"
+                      : "border-border bg-card text-foreground hover:bg-muted/60"
+                  )}
+                >
+                  <MiniAvatarThumb
+                    config={{ ...draft, hair: style.id, gender: hairGroup }}
+                    alt={style.label}
+                  />
+                  <span className="line-clamp-1 text-[10px] font-extrabold leading-tight">
+                    {style.label}
+                  </span>
+                  {style.unlockCost && !unlockedNow && (
+                    <span className="absolute -right-1 -top-1 inline-flex items-center gap-0.5 rounded-full bg-amber-100 px-1 py-0.5 text-[9px] font-black text-amber-900 shadow-xs dark:bg-amber-950 dark:text-amber-200">
+                      <Lock className="size-2.5" />
+                      {style.unlockCost}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
       );
     }
-    if (tab === "outfit") {
+
+    if (tab === "expression") {
       return (
-        <div className="grid grid-cols-3 gap-2">
-          {CHIBI_OUTFITS.map((item) =>
-            renderChoice(
-              item.id,
-              item.label,
-              item.emoji,
-              draft.outfit === item.id,
-              () => updateDraft({ outfit: item.id }),
-              "unlockCost" in item ? item.unlockCost : undefined
-            )
-          )}
+        <div className="space-y-3.5">
+          {/* Gợi ý biểu cảm 1 chạm */}
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-black text-muted-foreground">
+              Biểu cảm gợi ý
+            </p>
+            <div className="grid grid-cols-3 gap-1.5">
+              {CHIBI_EXPRESSION_PRESETS.map((preset) => {
+                const selected =
+                  draft.eyes === preset.eyes && draft.mouth === preset.mouth;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() =>
+                      updateDraft({
+                        eyes: preset.eyes,
+                        eyebrows: preset.eyebrows,
+                        mouth: preset.mouth,
+                        mood: "auto",
+                      })
+                    }
+                    className={cn(
+                      "flex items-center justify-center gap-1 rounded-xl border-2 px-2 py-2 text-[11px] font-extrabold transition-colors cursor-pointer",
+                      selected
+                        ? "border-emerald-500 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/45 dark:text-emerald-100"
+                        : "border-border bg-card text-foreground hover:bg-muted/60"
+                    )}
+                  >
+                    <span>{preset.emoji}</span>
+                    <span>{preset.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Chọn mắt */}
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-black text-muted-foreground">Mắt</p>
+            <div className="grid grid-cols-5 gap-1.5">
+              {CHIBI_EYES.map((item) => {
+                const selected = draft.eyes === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => updateDraft({ eyes: item.id, mood: "auto" })}
+                    className={cn(
+                      "flex flex-col items-center gap-1 rounded-2xl border-2 p-1 text-center transition-colors cursor-pointer",
+                      selected
+                        ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/45"
+                        : "border-border bg-card hover:bg-muted/60"
+                    )}
+                  >
+                    <MiniAvatarThumb
+                      config={{ ...draft, eyes: item.id, mood: "auto" }}
+                      alt={item.label}
+                      className="size-10"
+                    />
+                    <span className="line-clamp-1 text-[9px] font-extrabold">
+                      {item.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Chọn miệng */}
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-black text-muted-foreground">
+              Miệng
+            </p>
+            <div className="grid grid-cols-5 gap-1.5">
+              {CHIBI_MOUTHS.map((item) => {
+                const selected = draft.mouth === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() =>
+                      updateDraft({ mouth: item.id, mood: "auto" })
+                    }
+                    className={cn(
+                      "flex flex-col items-center gap-1 rounded-2xl border-2 p-1 text-center transition-colors cursor-pointer",
+                      selected
+                        ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/45"
+                        : "border-border bg-card hover:bg-muted/60"
+                    )}
+                  >
+                    <MiniAvatarThumb
+                      config={{ ...draft, mouth: item.id, mood: "auto" }}
+                      alt={item.label}
+                      className="size-10"
+                    />
+                    <span className="line-clamp-1 text-[9px] font-extrabold">
+                      {item.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       );
     }
-    if (tab === "hat") {
-      return (
-        <div className="grid grid-cols-3 gap-2">
-          {CHIBI_HATS.map((item) =>
-            renderChoice(
-              item.id,
-              item.label,
-              item.emoji,
-              draft.hat === item.id,
-              () => updateDraft({ hat: item.id }),
-              "unlockCost" in item ? item.unlockCost : undefined
-            )
-          )}
-        </div>
-      );
-    }
+
     if (tab === "accessory") {
       return (
-        <div className="grid grid-cols-3 gap-2">
-          {CHIBI_ACCESSORIES.map((item) =>
-            renderChoice(
-              item.id,
-              item.label,
-              item.emoji,
-              draft.accessory === item.id,
-              () => updateDraft({ accessory: item.id })
-            )
-          )}
+        <div className="space-y-3.5">
+          {/* Kính */}
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-black text-muted-foreground">Kính</p>
+            <div className="grid grid-cols-3 gap-2">
+              {CHIBI_GLASSES.map((item) => {
+                const unlockKey = item.unlockCost ? `glasses:${item.id}` : null;
+                const unlockedNow = isItemUnlocked(unlockKey);
+                const selected = draft.glasses === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => updateDraft({ glasses: item.id })}
+                    className={cn(
+                      "relative flex flex-col items-center gap-1 rounded-2xl border-2 p-1.5 text-center transition-colors cursor-pointer",
+                      selected
+                        ? "border-emerald-500 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/45 dark:text-emerald-100"
+                        : "border-border bg-card text-foreground hover:bg-muted/60"
+                    )}
+                  >
+                    <MiniAvatarThumb
+                      config={{ ...draft, glasses: item.id }}
+                      alt={item.label}
+                    />
+                    <span className="line-clamp-1 text-[10px] font-extrabold">
+                      {item.label}
+                    </span>
+                    {item.unlockCost && !unlockedNow && (
+                      <span className="absolute -right-1 -top-1 inline-flex items-center gap-0.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-black text-amber-900 shadow-xs dark:bg-amber-950 dark:text-amber-200">
+                        <Lock className="size-2.5" />
+                        {item.unlockCost}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Khuyên tai */}
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-black text-muted-foreground">
+              Khuyên tai
+            </p>
+            <div className="grid grid-cols-4 gap-1.5">
+              {CHIBI_EARRINGS.map((item) => {
+                const unlockKey = item.unlockCost
+                  ? `earrings:${item.id}`
+                  : null;
+                const unlockedNow = isItemUnlocked(unlockKey);
+                const selected = draft.earrings === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => updateDraft({ earrings: item.id })}
+                    className={cn(
+                      "relative flex flex-col items-center gap-1 rounded-2xl border-2 px-1 py-2 text-center transition-colors cursor-pointer",
+                      selected
+                        ? "border-emerald-500 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/45 dark:text-emerald-100"
+                        : "border-border bg-card text-foreground hover:bg-muted/60"
+                    )}
+                  >
+                    <span className="text-base leading-none">{item.emoji}</span>
+                    <span className="line-clamp-1 text-[10px] font-extrabold">
+                      {item.label}
+                    </span>
+                    {item.unlockCost && !unlockedNow && (
+                      <span className="absolute -right-1 -top-1 inline-flex items-center gap-0.5 rounded-full bg-amber-100 px-1 py-0.5 text-[9px] font-black text-amber-900 shadow-xs dark:bg-amber-950 dark:text-amber-200">
+                        <Lock className="size-2.5" />
+                        {item.unlockCost}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Điểm nhấn khuôn mặt */}
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-black text-muted-foreground">
+              Điểm nhấn (Má hồng / Tàn nhang)
+            </p>
+            <div className="grid grid-cols-5 gap-1.5">
+              {CHIBI_FEATURES.map((item) => {
+                const selected = draft.features === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => updateDraft({ features: item.id })}
+                    className={cn(
+                      "flex flex-col items-center gap-1 rounded-2xl border-2 px-1 py-2 text-center transition-colors cursor-pointer",
+                      selected
+                        ? "border-emerald-500 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/45 dark:text-emerald-100"
+                        : "border-border bg-card text-foreground hover:bg-muted/60"
+                    )}
+                  >
+                    <span className="text-base leading-none">{item.emoji}</span>
+                    <span className="line-clamp-1 text-[9px] font-extrabold">
+                      {item.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       );
     }
+
+    if (tab === "skin") {
+      return (
+        <div className="grid grid-cols-4 gap-2">
+          {CHIBI_SKIN_COLORS.map((tone) => (
+            <button
+              key={tone.id}
+              type="button"
+              onClick={() => updateDraft({ skinColor: tone.id })}
+              aria-pressed={draft.skinColor === tone.id}
+              className={cn(
+                "flex flex-col items-center gap-1.5 rounded-2xl border-2 p-2.5 text-[11px] font-extrabold transition-colors cursor-pointer",
+                draft.skinColor === tone.id
+                  ? "border-emerald-500 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/45 dark:text-emerald-100"
+                  : "border-border bg-card text-foreground hover:bg-muted/60"
+              )}
+            >
+              <span
+                className="size-9 rounded-full border-2 border-black/10 shadow-xs"
+                style={{ backgroundColor: tone.color }}
+              />
+              <span>{tone.label}</span>
+            </button>
+          ))}
+        </div>
+      );
+    }
+
     return (
       <div className="grid grid-cols-4 gap-2">
-        {CHIBI_SKIN_TONES.map((tone) => (
-          <button
-            key={tone.id}
-            type="button"
-            onClick={() => updateDraft({ skinTone: tone.id })}
-            aria-pressed={draft.skinTone === tone.id}
-            className={cn(
-              "flex flex-col items-center gap-1 rounded-2xl border-2 p-2 text-[10px] font-extrabold",
-              draft.skinTone === tone.id
-                ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/45"
-                : "border-border bg-card"
-            )}
-          >
-            <span
-              className="size-8 rounded-full border border-black/10"
-              style={{ backgroundColor: tone.color }}
-            />
-            {tone.label}
-          </button>
-        ))}
+        {CHIBI_BG_COLORS.map((bg) => {
+          const unlockKey = bg.unlockCost ? `bg:${bg.id}` : null;
+          const unlockedNow = isItemUnlocked(unlockKey);
+          const selected = draft.backgroundColor === bg.id;
+          return (
+            <button
+              key={bg.id}
+              type="button"
+              onClick={() => updateDraft({ backgroundColor: bg.id })}
+              aria-pressed={selected}
+              className={cn(
+                "relative flex flex-col items-center gap-1.5 rounded-2xl border-2 p-2.5 text-[10px] font-extrabold transition-colors cursor-pointer",
+                selected
+                  ? "border-emerald-500 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/45 dark:text-emerald-100"
+                  : "border-border bg-card text-foreground hover:bg-muted/60"
+              )}
+            >
+              <span
+                className="size-9 rounded-full border-2 border-black/10 shadow-xs"
+                style={{ backgroundColor: bg.color }}
+              />
+              <span className="line-clamp-1">{bg.label}</span>
+              {bg.unlockCost && !unlockedNow && (
+                <span className="absolute -right-1 -top-1 inline-flex items-center gap-0.5 rounded-full bg-amber-100 px-1 py-0.5 text-[9px] font-black text-amber-900 shadow-xs dark:bg-amber-950 dark:text-amber-200">
+                  <Lock className="size-2.5" />
+                  {bg.unlockCost}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
     );
   };
@@ -387,84 +703,61 @@ export function WardrobeDialog({
       <DialogContent className="flex max-h-[90dvh] flex-col overflow-hidden p-0 sm:max-w-lg">
         <div className="shrink-0 px-4 pb-2 pr-12 pt-3">
           <DialogHeader>
-            <DialogTitle className="text-base font-black">
-              Phòng thay đồ
-            </DialogTitle>
+            <DialogTitle className="text-base font-black">Tủ đồ</DialogTitle>
             <DialogDescription className="text-xs font-semibold">
-              Tạo nhân vật Chibi theo phong cách của bạn.
+              Phối kiểu tóc, biểu cảm, phụ kiện và màu nền theo phong cách của bạn.
             </DialogDescription>
           </DialogHeader>
         </div>
 
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-y-contain px-3 pb-3">
-          <div className="flex items-center gap-3 rounded-3xl border-2 border-emerald-100 bg-gradient-to-br from-emerald-50 via-card to-amber-50 p-3 dark:border-emerald-900/60 dark:from-emerald-950/45 dark:via-card dark:to-amber-950/25">
-            <div className="size-32 shrink-0">
+          {/* Khu xem trước nhân vật + nút Ngẫu nhiên */}
+          <div className="flex items-center gap-3 rounded-3xl border-2 border-emerald-100 bg-gradient-to-br from-emerald-50/90 via-card to-amber-50/80 p-3 dark:border-emerald-900/60 dark:from-emerald-950/45 dark:via-card dark:to-amber-950/25">
+            <div className="size-28 shrink-0 sm:size-32">
               <ChibiAvatar
                 config={draft}
                 isPro={proAccess}
                 className="drop-shadow-sm"
               />
             </div>
+
             <div className="min-w-0 flex-1 space-y-2">
               <div className="flex items-center justify-between gap-1">
-                <p className="text-xs font-black text-foreground">Thử ngay</p>
+                <p className="text-xs font-black text-foreground">Xem trước</p>
                 <TingPointBadge points={coins} size="sm" />
               </div>
+
               <div className="grid grid-cols-2 gap-1.5">
                 {CHIBI_GENDERS.map((gender) => (
                   <button
                     key={gender.id}
                     type="button"
-                    onClick={() =>
-                      updateDraft({
-                        gender: gender.id,
-                        hairStyle: gender.id === "boy" ? "korean" : "bob",
-                      })
-                    }
+                    onClick={() => handleGenderSwitch(gender.id)}
                     className={cn(
-                      "rounded-full border px-2 py-1 text-[11px] font-black",
+                      "rounded-full border px-2 py-1 text-[11px] font-black transition-colors cursor-pointer",
                       draft.gender === gender.id
                         ? "border-emerald-500 bg-emerald-500 text-white"
-                        : "border-border bg-card text-foreground"
+                        : "border-border bg-card text-foreground hover:bg-muted/60"
                     )}
                   >
                     {gender.emoji} {gender.label}
                   </button>
                 ))}
               </div>
+
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
-                className="w-full text-[11px]"
-                onClick={() => updateDraft(randomFreeChibiConfig())}
+                className="w-full text-xs font-black"
+                onClick={handleRandomize}
               >
-                <Shuffle className="size-3.5" />
-                Ngẫu nhiên
+                🎲 Ngẫu nhiên
               </Button>
-              <div className="flex flex-wrap gap-1">
-                {CHIBI_MOODS.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    title={item.label}
-                    aria-label={`Biểu cảm: ${item.label}`}
-                    aria-pressed={draft.mood === item.id}
-                    onClick={() => updateDraft({ mood: item.id as ChibiMood })}
-                    className={cn(
-                      "flex size-7 items-center justify-center rounded-full text-sm",
-                      draft.mood === item.id
-                        ? "bg-amber-200 ring-2 ring-amber-400 dark:bg-amber-900"
-                        : "bg-card"
-                    )}
-                  >
-                    {item.emoji}
-                  </button>
-                ))}
-              </div>
             </div>
           </div>
 
+          {/* 5 tab phối đồ gọn trên 360px */}
           <div className="grid grid-cols-5 gap-1 rounded-2xl bg-muted/55 p-1">
             {TABS.map(({ id, label, Icon }) => (
               <button
@@ -473,14 +766,14 @@ export function WardrobeDialog({
                 onClick={() => setTab(id)}
                 aria-pressed={tab === id}
                 className={cn(
-                  "flex min-w-0 flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[9px] font-black leading-tight",
+                  "flex min-w-0 flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] font-black leading-tight transition-colors cursor-pointer",
                   tab === id
                     ? "bg-card text-emerald-700 shadow-xs dark:text-emerald-300"
-                    : "text-muted-foreground"
+                    : "text-muted-foreground hover:text-foreground"
                 )}
               >
                 <Icon className="size-4" />
-                {label}
+                <span className="truncate">{label}</span>
               </button>
             ))}
           </div>
@@ -493,13 +786,14 @@ export function WardrobeDialog({
               </AlertDescription>
             </Alert>
           )}
+
           {loading ? (
             <div className="flex min-h-32 items-center justify-center text-sm font-bold text-muted-foreground">
               <Loader2 className="mr-2 size-4 animate-spin" />
-              Đang mở tủ đồ...
+              Đang mở Tủ đồ...
             </div>
           ) : (
-            renderItems()
+            renderTabContent()
           )}
 
           {lockedItem && (
@@ -513,7 +807,7 @@ export function WardrobeDialog({
                     <TingPointBadge points={lockedItem.price} size="sm" />
                   </div>
                   <p className="text-[10px] font-semibold text-muted-foreground">
-                    Mở một lần, dùng mãi mãi
+                    Mở một lần, dùng mãi mãi (Miễn phí với Pro)
                   </p>
                 </div>
                 <Button
@@ -528,14 +822,8 @@ export function WardrobeDialog({
                   ) : (
                     <Lock className="size-3.5" />
                   )}
-                  {proAccess
-                    ? "Dùng miễn phí"
-                    : (
-                      <>
-                        <span>Mở khóa</span>
-                        <TingPointBadge points={lockedItem.price} size="sm" />
-                      </>
-                    )}
+                  <span>Mở khóa</span>
+                  <TingPointBadge points={lockedItem.price} size="sm" />
                 </Button>
               </div>
               {coins < lockedItem.price && !proAccess && (
@@ -560,9 +848,10 @@ export function WardrobeDialog({
               )}
             </div>
           )}
+
           {proAccess && (
             <p className="text-center text-[10px] font-bold text-amber-700 dark:text-amber-300">
-              👑 TingVí Pro mở miễn phí toàn bộ đồ đặc biệt
+              👑 TingVí Pro mở miễn phí toàn bộ đồ hiếm trong Tủ đồ
             </p>
           )}
           <span className="sr-only">

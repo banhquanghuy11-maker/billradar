@@ -7,6 +7,7 @@ import {
   resolvePublicMemberProfiles,
 } from "@/lib/groups/server";
 import { calculateMyShare } from "@/src/lib/billing-date";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import type { GroupContributionDTO } from "@/src/lib/groups";
 import { isoDateSchema, uuidSchema } from "@/src/lib/validators";
 
@@ -66,8 +67,14 @@ export async function POST(request: Request) {
       .maybeSingle();
 
     if (itemError) {
+      console.error("[POST /api/groups/contributions/toggle] item error:", itemError);
       return NextResponse.json(
-        { error: `Không thể tra cứu khoản chi: ${itemError.message}` },
+        {
+          error: toFriendlyErrorMessage(
+            itemError,
+            "Chưa tra cứu được khoản chi, bạn thử lại nhé."
+          ),
+        },
         { status: 500 }
       );
     }
@@ -98,8 +105,14 @@ export async function POST(request: Request) {
       .maybeSingle();
 
     if (existingError) {
+      console.error("[POST /api/groups/contributions/toggle] existing error:", existingError);
       return NextResponse.json(
-        { error: `Không thể kiểm tra trạng thái đóng: ${existingError.message}` },
+        {
+          error: toFriendlyErrorMessage(
+            existingError,
+            "Chưa kiểm tra được trạng thái đóng, bạn thử lại nhé."
+          ),
+        },
         { status: 500 }
       );
     }
@@ -113,8 +126,14 @@ export async function POST(request: Request) {
         .eq("id", existing.id);
 
       if (delError) {
+        console.error("[POST /api/groups/contributions/toggle] delete error:", delError);
         return NextResponse.json(
-          { error: `Không thể bỏ tích đã đóng: ${delError.message}` },
+          {
+            error: toFriendlyErrorMessage(
+              delError,
+              "Chưa cập nhật được trạng thái đóng, bạn thử lại nhé."
+            ),
+          },
           { status: 500 }
         );
       }
@@ -135,8 +154,14 @@ export async function POST(request: Request) {
         });
 
       if (insError && insError.code !== "23505") {
+        console.error("[POST /api/groups/contributions/toggle] insert error:", insError);
         return NextResponse.json(
-          { error: `Không thể xác nhận đã đóng: ${insError.message}` },
+          {
+            error: toFriendlyErrorMessage(
+              insError,
+              "Chưa xác nhận được trạng thái đóng, bạn thử lại nhé."
+            ),
+          },
           { status: 500 }
         );
       }
@@ -183,10 +208,10 @@ export async function POST(request: Request) {
     console.error("[POST /api/groups/contributions/toggle] Error:", err);
     return NextResponse.json(
       {
-        error:
-          err instanceof Error
-            ? err.message
-            : "Đã xảy ra lỗi khi cập nhật trạng thái đóng tiền.",
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa cập nhật được trạng thái đóng tiền, bạn thử lại nhé."
+        ),
       },
       { status: 500 }
     );

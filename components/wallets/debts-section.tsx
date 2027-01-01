@@ -13,6 +13,7 @@ import {
   Pencil,
   Plus,
   QrCode,
+  RotateCw,
   Share2,
   Trash2,
   Wallet,
@@ -25,6 +26,7 @@ import {
   formatVND,
 } from "@/src/lib/billing-date";
 import { playCoinTing } from "@/src/lib/chibi-sound";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import {
   buildPoliteDebtReminder,
   computeDebtSummary,
@@ -127,12 +129,24 @@ export function DebtsSection({
       const res = await fetch("/api/debts", { cache: "no-store" });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setErrorMessage(json.error || "Chưa tải được sổ Vay & Nợ.");
+        console.error("[DebtsSection] loadDebts error:", json);
+        setErrorMessage(
+          toFriendlyErrorMessage(
+            json?.error ?? { status: res.status },
+            "Chưa tải được sổ Vay & Nợ, bạn thử lại nhé."
+          )
+        );
         return;
       }
       setDebts((json.debts ?? []) as PersonalDebtDTO[]);
-    } catch {
-      setErrorMessage("Lỗi kết nối máy chủ khi tải sổ Vay & Nợ.");
+    } catch (err) {
+      console.error("[DebtsSection] loadDebts network error:", err);
+      setErrorMessage(
+        toFriendlyErrorMessage(
+          err,
+          "Chưa tải được sổ Vay & Nợ, bạn thử lại nhé."
+        )
+      );
     } finally {
       setLoading(false);
     }
@@ -275,7 +289,13 @@ export function DebtsSection({
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.debt) {
-        setFormError(json.error || "Không thể lưu khoản này.");
+        console.error("[DebtsSection] save debt error:", json);
+        setFormError(
+          toFriendlyErrorMessage(
+            json?.error ?? { status: res.status },
+            "Chưa lưu được khoản này, bạn thử lại nhé."
+          )
+        );
         return;
       }
 
@@ -300,8 +320,11 @@ export function DebtsSection({
           ? `Đã ghi ${trimmedName} mượn ${formatVND(amount)}!`
           : `Đã ghi mình mượn ${trimmedName} ${formatVND(amount)}!`
       );
-    } catch {
-      setFormError("Lỗi kết nối máy chủ.");
+    } catch (err) {
+      console.error("[DebtsSection] save debt network error:", err);
+      setFormError(
+        toFriendlyErrorMessage(err, "Chưa lưu được khoản này, bạn thử lại nhé.")
+      );
     } finally {
       setSaving(false);
     }
@@ -331,7 +354,13 @@ export function DebtsSection({
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setErrorMessage(json.error || "Chưa cập nhật được trạng thái.");
+        console.error("[DebtsSection] settle debt error:", json);
+        setErrorMessage(
+          toFriendlyErrorMessage(
+            json?.error ?? { status: res.status },
+            "Chưa cập nhật được trạng thái, bạn thử lại nhé."
+          )
+        );
         return;
       }
 
@@ -364,8 +393,11 @@ export function DebtsSection({
           ? `Đã trả xong khoản với ${settlingDebt.person_name}!`
           : `Đã ghi nhận ${formatVND(amount)} cho ${settlingDebt.person_name}.`
       );
-    } catch {
-      setErrorMessage("Lỗi kết nối máy chủ.");
+    } catch (err) {
+      console.error("[DebtsSection] settle debt network error:", err);
+      setErrorMessage(
+        toFriendlyErrorMessage(err, "Chưa ghi nhận được thanh toán, bạn thử lại nhé.")
+      );
     } finally {
       setSettlingBusy(false);
     }
@@ -445,8 +477,16 @@ export function DebtsSection({
       {errorMessage && (
         <Alert variant="destructive" className="rounded-2xl border-2">
           <AlertCircle className="size-4" />
-          <AlertDescription className="text-xs font-bold">
-            {errorMessage}
+          <AlertDescription className="flex items-center justify-between gap-2 text-xs font-bold">
+            <span className="min-w-0 flex-1">{errorMessage}</span>
+            <button
+              type="button"
+              onClick={() => void loadDebts()}
+              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-current/25 bg-background/80 px-2.5 text-[11px] font-black text-foreground transition-colors hover:bg-background active:scale-95 cursor-pointer"
+            >
+              <RotateCw className="size-3" />
+              <span>Thử lại</span>
+            </button>
           </AlertDescription>
         </Alert>
       )}
@@ -466,7 +506,7 @@ export function DebtsSection({
           >
             <div className="flex items-center justify-between gap-1">
               <span className="text-[11px] font-black text-emerald-700 dark:text-emerald-300">
-                Ai nợ mình
+                Cần thu
               </span>
               <span className="text-base">🤝</span>
             </div>
@@ -491,7 +531,7 @@ export function DebtsSection({
           >
             <div className="flex items-center justify-between gap-1">
               <span className="text-[11px] font-black text-rose-700 dark:text-rose-300">
-                Mình đang nợ
+                Cần trả
               </span>
               <span className="text-base">📝</span>
             </div>
@@ -517,8 +557,8 @@ export function DebtsSection({
         className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-muted/40 p-1"
       >
         {([
-          ["lent", "Ai nợ mình"],
-          ["borrowed", "Mình nợ"],
+          ["lent", "Cần thu"],
+          ["borrowed", "Cần trả"],
         ] as const).map(([value, label]) => (
           <button
             key={value}
@@ -561,7 +601,7 @@ export function DebtsSection({
             <TingViMascot variant="happy" animated className="size-16" />
             <div className="space-y-1">
               <p className="text-sm font-black text-foreground">
-                Không có khoản vay mượn nào đang mở!
+                Chưa có khoản nào
               </p>
               <p className="text-xs font-semibold text-muted-foreground max-w-xs">
                 Ghi nhanh mỗi lần ứng hộ bạn bè ăn uống hay mượn tạm để khỏi quên và có sẵn tin nhắn nhắc nhẹ siêu khéo.
@@ -612,7 +652,7 @@ export function DebtsSection({
                               : "border-rose-200 bg-[#FFE4EC] text-rose-700 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
                           )}
                         >
-                          {isLent ? "Họ mượn mình" : "Mình mượn"}
+                          {isLent ? "Cần thu" : "Cần trả"}
                         </Badge>
                       </div>
                       <p className="truncate text-xs font-semibold text-muted-foreground">
@@ -672,7 +712,7 @@ export function DebtsSection({
                       onClick={() => openSettleDialog(debt)}
                     >
                       <CheckCircle2 className="size-3.5" />
-                      {isLent ? "Thu 1 phần / Xong" : "Trả 1 phần / Xong"}
+                      {isLent ? "Thu một phần" : "Trả một phần"}
                     </Button>
 
                     <Button
@@ -724,7 +764,7 @@ export function DebtsSection({
                   <div className="min-w-0">
                     <p className="truncate text-xs font-black text-foreground line-through">
                       {debt.person_name} ·{" "}
-                      {debt.direction === "lent" ? "Họ mượn" : "Mình mượn"}
+                      {debt.direction === "lent" ? "Cần thu" : "Cần trả"}
                     </p>
                     {debt.note && (
                       <p className="truncate text-[11px] font-semibold text-muted-foreground">
@@ -779,7 +819,7 @@ export function DebtsSection({
                     : "text-muted-foreground"
                 )}
               >
-                🤝 Người khác mượn mình
+                🤝 Cần thu
               </button>
               <button
                 type="button"
@@ -791,7 +831,7 @@ export function DebtsSection({
                     : "text-muted-foreground"
                 )}
               >
-                💸 Mình đang mượn
+                💸 Cần trả
               </button>
             </div>
 
@@ -1098,7 +1138,7 @@ export function DebtsSection({
                 </div>
               ) : (
                 <p className="rounded-xl bg-muted/40 p-3 text-sm text-muted-foreground">
-                  Chưa có lần thu / trả từng phần.
+                  Chưa có giao dịch thu / trả một phần.
                 </p>
               )}
               <div className="grid grid-cols-3 gap-2">

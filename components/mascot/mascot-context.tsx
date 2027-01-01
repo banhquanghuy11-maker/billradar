@@ -50,7 +50,7 @@ export function notifyCoinReward(payload: CoinToastPayload | null | undefined) {
   );
 }
 
-export type RewardShopTabKey = "wheel" | "pro" | "minigame" | "mascot";
+export type RewardShopTabKey = "wheel" | "pro" | "mascot";
 
 interface MascotContextValue {
   userId: string;

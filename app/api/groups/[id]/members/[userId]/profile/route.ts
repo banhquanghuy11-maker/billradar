@@ -6,6 +6,7 @@ import {
   normalizeGroupRole,
 } from "@/lib/groups/server";
 import { computeGamification } from "@/src/lib/gamification";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import { isUserPro } from "@/src/lib/subscription";
 import { uuidSchema } from "@/src/lib/validators";
 
@@ -191,10 +192,10 @@ export async function GET(
     console.error("[GET /api/groups/[id]/members/[userId]/profile] Error:", err);
     return NextResponse.json(
       {
-        error:
-          err instanceof Error
-            ? err.message
-            : "Đã xảy ra lỗi khi tải hồ sơ thành viên.",
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa tải được hồ sơ thành viên, bạn thử lại nhé."
+        ),
       },
       { status: 500 }
     );

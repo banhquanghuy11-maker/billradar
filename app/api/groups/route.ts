@@ -13,6 +13,7 @@ import {
   buildProRequiredResponse,
   getServerUserProStatus,
 } from "@/lib/pro/server";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import {
   GROUP_ICON_KEYS,
   MAX_GROUP_MEMBERS,
@@ -331,10 +332,10 @@ export async function GET() {
     console.error("[GET /api/groups] Error:", err);
     return NextResponse.json(
       {
-        error:
-          err instanceof Error
-            ? err.message
-            : "Đã xảy ra lỗi khi tải danh sách nhóm.",
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa tải được danh sách nhóm, bạn thử lại nhé."
+        ),
       },
       { status: 500 }
     );
@@ -370,8 +371,10 @@ export async function POST(request: Request) {
     if (!parsed.success) {
       return NextResponse.json(
         {
-          error:
-            parsed.error.issues[0]?.message ?? "Thông tin nhóm không hợp lệ.",
+          error: toFriendlyErrorMessage(
+            parsed.error.issues[0]?.message,
+            "Thông tin nhóm chưa hợp lệ."
+          ),
         },
         { status: 400 }
       );
@@ -476,10 +479,10 @@ export async function POST(request: Request) {
     console.error("[POST /api/groups] Unexpected error:", err);
     return NextResponse.json(
       {
-        error:
-          err instanceof Error
-            ? err.message
-            : "Đã xảy ra lỗi khi tạo nhóm mới.",
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa tạo được nhóm mới, bạn thử lại nhé."
+        ),
       },
       { status: 500 }
     );

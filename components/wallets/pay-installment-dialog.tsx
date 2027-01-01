@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Loader2 } from "lucide-react";
 import { formatVND } from "@/src/lib/billing-date";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -80,15 +81,24 @@ export function PayInstallmentDialog({
       });
       const json = await response.json().catch(() => ({}));
       if (!response.ok || !json.installment) {
-        setErrorMessage(json.error ?? "Không thể ghi nhận thanh toán.");
+        console.error("[PayInstallmentDialog] pay error:", json);
+        setErrorMessage(
+          toFriendlyErrorMessage(
+            json?.error ?? { status: response.status },
+            "Chưa ghi nhận được thanh toán, bạn thử lại nhé."
+          )
+        );
         return;
       }
       onPaid(json.installment as InstallmentDTO, (json.wallet as WalletDTO) ?? null);
       window.dispatchEvent(new CustomEvent("tingvi:tx-changed"));
       window.dispatchEvent(new CustomEvent("tingvi:data-updated"));
       onOpenChange(false);
-    } catch {
-      setErrorMessage("Không thể kết nối máy chủ. Vui lòng thử lại.");
+    } catch (err) {
+      console.error("[PayInstallmentDialog] pay network error:", err);
+      setErrorMessage(
+        toFriendlyErrorMessage(err, "Chưa ghi nhận được thanh toán, bạn thử lại nhé.")
+      );
     } finally {
       setSaving(false);
     }
@@ -110,7 +120,7 @@ export function PayInstallmentDialog({
             {([
               ["single", "Đóng 1 kỳ"],
               ["multi", "Đóng gộp"],
-              ["settle_all", "Trả hết 1 lần"],
+              ["settle_all", "Trả hết"],
             ] as const).map(([value, label]) => (
               <button
                 key={value}

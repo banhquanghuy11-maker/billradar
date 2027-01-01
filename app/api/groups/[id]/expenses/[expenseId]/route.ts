@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { loadGroupDetailPayload } from "@/lib/groups/server";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import { uuidSchema } from "@/src/lib/validators";
 
 export const runtime = "nodejs";
@@ -109,7 +110,12 @@ export async function DELETE(
   } catch (err) {
     console.error("[DELETE /api/groups/[id]/expenses/[expenseId]] Error:", err);
     return NextResponse.json(
-      { error: "Không thể xóa khoản chi lúc này." },
+      {
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa xóa được khoản chi lúc này, bạn thử lại nhé."
+        ),
+      },
       { status: 500 }
     );
   }

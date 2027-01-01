@@ -77,13 +77,13 @@ export interface ProFeatureMeta {
 export const PRO_FEATURES_LIST: ProFeatureMeta[] = [
   {
     key: "calendar_sync",
-    title: "Đồng bộ vào Lịch điện thoại",
+    title: "Đồng bộ Lịch",
     description:
       "Đăng ký lịch 1 chạm vào iPhone & Android — điện thoại tự reo chuông nhắc kể cả khi không mở web.",
   },
   {
     key: "recap_csv",
-    title: "Tổng kết tháng & Tải bảng Excel",
+    title: "Tổng kết tháng & Xuất Excel",
     description:
       "Tải ảnh tổng kết cuối tháng tỷ lệ 9:16 sắc nét để khoe Story và tải bảng báo cáo mở ngon trên Excel.",
   },

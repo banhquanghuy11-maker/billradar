@@ -6,6 +6,7 @@ import { cn } from "cn";
 import { formatVND } from "@/src/lib/billing-date";
 import { playCoinTing } from "@/src/lib/chibi-sound";
 import { invalidateClientCache } from "@/src/lib/client-cache";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import {
   computeReconcilePlan,
   getWalletVisual,
@@ -97,7 +98,13 @@ export function ReconcileWalletDialog({
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.wallet) {
-        setErrorMessage(json.error || "Chưa sửa được số tiền lúc này.");
+        console.error("[ReconcileWalletDialog] reconcile error:", json);
+        setErrorMessage(
+          toFriendlyErrorMessage(
+            json?.error ?? { status: res.status },
+            "Chưa sửa được số tiền lúc này, bạn thử lại nhé."
+          )
+        );
         return;
       }
 
@@ -114,14 +121,17 @@ export function ReconcileWalletDialog({
           detail: {
             text:
               delta === 0
-                ? `Đã sửa tiền thật cho ví ${updatedWallet.name}!`
-                : `Đã sửa tiền thật cho ví ${updatedWallet.name} (${delta > 0 ? "+" : "-"}${formatVND(Math.abs(delta))})`,
+                ? `Đã cập nhật số dư cho ví ${updatedWallet.name}!`
+                : `Đã cập nhật số dư cho ví ${updatedWallet.name} (${delta > 0 ? "+" : "-"}${formatVND(Math.abs(delta))})`,
           },
         })
       );
       onOpenChange(false);
-    } catch {
-      setErrorMessage("Lỗi kết nối máy chủ. Bạn thử lại nhé!");
+    } catch (err) {
+      console.error("[ReconcileWalletDialog] reconcile network error:", err);
+      setErrorMessage(
+        toFriendlyErrorMessage(err, "Chưa cập nhật được số dư lúc này, bạn thử lại nhé.")
+      );
     } finally {
       setSaving(false);
     }
@@ -136,10 +146,10 @@ export function ReconcileWalletDialog({
               <span className="flex size-8 items-center justify-center rounded-2xl bg-[#E8FBF3] text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-300">
                 <Scale className="size-4" />
               </span>
-              <span>Sửa tiền thật</span>
+              <span>Cập nhật số dư</span>
             </DialogTitle>
             <DialogDescription className="text-xs font-semibold text-muted-foreground">
-              Tiền trên app khác với ví/ngân hàng ngoài đời? Nhập đúng số đang có để app chỉnh lại trong 3 giây.
+              Nhập số tiền thực tế hiện có để cập nhật lại ví.
             </DialogDescription>
           </DialogHeader>
         </div>
@@ -240,7 +250,7 @@ export function ReconcileWalletDialog({
               ) : (
                 <CheckCircle2 className="size-4" />
               )}
-              <span>Khớp ngay</span>
+              <span>Cập nhật số dư</span>
             </Button>
           </div>
         </form>

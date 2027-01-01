@@ -15,12 +15,14 @@ import {
   Loader2,
   LogOut,
   Pencil,
+  RotateCw,
   Settings,
   ShieldCheck,
   Sparkles,
   UserPlus,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import type { GamificationSummary } from "@/src/lib/gamification";
 import {
   getFinancialGoalConfig,
@@ -98,12 +100,24 @@ export function ProfileView() {
       const res = await fetch("/api/profile", { cache: "no-store" });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.profile) {
-        setErrorMessage(json.error || "Không thể tải Trang cá nhân.");
+        console.error("[ProfileView] fetchProfile error:", json);
+        setErrorMessage(
+          toFriendlyErrorMessage(
+            json?.error ?? { status: res.status },
+            "Chưa tải được Trang cá nhân, bạn thử lại nhé."
+          )
+        );
         return;
       }
       setData(json as ProfilePageResponse);
-    } catch {
-      setErrorMessage("Lỗi kết nối máy chủ.");
+    } catch (err) {
+      console.error("[ProfileView] fetchProfile network error:", err);
+      setErrorMessage(
+        toFriendlyErrorMessage(
+          err,
+          "Chưa tải được Trang cá nhân, bạn thử lại nhé."
+        )
+      );
     } finally {
       setLoading(false);
     }
@@ -142,8 +156,18 @@ export function ProfileView() {
     return (
       <Alert variant="destructive" className="rounded-2xl border-2">
         <AlertCircle className="size-4" />
-        <AlertDescription className="text-xs font-bold">
-          {errorMessage || "Không thể tải Trang cá nhân."}
+        <AlertDescription className="flex items-center justify-between gap-2 text-xs font-bold">
+          <span className="min-w-0 flex-1">
+            {errorMessage || "Chưa tải được Trang cá nhân, bạn thử lại nhé."}
+          </span>
+          <button
+            type="button"
+            onClick={() => void fetchProfile()}
+            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-current/25 bg-background/80 px-2.5 text-[11px] font-black text-foreground transition-colors hover:bg-background active:scale-95 cursor-pointer"
+          >
+            <RotateCw className="size-3" />
+            <span>Thử lại</span>
+          </button>
         </AlertDescription>
       </Alert>
     );
@@ -235,7 +259,7 @@ export function ProfileView() {
             <ChibiAvatar config={avatarConfig} isPro={effectiveIsPro} />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-black text-foreground">Nhân vật TingVí</p>
+            <p className="text-xs font-black text-foreground">Tủ đồ</p>
             <p className="mb-1.5 text-[10px] font-semibold text-muted-foreground">
               Chọn tóc, đồ và phụ kiện yêu thích
             </p>
@@ -245,7 +269,7 @@ export function ProfileView() {
               onClick={openWardrobe}
               className="h-8 px-3 text-[11px]"
             >
-              👕 Đổi trang phục
+              👕 Mở Tủ đồ
             </Button>
           </div>
         </div>
@@ -258,7 +282,7 @@ export function ProfileView() {
             Điểm &amp; Quà
           </h2>
           <span className="text-[11px] font-bold text-muted-foreground tabular-nums">
-            <TingPointBadge points={tingCoins} size="sm" /> · 🛡️ {streakFreezes} khiên
+            <TingPointBadge points={tingCoins} size="sm" /> · 🛡️ {streakFreezes} Khiên giữ chuỗi
           </span>
         </div>
 
@@ -276,7 +300,7 @@ export function ProfileView() {
               <p className="text-xs font-extrabold text-muted-foreground">
                 Điểm Ting tích lũy
               </p>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2">
                 <TingPointBadge
                   points={tingCoins}
                   label="Điểm Ting"
@@ -284,7 +308,7 @@ export function ProfileView() {
                 />
                 <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-black text-rose-700 tabular-nums dark:bg-rose-950/70 dark:text-rose-300">
                   <Flame className="size-3.5 text-rose-500" />
-                  {gamification.currentStreak} ngày
+                  Chuỗi ngày: {gamification.currentStreak}
                 </span>
                 <span className="text-[11px] font-bold text-muted-foreground tabular-nums">
                   🛡️ {streakFreezes}
@@ -397,7 +421,7 @@ export function ProfileView() {
             <span className="flex size-9 items-center justify-center rounded-xl bg-[#E0F2FE] text-sky-600 dark:bg-sky-950/60 dark:text-sky-300">
               <CalendarSync className="size-4.5" />
             </span>
-            <span>Đồng bộ Lịch điện thoại</span>
+            <span>Đồng bộ Lịch</span>
           </span>
           <ChevronRight className="size-4 text-muted-foreground" />
         </Link>

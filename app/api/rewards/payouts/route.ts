@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { getPayoutTypeForReward, TELCO_OPTIONS } from "@/src/lib/lucky-wheel";
 import { getBankShortName } from "@/src/lib/presets";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import { uuidSchema } from "@/src/lib/validators";
 
 export const runtime = "nodejs";
@@ -64,8 +65,14 @@ export async function GET() {
       .limit(30);
 
     if (error) {
+      console.error("[GET /api/rewards/payouts] query error:", error);
       return NextResponse.json(
-        { error: "Chưa tải được lịch sử nhận thưởng." },
+        {
+          error: toFriendlyErrorMessage(
+            error,
+            "Chưa tải được lịch sử nhận thưởng, bạn thử lại nhé."
+          ),
+        },
         { status: 500 }
       );
     }
@@ -74,7 +81,12 @@ export async function GET() {
   } catch (err) {
     console.error("[GET /api/rewards/payouts] Error:", err);
     return NextResponse.json(
-      { error: "Lỗi khi tải danh sách yêu cầu nhận thưởng." },
+      {
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa tải được danh sách yêu cầu nhận thưởng, bạn thử lại nhé."
+        ),
+      },
       { status: 500 }
     );
   }
@@ -251,7 +263,12 @@ export async function POST(request: Request) {
   } catch (err) {
     console.error("[POST /api/rewards/payouts] Error:", err);
     return NextResponse.json(
-      { error: "Lỗi máy chủ khi gửi yêu cầu nhận thưởng." },
+      {
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa gửi được yêu cầu nhận thưởng, bạn thử lại nhé."
+        ),
+      },
       { status: 500 }
     );
   }

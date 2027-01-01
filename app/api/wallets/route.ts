@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getServerUserProStatus } from "@/lib/pro/server";
 import { ensureDefaultWallets, formatWalletRow } from "@/lib/wallets/server";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import {
   buildProLimitReachedBody,
   canCreateLimitedResource,
@@ -59,8 +60,10 @@ export async function GET() {
     console.error("[GET /api/wallets] Error:", err);
     return NextResponse.json(
       {
-        error:
-          err instanceof Error ? err.message : "Không thể tải danh sách ví.",
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa tải được danh sách ví, bạn thử lại nhé."
+        ),
       },
       { status: 500 }
     );
@@ -86,7 +89,12 @@ export async function POST(request: Request) {
     const parsed = createWalletSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || "Thông tin ví chưa hợp lệ." },
+        {
+          error: toFriendlyErrorMessage(
+            parsed.error.issues[0]?.message,
+            "Thông tin ví chưa hợp lệ."
+          ),
+        },
         { status: 400 }
       );
     }
@@ -142,8 +150,14 @@ export async function POST(request: Request) {
       .single();
 
     if (error || !data) {
+      console.error("[POST /api/wallets] insert error:", error);
       return NextResponse.json(
-        { error: error?.message || "Không thể tạo ví mới." },
+        {
+          error: toFriendlyErrorMessage(
+            error,
+            "Chưa tạo được ví mới, bạn thử lại nhé."
+          ),
+        },
         { status: 500 }
       );
     }
@@ -155,7 +169,12 @@ export async function POST(request: Request) {
   } catch (err) {
     console.error("[POST /api/wallets] Error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Lỗi khi tạo ví mới." },
+      {
+        error: toFriendlyErrorMessage(
+          err,
+          "Chưa tạo được ví mới, bạn thử lại nhé."
+        ),
+      },
       { status: 500 }
     );
   }

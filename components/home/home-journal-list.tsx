@@ -108,7 +108,7 @@ export function HomeJournalList({
           <p className="text-sm font-black text-foreground">
             {query.trim()
               ? "Không tìm thấy khoản nào khớp"
-              : "Chưa có ghi chép nào"}
+              : "Chưa có giao dịch"}
           </p>
           <p className="mt-1 text-xs font-bold text-muted-foreground">
             Chạm nút Ghi 1 chạm ở trên hoặc nút + ở giữa để ghi trong 3 giây.
@@ -164,7 +164,9 @@ export function HomeJournalList({
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-sm font-extrabold text-foreground">
-                              {tx.note || meta.label}
+                              {tx.note === "Sửa tiền thật"
+                                ? "Điều chỉnh số dư"
+                                : tx.note || meta.label}
                             </span>
                             <span className="block truncate text-[11px] font-bold text-muted-foreground">
                               {meta.label}

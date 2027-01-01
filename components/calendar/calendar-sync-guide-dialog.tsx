@@ -176,7 +176,7 @@ export function CalendarSyncGuideDialog({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-lg font-black">
               <CalendarSync className="size-5 text-primary" />
-              <span>Hướng dẫn đồng bộ vào Lịch điện thoại</span>
+              <span>Hướng dẫn Đồng bộ Lịch</span>
             </DialogTitle>
             <DialogDescription className="text-xs font-semibold">
               Đưa toàn bộ lịch hóa đơn &amp; gói dùng thử TingVí vào lịch gốc iPhone hoặc Android để nhận chuông nhắc tự động.

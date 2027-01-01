@@ -48,7 +48,7 @@ export const REWARD_SHOP_ITEMS: RewardShopItem[] = [
   },
   {
     code: "excel_export_1x",
-    title: "+1 lượt Xuất báo cáo Excel",
+    title: "+1 lượt Xuất Excel",
     shortTitle: "+1 lượt Excel",
     emoji: "📊",
     points: 100,
@@ -57,8 +57,8 @@ export const REWARD_SHOP_ITEMS: RewardShopItem[] = [
   },
   {
     code: "streak_freeze_1x",
-    title: "+1 Khiên bảo vệ chuỗi Streak",
-    shortTitle: "+1 Khiên chuỗi",
+    title: "+1 Khiên giữ chuỗi",
+    shortTitle: "+1 Khiên giữ chuỗi",
     emoji: "🛡️",
     points: 80,
     description:
@@ -102,7 +102,7 @@ export const EARN_POINTS_TIPS: EarnPointsTip[] = [
   {
     id: "streak",
     emoji: "🔥",
-    title: "Duy trì chuỗi Streak 3 ngày / 7 ngày",
+    title: "Duy trì Chuỗi ngày 3 ngày / 7 ngày",
     rewardLabel: "+20 điểm",
   },
 ];

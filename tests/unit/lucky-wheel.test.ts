@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildEightSliceWheelPrizes,
   computeWheelStopRotation,
   FALLBACK_WHEEL_PRIZES,
   formatRealStockSummary,
   getEligibleWheelPrizes,
+  getMissWheelMessage,
   getWheelDisplayPrizes,
+  isMissPrizeType,
+  normalizeWheelRewardType,
   pickWeightedWheelPrize,
   shouldResetPrizeMonthStock,
   type WheelPrizeDTO,
@@ -83,15 +87,19 @@ const SAMPLE_PRIZES: WheelPrizeDTO[] = [
 ];
 
 describe("lucky-wheel server draw algorithm", () => {
-  it("keeps at least six display slices and preserves server prize order", () => {
+  it("keeps 8 display slices with 2 miss slices symmetrically placed", () => {
+    expect(FALLBACK_WHEEL_PRIZES).toHaveLength(8);
+    expect(
+      FALLBACK_WHEEL_PRIZES.filter((p) => isMissPrizeType(p.reward_type))
+    ).toHaveLength(2);
     expect(getWheelDisplayPrizes([])).toEqual(FALLBACK_WHEEL_PRIZES);
 
-    const displayPrizes = getWheelDisplayPrizes(SAMPLE_PRIZES);
-    expect(displayPrizes).toHaveLength(6);
-    expect(displayPrizes.slice(0, SAMPLE_PRIZES.length)).toEqual(SAMPLE_PRIZES);
-    expect(displayPrizes.slice(SAMPLE_PRIZES.length)).toEqual(
-      FALLBACK_WHEEL_PRIZES.slice(0, 2)
-    );
+    const displayPrizes = buildEightSliceWheelPrizes(SAMPLE_PRIZES);
+    expect(displayPrizes).toHaveLength(8);
+    expect(displayPrizes[2]?.reward_type).toBe("miss");
+    expect(displayPrizes[6]?.reward_type).toBe("miss");
+    expect(normalizeWheelRewardType("miss")).toBe("miss");
+    expect(getMissWheelMessage("miss_1")).toContain("may mắn lần sau");
   });
 
   it("chặn ô quà thật khi số ngày hoạt động < min_active_days", () => {
