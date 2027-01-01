@@ -168,6 +168,10 @@ export const createRecurringItemSchema = z
     status: itemStatusSchema.default("active"),
     notes: optionalNullableTrimmedString(500),
     group_id: z.preprocess(emptyStringToNull, uuidSchema.nullable().optional()),
+    default_wallet_id: z.preprocess(
+      emptyStringToNull,
+      uuidSchema.nullable().optional()
+    ),
     sinking_saved_amount: z.preprocess(
       emptyToUndefined,
       z.coerce
@@ -241,6 +245,10 @@ export const updateRecurringItemSchema = z
     status: itemStatusSchema.optional(),
     notes: optionalNullableTrimmedString(500),
     group_id: z.preprocess(emptyStringToNull, uuidSchema.nullable().optional()),
+    default_wallet_id: z.preprocess(
+      emptyStringToNull,
+      uuidSchema.nullable().optional()
+    ),
     sinking_saved_amount: z.preprocess(
       emptyToUndefined,
       z.coerce

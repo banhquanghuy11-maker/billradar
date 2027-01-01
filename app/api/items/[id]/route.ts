@@ -228,6 +228,9 @@ export async function PATCH(request: Request, context: RouteContext) {
     if (input.group_id !== undefined) {
       updatePayload.group_id = input.group_id;
     }
+    if (input.default_wallet_id !== undefined) {
+      updatePayload.default_wallet_id = input.default_wallet_id;
+    }
     if (input.sinking_saved_amount !== undefined) {
       if (input.sinking_saved_amount > 0) {
         const proStatus = await getServerUserProStatus(

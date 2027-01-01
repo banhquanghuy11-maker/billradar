@@ -55,7 +55,7 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "fixed z-50 flex flex-col bg-popover text-sm text-popover-foreground ring-1 ring-foreground/10 duration-200 outline-none overscroll-y-contain",
+          "fixed z-[51] pointer-events-auto flex flex-col bg-popover text-sm text-popover-foreground ring-1 ring-foreground/10 duration-200 outline-none overscroll-y-contain",
           mobileSheet
             ? [
                 // Mobile (< md): Bottom Sheet trượt từ dưới lên, hỗ trợ safe-area

@@ -130,9 +130,17 @@ export function QuickAddSheet({
     };
   }, [open]);
 
-  // Reset hoặc điền dữ liệu khi mở sheet
+  // Chỉ reset / điền dữ liệu khi sheet mở mới (không bao giờ xóa chữ khi wallets tải xong ở nền)
+  const prevSheetKeyRef = React.useRef<string>("");
   React.useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      prevSheetKeyRef.current = "";
+      return;
+    }
+    const sheetKey = `${editingTx?.id ?? "new"}|${initialDate ?? ""}`;
+    if (prevSheetKeyRef.current === sheetKey) return;
+    prevSheetKeyRef.current = sheetKey;
+
     setErrorMessage(null);
     manualTypeRef.current = Boolean(editingTx);
     manualCategoryRef.current = Boolean(editingTx);
@@ -162,8 +170,11 @@ export function QuickAddSheet({
       setCategory("food");
       setNote("");
       setDateInput(initialDate || "");
-      const def = wallets.find((w) => w.is_default) ?? wallets[0];
-      setWalletId((prev) => prev || def?.id || "");
+      setWalletId((prev) => {
+        if (prev) return prev;
+        const def = wallets.find((w) => w.is_default) ?? wallets[0];
+        return def?.id ?? "";
+      });
     }
   }, [open, editingTx, initialDate, wallets]);
 

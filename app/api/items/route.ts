@@ -228,6 +228,7 @@ export async function POST(request: Request) {
       cancel_url: input.cancel_url ?? null,
       status: input.status,
       notes: input.notes ?? null,
+      default_wallet_id: input.default_wallet_id ?? null,
     };
 
     const { data, error } = await admin
