@@ -83,6 +83,71 @@ describe("parseQuickTransaction (Ghi chi tiêu / thu nhập 3 giây)", () => {
     });
   });
 
+  it("nhận diện chuẩn số tiền bằng giọng nói tiếng Việt tự nhiên", () => {
+    expect(parseQuickTransaction("trà sữa 35 nghìn")).toEqual({
+      type: "expense",
+      amount: 35_000,
+      category: "snack",
+      note: "Trà sữa",
+    });
+
+    expect(parseQuickTransaction("trà sữa ba mươi lăm nghìn")).toEqual({
+      type: "expense",
+      amount: 35_000,
+      category: "snack",
+      note: "Trà sữa",
+    });
+
+    expect(parseQuickTransaction("đổ xăng năm mươi cành")).toEqual({
+      type: "expense",
+      amount: 50_000,
+      category: "transport",
+      note: "Đổ xăng",
+    });
+
+    expect(parseQuickTransaction("cơm tấm bốn mươi ngàn")).toEqual({
+      type: "expense",
+      amount: 40_000,
+      category: "food",
+      note: "Cơm tấm",
+    });
+
+    expect(parseQuickTransaction("mua áo trăm rưỡi")).toEqual({
+      type: "expense",
+      amount: 150_000,
+      category: "shopping",
+      note: "Mua áo",
+    });
+
+    expect(parseQuickTransaction("lương hai triệu rưỡi")).toEqual({
+      type: "income",
+      amount: 2_500_000,
+      category: "salary",
+      note: "Lương",
+    });
+
+    expect(parseQuickTransaction("thu triệu rưỡi")).toEqual({
+      type: "income",
+      amount: 1_500_000,
+      category: "other_income",
+      note: "",
+    });
+
+    expect(parseQuickTransaction("cà phê hai lăm cành")).toEqual({
+      type: "expense",
+      amount: 25_000,
+      category: "snack",
+      note: "Cà phê",
+    });
+
+    expect(parseQuickTransaction("ăn sáng năm chục")).toEqual({
+      type: "expense",
+      amount: 50_000,
+      category: "food",
+      note: "Ăn sáng",
+    });
+  });
+
   it("trả về giá trị mặc định an toàn khi chuỗi rỗng", () => {
     expect(parseQuickTransaction("   ")).toEqual({
       type: "expense",

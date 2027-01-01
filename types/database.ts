@@ -66,6 +66,7 @@ export interface Database {
           sound_enabled: boolean;
           last_coin_reward_date: string | null;
           daily_coin_earned: number;
+          streak_freezes: number;
           created_at: string;
           updated_at: string;
         };
@@ -96,6 +97,7 @@ export interface Database {
           sound_enabled?: boolean;
           last_coin_reward_date?: string | null;
           daily_coin_earned?: number;
+          streak_freezes?: number;
           created_at?: string;
           updated_at?: string;
         };
@@ -126,6 +128,7 @@ export interface Database {
           sound_enabled?: boolean;
           last_coin_reward_date?: string | null;
           daily_coin_earned?: number;
+          streak_freezes?: number;
           created_at?: string;
           updated_at?: string;
         };
@@ -667,6 +670,60 @@ export interface Database {
           user_id?: string;
           item_key?: string;
           purchased_at?: string;
+        };
+        Relationships: [];
+      };
+      category_budgets: {
+        Row: {
+          id: string;
+          user_id: string;
+          category: string;
+          monthly_limit: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          category: string;
+          monthly_limit: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          category?: string;
+          monthly_limit?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      quest_claims: {
+        Row: {
+          id: string;
+          user_id: string;
+          claim_date: string;
+          quest_key: string;
+          reward_coins: number;
+          claimed_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          claim_date?: string;
+          quest_key: string;
+          reward_coins?: number;
+          claimed_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          claim_date?: string;
+          quest_key?: string;
+          reward_coins?: number;
+          claimed_at?: string;
         };
         Relationships: [];
       };

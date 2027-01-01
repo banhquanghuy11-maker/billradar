@@ -240,8 +240,15 @@ export async function POST(request: Request) {
       );
     }
 
-    // Tự động cập nhật số dư ví tương ứng & thưởng +5 Xu TingVí song song
-    const [updatedWallet, coinReward] = await Promise.all([
+    // Kiểm tra giới hạn chi tiêu của danh mục trong tháng nếu đây là khoản Chi
+    const monthKey = getVnMonthKey(occurredAt);
+    const [yStr, mStr] = monthKey.split("-");
+    const y = Number(yStr);
+    const m = Number(mStr);
+    const monthStartUtc = new Date(Date.UTC(y, m - 1, 1, -7, 0, 0)).toISOString();
+    const monthEndUtc = new Date(Date.UTC(y, m, 1, -7, 0, 0)).toISOString();
+
+    const [updatedWallet, coinReward, budgetAlert] = await Promise.all([
       targetWallet
         ? adjustWalletBalance(
             admin,
@@ -251,6 +258,50 @@ export async function POST(request: Request) {
           )
         : Promise.resolve(null),
       grantCoinsToUser(admin, user.id, "tx").catch(() => null),
+      input.type === "expense"
+        ? (async () => {
+            try {
+              const { data: budgetRow } = await admin
+                .from("category_budgets")
+                .select("monthly_limit")
+                .eq("user_id", user.id)
+                .eq("category", input.category)
+                .maybeSingle();
+              if (!budgetRow || Number(budgetRow.monthly_limit) <= 0) {
+                return null;
+              }
+              const limit = Number(budgetRow.monthly_limit);
+              const { data: catTxs } = await admin
+                .from("transactions")
+                .select("amount, occurred_at")
+                .eq("user_id", user.id)
+                .eq("type", "expense")
+                .eq("category", input.category)
+                .gte("occurred_at", monthStartUtc)
+                .lt("occurred_at", monthEndUtc);
+
+              const spent = (catTxs ?? [])
+                .filter((r) => getVnMonthKey(r.occurred_at) === monthKey)
+                .reduce((s, r) => s + Number(r.amount ?? 0), 0);
+              const percent = Math.round((spent / limit) * 100);
+              if (percent < 80) return null;
+
+              const meta = getTxCategoryMeta(input.category, "expense");
+              return {
+                category: input.category,
+                label: meta.label,
+                emoji: meta.emoji,
+                spent,
+                limit,
+                percent,
+                over: spent >= limit,
+                over_amount: Math.max(0, spent - limit),
+              };
+            } catch {
+              return null;
+            }
+          })()
+        : Promise.resolve(null),
     ]);
 
     const dto: TransactionDTO = {
@@ -268,7 +319,12 @@ export async function POST(request: Request) {
     };
 
     return NextResponse.json(
-      { transaction: dto, wallet: updatedWallet, coin_reward: coinReward },
+      {
+        transaction: dto,
+        wallet: updatedWallet,
+        coin_reward: coinReward,
+        budget_alert: budgetAlert,
+      },
       { status: 201 }
     );
   } catch (err) {

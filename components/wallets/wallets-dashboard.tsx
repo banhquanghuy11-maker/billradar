@@ -5,6 +5,7 @@ import {
   AlertCircle,
   ArrowDown,
   ArrowLeftRight,
+  Camera,
   ChevronLeft,
   ChevronRight,
   Eye,
@@ -34,6 +35,7 @@ import type { RecurringItemDTO } from "@/components/items/types";
 import { useMascot } from "@/components/mascot/mascot-context";
 import { WeeklyInsightBubble } from "@/components/mascot/weekly-insight-bubble";
 import { PiggyBankSection } from "@/components/piggy/piggy-bank-section";
+import { StoryShareDialog } from "@/components/recap/story-share-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -48,6 +50,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { CategoryBudgetsSection } from "./category-budgets-section";
 import {
   SpendingDonutSvg,
   type DonutSliceItem,
@@ -112,6 +115,7 @@ export function WalletsDashboard() {
   const [selectedCategory, setSelectedCategory] = React.useState<string | null>(
     null
   );
+  const [storyOpen, setStoryOpen] = React.useState(false);
 
   // Dialog Thêm / Sửa ví
   const [walletDialogOpen, setWalletDialogOpen] = React.useState(false);
@@ -403,7 +407,17 @@ export function WalletsDashboard() {
     [wallets]
   );
 
-  const slices = summary?.category_breakdown ?? [];
+  const slices = React.useMemo(
+    () => summary?.category_breakdown ?? [],
+    [summary]
+  );
+  const monthSpentByCategory = React.useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const s of slices) {
+      map[s.category] = (map[s.category] ?? 0) + s.amount;
+    }
+    return map;
+  }, [slices]);
   const totalExpense = summary?.total_expense ?? 0;
   const totalIncome = summary?.total_income ?? 0;
   const netAmount = totalIncome - totalExpense;
@@ -430,19 +444,32 @@ export function WalletsDashboard() {
 
   return (
     <div className="space-y-4">
-      {/* Đầu trang gọn có Bé Ví Chibi ôm đồng xu */}
-      <div className="flex items-center gap-2.5">
-        <button
+      {/* Đầu trang gọn có Bé Ví Chibi ôm đồng xu + Nút Tạo ảnh khoe */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <button
+            type="button"
+            onClick={openWardrobe}
+            aria-label="Mở Tủ đồ Bé Ví"
+            className="shrink-0 transition-transform active:scale-90 cursor-pointer"
+          >
+            <TingViMascot variant="piggy" animated className="size-11" />
+          </button>
+          <h1 className="truncate text-xl sm:text-2xl font-black tracking-tight">
+            {activeSubTab === "piggy" ? "Ống heo mục tiêu" : "Ví & Thống kê"}
+          </h1>
+        </div>
+
+        <Button
           type="button"
-          onClick={openWardrobe}
-          aria-label="Mở Tủ đồ Bé Ví"
-          className="shrink-0 transition-transform active:scale-90 cursor-pointer"
+          size="xs"
+          variant="accent"
+          onClick={() => setStoryOpen(true)}
+          className="shrink-0"
         >
-          <TingViMascot variant="piggy" animated className="size-11" />
-        </button>
-        <h1 className="text-xl sm:text-2xl font-black tracking-tight">
-          {activeSubTab === "piggy" ? "Ống heo mục tiêu" : "Ví & Thống kê"}
-        </h1>
+          <Camera className="size-3.5" />
+          <span>Tạo ảnh khoe</span>
+        </Button>
       </div>
 
       {/* 2 tab con mượt ở trên cùng: Ví & Biểu đồ | Ống heo */}
@@ -785,8 +812,23 @@ export function WalletsDashboard() {
           )}
         </CardContent>
       </Card>
+
+      {/* ================================================================= */}
+      {/* 4. GIỚI HẠN CHI TIÊU THEO DANH MỤC (HŨ CHI TIÊU)                  */}
+      {/* ================================================================= */}
+      <CategoryBudgetsSection
+        monthSpentByCategory={monthSpentByCategory}
+        hideNumbers={hideBalance}
+      />
         </>
       )}
+
+      {/* THẺ ẢNH STORY 9:16 CHIA SẺ TỔNG KẾT THÁNG */}
+      <StoryShareDialog
+        open={storyOpen}
+        onOpenChange={setStoryOpen}
+        initialMonthKey={monthKey}
+      />
 
       {/* ================================================================= */}
       {/* DIALOG THÊM / SỬA VÍ                                              */}

@@ -12,6 +12,18 @@ import {
   type MascotEquipped,
   type MascotSlot,
 } from "@/src/lib/mascot-items";
+import { formatShortCompactVnd } from "@/src/lib/piggy";
+
+export interface BudgetAlertPayload {
+  category: string;
+  label: string;
+  emoji: string;
+  spent: number;
+  limit: number;
+  percent: number;
+  over: boolean;
+  over_amount: number;
+}
 
 export interface CoinToastPayload {
   granted: number;
@@ -32,13 +44,20 @@ export function notifyCoinReward(payload: CoinToastPayload | null | undefined) {
 interface MascotContextValue {
   tingCoins: number;
   dailyCoinEarned: number;
+  streakFreezes: number;
+  claimableQuestsCount: number;
+  allQuestsClaimed: boolean;
   equipped: MascotEquipped;
   inventory: string[];
   soundEnabled: boolean;
   wardrobeOpen: boolean;
   setWardrobeOpen: (open: boolean) => void;
   openWardrobe: () => void;
+  questsOpen: boolean;
+  setQuestsOpen: (open: boolean) => void;
+  openQuests: () => void;
   refreshMascot: () => Promise<void>;
+  refreshQuests: () => Promise<void>;
   equipItem: (slot: MascotSlot, itemKey: string | null) => Promise<void>;
   buyItem: (
     itemKey: string
@@ -67,6 +86,7 @@ export function useOptionalMascotEquipped(): MascotEquipped | null {
 interface MascotProviderProps {
   userId: string;
   initialCoins?: number;
+  initialStreakFreezes?: number;
   initialEquipped?: MascotEquipped;
   initialInventory?: string[];
   initialSoundEnabled?: boolean;
@@ -76,6 +96,7 @@ interface MascotProviderProps {
 export function MascotProvider({
   userId,
   initialCoins = 50,
+  initialStreakFreezes = 1,
   initialEquipped,
   initialInventory = [],
   initialSoundEnabled = true,
@@ -83,19 +104,29 @@ export function MascotProvider({
 }: MascotProviderProps) {
   const [tingCoins, setTingCoins] = React.useState(initialCoins);
   const [dailyCoinEarned, setDailyCoinEarned] = React.useState(0);
+  const [streakFreezes, setStreakFreezes] = React.useState(initialStreakFreezes);
+  const [claimableQuestsCount, setClaimableQuestsCount] = React.useState(0);
+  const [allQuestsClaimed, setAllQuestsClaimed] = React.useState(false);
   const [equipped, setEquipped] = React.useState<MascotEquipped>(
     initialEquipped ?? { hat: null, eyewear: null, accessory: null }
   );
   const [inventory, setInventory] = React.useState<string[]>(initialInventory);
   const [soundEnabled, setSoundEnabled] = React.useState(initialSoundEnabled);
   const [wardrobeOpen, setWardrobeOpen] = React.useState(false);
+  const [questsOpen, setQuestsOpen] = React.useState(false);
 
-  // Floating coin reward toast
+  // Floating coin reward toast & friendly category budget alert toast
   const [coinToast, setCoinToast] = React.useState<{
     id: number;
     text: string;
   } | null>(null);
+  const [budgetToast, setBudgetToast] = React.useState<{
+    id: number;
+    text: string;
+    over: boolean;
+  } | null>(null);
   const toastTimerRef = React.useRef<number | null>(null);
+  const budgetTimerRef = React.useRef<number | null>(null);
 
   const showCoinToast = React.useCallback((granted: number, label?: string) => {
     if (granted <= 0) return;
@@ -126,6 +157,9 @@ export function MascotProvider({
       if (typeof json.daily_coin_earned === "number") {
         setDailyCoinEarned(json.daily_coin_earned);
       }
+      if (typeof json.streak_freezes === "number") {
+        setStreakFreezes(json.streak_freezes);
+      }
       if (json.equipped) setEquipped(json.equipped as MascotEquipped);
       if (Array.isArray(json.inventory)) {
         setInventory(json.inventory as string[]);
@@ -138,6 +172,24 @@ export function MascotProvider({
       // Bỏ qua lỗi mạng nền
     }
   }, []);
+
+  const refreshQuests = React.useCallback(async () => {
+    try {
+      const res = await fetch("/api/quests", { cache: "no-store" });
+      if (!res.ok) return;
+      const json = await res.json();
+      setClaimableQuestsCount(Number(json.claimable_count ?? 0));
+      setAllQuestsClaimed(Boolean(json.all_claimed));
+    } catch {
+      // Bỏ qua
+    }
+  }, []);
+
+  React.useEffect(() => {
+    if (userId) {
+      void refreshQuests();
+    }
+  }, [userId, refreshQuests]);
 
   // Điểm danh nhận +5 Xu lần đầu mở app trong ngày
   React.useEffect(() => {
@@ -207,14 +259,40 @@ export function MascotProvider({
     };
 
     const onOpenWardrobe = () => setWardrobeOpen(true);
+    const onOpenQuests = () => setQuestsOpen(true);
+    const onQuestRefresh = () => {
+      void refreshQuests();
+    };
+    const onBudgetAlert = (event: Event) => {
+      const custom = event as CustomEvent<BudgetAlertPayload>;
+      const a = custom.detail;
+      if (!a) return;
+      if (budgetTimerRef.current) {
+        window.clearTimeout(budgetTimerRef.current);
+      }
+      const msg = a.over
+        ? `${a.emoji} Hũ ${a.label} vượt ${formatShortCompactVnd(a.over_amount)} rồi nha!`
+        : `${a.emoji} Hũ ${a.label} đã chạm ${a.percent}% trần tháng này!`;
+      setBudgetToast({ id: Date.now(), text: msg, over: a.over });
+      budgetTimerRef.current = window.setTimeout(() => {
+        setBudgetToast(null);
+        budgetTimerRef.current = null;
+      }, 4000);
+    };
 
     window.addEventListener("tingvi:coin-reward", onCoinReward);
     window.addEventListener("tingvi:open-wardrobe", onOpenWardrobe);
+    window.addEventListener("tingvi:open-quests", onOpenQuests);
+    window.addEventListener("tingvi:quest-refresh", onQuestRefresh);
+    window.addEventListener("tingvi:budget-alert", onBudgetAlert);
     return () => {
       window.removeEventListener("tingvi:coin-reward", onCoinReward);
       window.removeEventListener("tingvi:open-wardrobe", onOpenWardrobe);
+      window.removeEventListener("tingvi:open-quests", onOpenQuests);
+      window.removeEventListener("tingvi:quest-refresh", onQuestRefresh);
+      window.removeEventListener("tingvi:budget-alert", onBudgetAlert);
     };
-  }, [showCoinToast]);
+  }, [showCoinToast, refreshQuests]);
 
   // Mặc / tháo đồ với Optimistic UI 0ms
   const equipItem = React.useCallback(
@@ -258,10 +336,13 @@ export function MascotProvider({
       }
 
       if (typeof json.ting_coins === "number") setTingCoins(json.ting_coins);
+      if (typeof json.streak_freezes === "number") {
+        setStreakFreezes(json.streak_freezes);
+      }
       if (json.equipped) setEquipped(json.equipped as MascotEquipped);
       if (Array.isArray(json.inventory)) {
         setInventory(json.inventory as string[]);
-      } else {
+      } else if (itemKey !== "streak_freeze") {
         setInventory((prev) =>
           prev.includes(itemKey) ? prev : [...prev, itemKey]
         );
@@ -299,13 +380,20 @@ export function MascotProvider({
     () => ({
       tingCoins,
       dailyCoinEarned,
+      streakFreezes,
+      claimableQuestsCount,
+      allQuestsClaimed,
       equipped,
       inventory,
       soundEnabled,
       wardrobeOpen,
       setWardrobeOpen,
       openWardrobe: () => setWardrobeOpen(true),
+      questsOpen,
+      setQuestsOpen,
+      openQuests: () => setQuestsOpen(true),
       refreshMascot,
+      refreshQuests,
       equipItem,
       buyItem,
       toggleSound,
@@ -313,11 +401,16 @@ export function MascotProvider({
     [
       tingCoins,
       dailyCoinEarned,
+      streakFreezes,
+      claimableQuestsCount,
+      allQuestsClaimed,
       equipped,
       inventory,
       soundEnabled,
       wardrobeOpen,
+      questsOpen,
       refreshMascot,
+      refreshQuests,
       equipItem,
       buyItem,
       toggleSound,
@@ -338,6 +431,25 @@ export function MascotProvider({
           <div className="inline-flex items-center gap-1.5 rounded-full border-2 border-amber-300 bg-[#FEF3C7] px-3.5 py-1.5 text-xs font-black text-amber-950 shadow-md dark:border-amber-700 dark:bg-amber-950/95 dark:text-amber-100">
             <span className="text-sm leading-none">🪙</span>
             <span className="whitespace-nowrap">{coinToast.text}</span>
+          </div>
+        </div>
+      )}
+
+      {/* Nhắc khéo từ Bé Ví khi danh mục sắp chạm / vượt mức trần */}
+      {budgetToast && (
+        <div
+          key={budgetToast.id}
+          role="status"
+          className="pointer-events-none fixed left-1/2 top-[calc(6.9rem+env(safe-area-inset-top,0px))] z-[84] max-w-[92vw] -translate-x-1/2 animate-in fade-in-0 slide-in-from-top-2 duration-200"
+        >
+          <div
+            className={
+              budgetToast.over
+                ? "inline-flex items-center gap-1.5 rounded-full border-2 border-rose-300 bg-[#FFE4EC] px-3.5 py-1.5 text-xs font-black text-rose-900 shadow-md dark:border-rose-700 dark:bg-rose-950/95 dark:text-rose-100"
+                : "inline-flex items-center gap-1.5 rounded-full border-2 border-amber-300 bg-[#FEF3C7] px-3.5 py-1.5 text-xs font-black text-amber-950 shadow-md dark:border-amber-700 dark:bg-amber-950/95 dark:text-amber-100"
+            }
+          >
+            <span className="truncate">{budgetToast.text}</span>
           </div>
         </div>
       )}

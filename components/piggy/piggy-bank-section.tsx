@@ -279,6 +279,7 @@ export function PiggyBankSection({
       if (json.coin_reward?.granted > 0) {
         notifyCoinReward(json.coin_reward);
       }
+      window.dispatchEvent(new CustomEvent("tingvi:quest-refresh"));
     } catch {
       setPiggies(previousPiggies);
       setErrorMessage("Mất kết nối mạng khi đút xu.");
@@ -354,6 +355,7 @@ export function PiggyBankSection({
       if (json.coin_reward?.granted > 0) {
         notifyCoinReward(json.coin_reward);
       }
+      window.dispatchEvent(new CustomEvent("tingvi:quest-refresh"));
       setDetailPiggyId(null);
     } catch {
       setCustomError("Lỗi kết nối máy chủ.");

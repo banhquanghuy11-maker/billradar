@@ -15,6 +15,7 @@ import {
   Loader2,
   Pencil,
   QrCode,
+  Shield,
   ShieldCheck,
   Shirt,
   Sparkles,
@@ -50,6 +51,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { RecapDialog } from "@/components/recap/recap-dialog";
+import { StoryShareDialog } from "@/components/recap/story-share-dialog";
 import { AvatarPickerDialog } from "./avatar-picker-dialog";
 import { TrophyCabinet } from "./trophy-cabinet";
 import { UserAvatar } from "./user-avatar";
@@ -70,6 +72,7 @@ interface ProfilePageResponse {
     plan?: string;
     pro_expires_at?: string | null;
     is_pro?: boolean;
+    streak_freezes?: number;
     created_at: string;
   };
   google_avatar_url: string | null;
@@ -103,7 +106,7 @@ function formatJoinedMonthYear(iso: string): string {
 
 export function ProfileView() {
   const { isPro, isAdmin, proExpiresAt, openUpgradeModal } = usePro();
-  const { tingCoins, openWardrobe } = useMascot();
+  const { tingCoins, streakFreezes, openWardrobe } = useMascot();
   const [data, setData] = React.useState<ProfilePageResponse | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
@@ -112,6 +115,7 @@ export function ProfileView() {
   const [avatarPickerOpen, setAvatarPickerOpen] = React.useState(false);
   const [editOpen, setEditOpen] = React.useState(false);
   const [recapOpen, setRecapOpen] = React.useState(false);
+  const [storyOpen, setStoryOpen] = React.useState(false);
 
   // Form chỉnh sửa hồ sơ
   const [editDisplayName, setEditDisplayName] = React.useState("");
@@ -355,6 +359,15 @@ export function ProfileView() {
                 type="button"
                 variant="accent"
                 size="sm"
+                onClick={() => setStoryOpen(true)}
+              >
+                <Camera className="size-3.5" />
+                Tạo ảnh khoe
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
                 onClick={() => {
                   if (!effectiveIsPro) {
                     openUpgradeModal("recap_csv");
@@ -481,10 +494,21 @@ export function ProfileView() {
       {/* 2. HÀNG 4 CHỈ SỐ CÁ NHÂN NỔI BẬT (2x2 Mobile, 4 cột Desktop) */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Card className="border-amber-200 bg-gradient-to-br from-amber-50/75 via-card to-card dark:border-amber-900/60 dark:from-amber-950/30">
-          <CardContent className="p-4 space-y-1">
-            <div className="flex items-center gap-1.5 text-xs font-extrabold text-amber-700 dark:text-amber-300">
-              <Flame className="size-4 fill-amber-500 text-amber-500 shrink-0" />
-              <span>Chuỗi lửa hiện tại</span>
+          <CardContent className="p-4 space-y-1.5">
+            <div className="flex items-center justify-between gap-1.5">
+              <div className="flex items-center gap-1.5 text-xs font-extrabold text-amber-700 dark:text-amber-300">
+                <Flame className="size-4 fill-amber-500 text-amber-500 shrink-0" />
+                <span>Chuỗi lửa</span>
+              </div>
+              <button
+                type="button"
+                onClick={openWardrobe}
+                title="Mua thêm Khiên giữ chuỗi trong Tủ đồ Bé Ví"
+                className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-[#E0F2FE] px-2 py-0.5 text-[10px] font-black text-sky-800 tabular-nums active:scale-95 cursor-pointer dark:border-sky-800 dark:bg-sky-950/70 dark:text-sky-200"
+              >
+                <Shield className="size-3 text-sky-500" />
+                <span>{streakFreezes ?? profile.streak_freezes ?? 1} khiên</span>
+              </button>
             </div>
             <p className="text-2xl sm:text-3xl font-black text-amber-600 dark:text-amber-400 tabular-nums">
               {gamification.currentStreak}
@@ -492,8 +516,8 @@ export function ProfileView() {
                 kỳ
               </span>
             </p>
-            <p className="text-[11px] font-bold text-muted-foreground tabular-nums">
-              Kỷ lục cao nhất: {gamification.bestStreak} kỳ
+            <p className="text-[11px] font-bold text-muted-foreground leading-snug">
+              Tự bảo vệ chuỗi lửa nếu lỡ quên 1 ngày
             </p>
           </CardContent>
         </Card>
@@ -628,8 +652,9 @@ export function ProfileView() {
         </CardContent>
       </Card>
 
-      {/* THẺ TỔNG KẾT THÁNG (TINGVÍ RECAP) */}
+      {/* THẺ TỔNG KẾT THÁNG (TINGVÍ RECAP) & ẢNH KHOE STORY 9:16 */}
       <RecapDialog open={recapOpen} onOpenChange={setRecapOpen} />
+      <StoryShareDialog open={storyOpen} onOpenChange={setStoryOpen} />
 
       {/* BOTTOM SHEET / MODAL ĐỔI ẢNH ĐẠI DIỆN */}
       <AvatarPickerDialog

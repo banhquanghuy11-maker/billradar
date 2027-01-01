@@ -7,11 +7,14 @@ import {
   CalendarClock,
   CalendarSync,
   Crown,
+  Gift,
   NotebookPen,
   Pencil,
   Plus,
+  Search,
   Shirt,
   Trash2,
+  X,
   Zap,
 } from "lucide-react";
 import { cn } from "cn";
@@ -27,6 +30,7 @@ import { STUDENT_PRESETS, type StudentPreset } from "@/src/lib/presets";
 import { resolveServiceVisual } from "@/src/lib/service-icons";
 import type { PaymentHistoryRecord } from "@/src/lib/spending-history";
 import {
+  ALL_TX_CATEGORIES,
   calculateDailyAllowance,
   getTxCategoryMeta,
   getVnDateKey,
@@ -201,10 +205,17 @@ function formatDayGroupHeader(dateKey: string, todayKey: string): string {
 
 export function RadarDashboard() {
   const { isPro, openUpgradeModal } = usePro();
-  const { openWardrobe } = useMascot();
+  const { openWardrobe, openQuests, claimableQuestsCount, allQuestsClaimed } =
+    useMascot();
   const currentMonthKey = React.useMemo(() => getVnMonthKey(), []);
   const todayKey = React.useMemo(() => getTodayInHoChiMinh(), []);
   const [insightHidden, setInsightHidden] = React.useState(false);
+
+  // Tìm kiếm & lọc Sổ hôm nay
+  const [searchOpen, setSearchOpen] = React.useState(false);
+  const [txSearch, setTxSearch] = React.useState("");
+  const [txCatFilter, setTxCatFilter] = React.useState<string>("all");
+  const [txWalletFilter, setTxWalletFilter] = React.useState<string>("all");
 
   const [analytics, setAnalytics] = React.useState<AnalyticsDTO | null>(null);
   const [items, setItems] = React.useState<RecurringItemDTO[]>([]);
@@ -690,13 +701,55 @@ export function RadarDashboard() {
       };
     }, [scopedItems]);
 
+  // Danh sách ví xuất hiện trong giao dịch tháng để tạo chip lọc nhanh
+  const txWalletOptions = React.useMemo(() => {
+    const map = new Map<string, string>();
+    for (const tx of monthTransactions) {
+      if (tx.wallet_id && tx.wallet_name) {
+        map.set(tx.wallet_id, tx.wallet_name);
+      }
+    }
+    return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
+  }, [monthTransactions]);
+
+  const hasActiveTxFilter =
+    txSearch.trim().length > 0 ||
+    txCatFilter !== "all" ||
+    txWalletFilter !== "all";
+
+  const filteredMonthTransactions = React.useMemo(() => {
+    const q = txSearch.trim().toLowerCase();
+    return monthTransactions.filter((tx) => {
+      if (txCatFilter !== "all" && tx.category !== txCatFilter) return false;
+      if (txWalletFilter !== "all" && tx.wallet_id !== txWalletFilter) {
+        return false;
+      }
+      if (q) {
+        const cat = getTxCategoryMeta(tx.category, tx.type);
+        const hay = `${tx.note} ${cat.label} ${tx.wallet_name ?? ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [monthTransactions, txSearch, txCatFilter, txWalletFilter]);
+
+  const filteredTotals = React.useMemo(() => {
+    let expense = 0;
+    let income = 0;
+    for (const tx of filteredMonthTransactions) {
+      if (tx.type === "income") income += tx.amount;
+      else expense += tx.amount;
+    }
+    return { expense, income, count: filteredMonthTransactions.length };
+  }, [filteredMonthTransactions]);
+
   // Nhóm giao dịch Sổ hôm nay theo ngày (Hôm nay, Hôm qua, dd/MM)
   const groupedTransactions = React.useMemo(() => {
     const map = new Map<
       string,
       { dateKey: string; label: string; dayExpense: number; list: TransactionDTO[] }
     >();
-    for (const tx of monthTransactions) {
+    for (const tx of filteredMonthTransactions) {
       const dateKey = getVnDateKey(tx.occurred_at);
       const existing = map.get(dateKey);
       if (existing) {
@@ -714,7 +767,7 @@ export function RadarDashboard() {
     return Array.from(map.values()).sort((a, b) =>
       b.dateKey.localeCompare(a.dateKey)
     );
-  }, [monthTransactions, todayKey]);
+  }, [filteredMonthTransactions, todayKey]);
 
   const allowanceWalletMood: WalletMood =
     dailyAllowance.mood === "alarm" ? "alert" : dailyAllowance.mood;
@@ -911,6 +964,32 @@ export function RadarDashboard() {
         />
       )}
 
+      {/* Thanh rút gọn 1 dòng Nhiệm vụ hôm nay (chỉ hiện khi chưa nhận hết quà) */}
+      {!loading && !allQuestsClaimed && (
+        <button
+          type="button"
+          onClick={openQuests}
+          className="flex min-h-11 w-full items-center justify-between gap-2 rounded-2xl border-2 border-amber-200 border-b-4 border-b-amber-300 bg-[#FEF3C7]/80 px-3.5 py-2 text-left transition-all hover:bg-[#FEF3C7] active:border-b-0 active:translate-y-[3px] dark:border-amber-800 dark:border-b-amber-950 dark:bg-amber-950/40 cursor-pointer"
+        >
+          <span className="flex items-center gap-2 min-w-0">
+            <span className="relative flex size-7 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-amber-950">
+              <Gift className="size-4" />
+              {claimableQuestsCount > 0 && (
+                <span className="absolute -top-1 -right-1 size-2.5 rounded-full bg-rose-500 ring-2 ring-[#FEF3C7] animate-ping" />
+              )}
+            </span>
+            <span className="truncate text-xs font-black text-amber-950 dark:text-amber-100">
+              {claimableQuestsCount > 0
+                ? `Bạn có ${claimableQuestsCount} quà nhiệm vụ đang chờ nhận!`
+                : "Nhiệm vụ vui hôm nay · Nhận tối đa +50 Xu"}
+            </span>
+          </span>
+          <span className="shrink-0 rounded-full bg-rose-500 px-2.5 py-0.5 text-[10px] font-black text-white">
+            {claimableQuestsCount > 0 ? "Nhận ngay" : "Mở"}
+          </span>
+        </button>
+      )}
+
       {/* ================================================================= */}
       {/* DẢI 2 TAB CHÍNH: SỔ HÔM NAY | HÓA ĐƠN SẮP TỚI                     */}
       {/* ================================================================= */}
@@ -969,8 +1048,171 @@ export function RadarDashboard() {
       {/* ================================================================= */}
       {mainTab === "journal" && (
         <section className="space-y-3">
+          {/* Thanh tiêu đề + nút kính lúp mở tìm kiếm & lọc nhanh */}
+          {!loading && monthTransactions.length > 0 && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-black text-muted-foreground">
+                  {hasActiveTxFilter
+                    ? `Đang lọc ${filteredTotals.count} khoản`
+                    : `${monthTransactions.length} giao dịch tháng này`}
+                </p>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (searchOpen && hasActiveTxFilter) {
+                      setTxSearch("");
+                      setTxCatFilter("all");
+                      setTxWalletFilter("all");
+                    }
+                    setSearchOpen((v) => !v);
+                  }}
+                  aria-label="Tìm kiếm và lọc giao dịch"
+                  className={cn(
+                    "inline-flex h-9 items-center gap-1.5 rounded-full border-2 px-3 text-xs font-extrabold transition-all active:scale-95 cursor-pointer",
+                    searchOpen || hasActiveTxFilter
+                      ? "border-emerald-500 bg-[#E8FBF3] text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200"
+                      : "border-border bg-card text-foreground hover:bg-muted/50"
+                  )}
+                >
+                  {searchOpen ? (
+                    <X className="size-3.5" />
+                  ) : (
+                    <Search className="size-3.5" />
+                  )}
+                  <span>{searchOpen ? "Đóng lọc" : "Tìm kiếm"}</span>
+                </button>
+              </div>
+
+              {(searchOpen || hasActiveTxFilter) && (
+                <div className="space-y-2 rounded-2xl border-2 border-border bg-card p-3">
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <input
+                      type="search"
+                      value={txSearch}
+                      onChange={(e) => setTxSearch(e.target.value)}
+                      placeholder='Tìm ghi chú: "trà sữa", "xăng"...'
+                      className="h-10 w-full rounded-xl border-2 border-input bg-background pl-9 pr-3 text-base font-semibold outline-none focus:border-primary md:text-sm"
+                    />
+                  </div>
+
+                  {/* Lọc nhanh theo danh mục */}
+                  <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+                    <button
+                      type="button"
+                      onClick={() => setTxCatFilter("all")}
+                      className={cn(
+                        "min-h-8 shrink-0 rounded-full border px-2.5 text-[11px] font-extrabold cursor-pointer",
+                        txCatFilter === "all"
+                          ? "border-emerald-500 bg-emerald-500 text-white"
+                          : "border-border bg-muted/40 text-muted-foreground"
+                      )}
+                    >
+                      Tất cả
+                    </button>
+                    {ALL_TX_CATEGORIES.map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setTxCatFilter(cat.id)}
+                        className={cn(
+                          "min-h-8 shrink-0 rounded-full border px-2.5 text-[11px] font-extrabold whitespace-nowrap cursor-pointer",
+                          txCatFilter === cat.id
+                            ? "border-rose-400 bg-rose-500 text-white"
+                            : "border-border bg-muted/40 text-muted-foreground"
+                        )}
+                      >
+                        {cat.emoji} {cat.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Lọc nhanh theo Ví (nếu có > 1 ví) */}
+                  {txWalletOptions.length > 1 && (
+                    <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+                      <button
+                        type="button"
+                        onClick={() => setTxWalletFilter("all")}
+                        className={cn(
+                          "min-h-7 shrink-0 rounded-full border px-2.5 text-[11px] font-extrabold cursor-pointer",
+                          txWalletFilter === "all"
+                            ? "border-sky-500 bg-sky-500 text-white"
+                            : "border-border bg-muted/30 text-muted-foreground"
+                        )}
+                      >
+                        Mọi ví
+                      </button>
+                      {txWalletOptions.map((w) => (
+                        <button
+                          key={w.id}
+                          type="button"
+                          onClick={() => setTxWalletFilter(w.id)}
+                          className={cn(
+                            "min-h-7 shrink-0 rounded-full border px-2.5 text-[11px] font-extrabold whitespace-nowrap cursor-pointer",
+                            txWalletFilter === w.id
+                              ? "border-sky-500 bg-sky-500 text-white"
+                              : "border-border bg-muted/30 text-muted-foreground"
+                          )}
+                        >
+                          {w.name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Tổng tiền của các khoản đang lọc */}
+                  {hasActiveTxFilter && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/50 px-3 py-1.5 text-xs font-extrabold tabular-nums">
+                      <span className="text-rose-600 dark:text-rose-400">
+                        Chi: -{formatVND(filteredTotals.expense)}
+                      </span>
+                      {filteredTotals.income > 0 && (
+                        <span className="text-emerald-600 dark:text-emerald-400">
+                          Thu: +{formatVND(filteredTotals.income)}
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTxSearch("");
+                          setTxCatFilter("all");
+                          setTxWalletFilter("all");
+                        }}
+                        className="text-[11px] text-primary hover:underline cursor-pointer"
+                      >
+                        Xóa lọc
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
           {loading ? (
             <BillCardListSkeleton count={3} />
+          ) : hasActiveTxFilter && groupedTransactions.length === 0 ? (
+            <Card className="border-dashed">
+              <CardContent className="flex flex-col items-center gap-2 py-7 text-center">
+                <p className="text-sm font-black text-foreground">
+                  Không tìm thấy giao dịch nào khớp bộ lọc
+                </p>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  onClick={() => {
+                    setTxSearch("");
+                    setTxCatFilter("all");
+                    setTxWalletFilter("all");
+                  }}
+                >
+                  Xem lại tất cả
+                </Button>
+              </CardContent>
+            </Card>
           ) : groupedTransactions.length === 0 ? (
             <Card className="border-2 border-dashed border-emerald-200 bg-gradient-to-b from-[#E8FBF3]/45 via-card to-card dark:border-emerald-900/70 dark:from-emerald-950/20">
               <CardContent className="flex flex-col items-center gap-3 px-4 py-8 text-center">

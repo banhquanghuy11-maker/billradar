@@ -92,6 +92,7 @@ export async function grantCoinsToUser(
 export interface UserMascotStateDTO {
   ting_coins: number;
   daily_coin_earned: number;
+  streak_freezes: number;
   equipped: MascotEquipped;
   inventory: string[];
   sound_enabled: boolean;
@@ -107,7 +108,7 @@ export async function getUserMascotState(
     admin
       .from("profiles")
       .select(
-        "ting_coins, daily_coin_earned, last_coin_reward_date, equipped_hat, equipped_eyewear, equipped_accessory, sound_enabled, plan, pro_expires_at"
+        "ting_coins, daily_coin_earned, last_coin_reward_date, streak_freezes, equipped_hat, equipped_eyewear, equipped_accessory, sound_enabled, plan, pro_expires_at"
       )
       .eq("id", userId)
       .maybeSingle(),
@@ -128,6 +129,7 @@ export async function getUserMascotState(
   return {
     ting_coins: Number(p?.ting_coins ?? 50),
     daily_coin_earned: isSameDay ? Number(p?.daily_coin_earned ?? 0) : 0,
+    streak_freezes: Math.max(0, Number(p?.streak_freezes ?? 1)),
     equipped: {
       hat: p?.equipped_hat ?? null,
       eyewear: p?.equipped_eyewear ?? null,

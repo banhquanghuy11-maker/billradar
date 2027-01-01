@@ -39,6 +39,7 @@ import { ProProvider, usePro } from "@/components/pro/pro-context";
 import { UserAvatar } from "@/components/profile/user-avatar";
 import { InAppBrowserBanner } from "@/components/pwa/in-app-browser-banner";
 import { ThemeQuickToggle } from "@/components/theme/theme-toggle";
+import { DailyQuestsDialog } from "@/components/mascot/daily-quests-dialog";
 import {
   MascotProvider,
   useMascot,
@@ -89,6 +90,7 @@ interface AppShellProps {
     plan?: "free" | "pro";
     proExpiresAt?: string | null;
     tingCoins?: number;
+    streakFreezes?: number;
     equipped?: MascotEquipped;
     mascotInventory?: string[];
     soundEnabled?: boolean;
@@ -107,6 +109,7 @@ export function AppShell({ user, children }: AppShellProps) {
       <MascotProvider
         userId={user?.id ?? ""}
         initialCoins={user?.tingCoins ?? 50}
+        initialStreakFreezes={user?.streakFreezes ?? 1}
         initialEquipped={user?.equipped}
         initialInventory={user?.mascotInventory ?? []}
         initialSoundEnabled={user?.soundEnabled ?? true}
@@ -678,8 +681,9 @@ function AppShellInner({ user, children }: AppShellProps) {
         }}
       />
 
-      {/* Tủ đồ & Cửa hàng phụ kiện Bé Ví */}
+      {/* Tủ đồ & Cửa hàng phụ kiện Bé Ví + Nhiệm vụ hôm nay */}
       <MascotWardrobeDialog />
+      <DailyQuestsDialog />
 
       {/* Hiệu ứng lấp lánh / confetti pastel nhẹ khi bấm Đã đóng hoặc Lưu */}
       <SparkleBurstOverlay />

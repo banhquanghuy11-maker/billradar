@@ -28,6 +28,10 @@ const buySchema = z.object({
   item_key: z.string().trim().min(1).max(60),
 });
 
+const STREAK_FREEZE_KEY = "streak_freeze";
+const STREAK_FREEZE_PRICE = 80;
+const MAX_STREAK_FREEZES = 3;
+
 export async function POST(request: Request) {
   try {
     const supabase = await createClient();
@@ -49,6 +53,55 @@ export async function POST(request: Request) {
       );
     }
 
+    const admin = createAdminClient();
+    const state = await getUserMascotState(admin, user.id, user.email);
+
+    // Vật phẩm đặc biệt: Khiên giữ chuỗi (80 Xu, tối đa 3 khiên)
+    if (parsed.data.item_key === STREAK_FREEZE_KEY) {
+      if (state.streak_freezes >= MAX_STREAK_FREEZES) {
+        return NextResponse.json(
+          { error: `Bạn đang giữ tối đa ${MAX_STREAK_FREEZES} Khiên giữ chuỗi rồi!` },
+          { status: 400 }
+        );
+      }
+      if (state.ting_coins < STREAK_FREEZE_PRICE) {
+        return NextResponse.json(
+          {
+            error: `Cần thêm ${STREAK_FREEZE_PRICE - state.ting_coins} Xu nữa để mua Khiên giữ chuỗi nhé!`,
+          },
+          { status: 400 }
+        );
+      }
+
+      const nowIso = new Date().toISOString();
+      const { data: updated, error: shieldErr } = await admin
+        .from("profiles")
+        .update({
+          ting_coins: state.ting_coins - STREAK_FREEZE_PRICE,
+          streak_freezes: state.streak_freezes + 1,
+          updated_at: nowIso,
+        })
+        .eq("id", user.id)
+        .gte("ting_coins", STREAK_FREEZE_PRICE)
+        .select("id")
+        .maybeSingle();
+
+      if (shieldErr || !updated) {
+        return NextResponse.json(
+          { error: "Số dư Xu không đủ, vui lòng thử lại." },
+          { status: 400 }
+        );
+      }
+
+      const nextState = await getUserMascotState(admin, user.id, user.email);
+      return NextResponse.json({
+        ok: true,
+        item_key: STREAK_FREEZE_KEY,
+        ...nextState,
+        message: `Đã mua thêm 1 Khiên giữ chuỗi! (Hiện có ${nextState.streak_freezes}/${MAX_STREAK_FREEZES})`,
+      });
+    }
+
     const item = getMascotItem(parsed.data.item_key);
     if (!item) {
       return NextResponse.json(
@@ -56,9 +109,6 @@ export async function POST(request: Request) {
         { status: 404 }
       );
     }
-
-    const admin = createAdminClient();
-    const state = await getUserMascotState(admin, user.id, user.email);
 
     // Đã sở hữu (hoặc miễn phí cho Pro) -> mặc luôn, không trừ Xu
     if (isMascotItemOwned(item.key, state.inventory, state.is_pro)) {

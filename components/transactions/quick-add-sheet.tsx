@@ -6,10 +6,13 @@ import {
   CalendarClock,
   Check,
   Loader2,
+  Mic,
   Sparkles,
+  Square,
   Zap,
 } from "lucide-react";
 import { cn } from "cn";
+import { useVoiceInput } from "@/src/hooks/use-voice-input";
 import { formatVND } from "@/src/lib/billing-date";
 import { parseQuickTransaction } from "@/src/lib/tx-quick-parse";
 import {
@@ -77,6 +80,19 @@ export function QuickAddSheet({
 
   const manualTypeRef = React.useRef(false);
   const manualCategoryRef = React.useRef(false);
+
+  const voice = useVoiceInput({
+    onTranscript: (text) => {
+      handleQuickInputChange(text);
+    },
+  });
+
+  // Dừng ghi âm nếu đóng sheet
+  React.useEffect(() => {
+    if (!open && voice.listening) {
+      voice.stopListening();
+    }
+  }, [open, voice]);
 
   React.useEffect(() => {
     if (externalWallets && externalWallets.length > 0) {
@@ -284,6 +300,12 @@ export function QuickAddSheet({
       if (json.coin_reward?.granted > 0) {
         notifyCoinReward(json.coin_reward);
       }
+      if (json.budget_alert) {
+        window.dispatchEvent(
+          new CustomEvent("tingvi:budget-alert", { detail: json.budget_alert })
+        );
+      }
+      window.dispatchEvent(new CustomEvent("tingvi:quest-refresh"));
       onSaved?.(savedTx);
       window.dispatchEvent(
         new CustomEvent("tingvi:tx-confirmed", {
@@ -367,16 +389,63 @@ export function QuickAddSheet({
               </Alert>
             )}
 
-            {/* Ô nhập nhanh 1 dòng thông minh */}
+            {/* Ô nhập nhanh 1 dòng thông minh + Nút Micro giọng nói 1 chạm */}
             {!editingTx && (
-              <div className="relative">
-                <Sparkles className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-amber-500" />
-                <Input
-                  value={quickInput}
-                  onChange={(e) => handleQuickInputChange(e.target.value)}
-                  placeholder='Gõ nhanh: "cơm tấm 40k" hay "+500k lương"'
-                  className="h-11 rounded-2xl border-2 border-amber-200 bg-[#FFFDF7] pl-9 text-base font-bold placeholder:font-semibold dark:border-amber-900/70 dark:bg-[#171C2A]"
-                />
+              <div className="space-y-1.5">
+                <div className="relative flex items-center gap-1.5">
+                  <div className="relative flex-1 min-w-0">
+                    <Sparkles className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-amber-500" />
+                    <Input
+                      value={quickInput}
+                      onChange={(e) => handleQuickInputChange(e.target.value)}
+                      placeholder='Gõ hoặc nói: "trà sữa 35 nghìn"'
+                      className={cn(
+                        "h-11 rounded-2xl border-2 bg-[#FFFDF7] pl-9 text-base font-bold placeholder:font-semibold dark:bg-[#171C2A]",
+                        voice.listening
+                          ? "border-rose-400 ring-2 ring-rose-300/40 dark:border-rose-500"
+                          : "border-amber-200 dark:border-amber-900/70"
+                      )}
+                    />
+                  </div>
+
+                  {voice.supported && (
+                    <button
+                      type="button"
+                      onClick={voice.toggleListening}
+                      aria-label={
+                        voice.listening
+                          ? "Dừng nghe giọng nói"
+                          : "Nói để ghi chi tiêu"
+                      }
+                      title="Nói là ghi"
+                      className={cn(
+                        "relative inline-flex size-11 shrink-0 items-center justify-center rounded-2xl border-2 border-b-4 transition-all active:border-b-0 active:translate-y-[3px] cursor-pointer",
+                        voice.listening
+                          ? "border-rose-600 border-b-rose-700 bg-rose-500 text-white animate-pulse ring-4 ring-rose-300/50"
+                          : "border-rose-200 border-b-rose-300 bg-[#FFE4EC] text-rose-600 hover:bg-[#FFD6E3] dark:border-rose-800 dark:border-b-rose-950 dark:bg-rose-950/60 dark:text-rose-300"
+                      )}
+                    >
+                      {voice.listening ? (
+                        <Square className="size-4 fill-current" />
+                      ) : (
+                        <Mic className="size-5" />
+                      )}
+                    </button>
+                  )}
+                </div>
+
+                {voice.listening && (
+                  <p className="flex items-center gap-1.5 px-1 text-xs font-extrabold text-rose-600 dark:text-rose-300">
+                    <span className="size-2 rounded-full bg-rose-500 animate-ping" />
+                    <span>Đang nghe... VD: &ldquo;trà sữa 35 nghìn&rdquo;</span>
+                  </p>
+                )}
+
+                {voice.error && !voice.listening && (
+                  <p className="px-1 text-[11px] font-bold text-rose-600 dark:text-rose-400">
+                    {voice.error}
+                  </p>
+                )}
               </div>
             )}
 

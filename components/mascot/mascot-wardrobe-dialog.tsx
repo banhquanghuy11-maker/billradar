@@ -5,7 +5,9 @@ import {
   AlertCircle,
   Check,
   Crown,
+  Gift,
   Loader2,
+  Shield,
   Shirt,
   Smile,
   Sparkles,
@@ -50,10 +52,13 @@ export function MascotWardrobeDialog() {
   const {
     tingCoins,
     dailyCoinEarned,
+    streakFreezes,
+    claimableQuestsCount,
     equipped,
     inventory,
     wardrobeOpen,
     setWardrobeOpen,
+    openQuests,
     equipItem,
     buyItem,
   } = useMascot();
@@ -62,6 +67,7 @@ export function MascotWardrobeDialog() {
   const [moodIdx, setMoodIdx] = React.useState(0);
   const [tryingKey, setTryingKey] = React.useState<string | null>(null);
   const [buying, setBuying] = React.useState(false);
+  const [buyingShield, setBuyingShield] = React.useState(false);
   const [feedback, setFeedback] = React.useState<{
     type: "success" | "error";
     text: string;
@@ -124,6 +130,25 @@ export function MascotWardrobeDialog() {
     });
   }
 
+  async function handleBuyStreakShield() {
+    setBuyingShield(true);
+    setFeedback(null);
+    const res = await buyItem("streak_freeze");
+    setBuyingShield(false);
+    if (!res.ok) {
+      setFeedback({
+        type: "error",
+        text: res.error || "Chưa mua được Khiên giữ chuỗi.",
+      });
+      return;
+    }
+    triggerSparkleBurst();
+    setFeedback({
+      type: "success",
+      text: res.message || "Đã mua thêm 1 Khiên giữ chuỗi!",
+    });
+  }
+
   const currentMood = STAGE_MOODS[moodIdx];
   const equippedInSlot = equipped[activeSlot] ?? null;
 
@@ -141,12 +166,32 @@ export function MascotWardrobeDialog() {
             </DialogTitle>
           </DialogHeader>
 
-          <div
-            title={`Hôm nay đã kiếm ${dailyCoinEarned}/${MAX_DAILY_COINS} Xu`}
-            className="inline-flex shrink-0 items-center gap-1 rounded-full border-2 border-amber-300 bg-[#FEF3C7] px-3 py-1 text-xs font-black text-amber-950 tabular-nums dark:border-amber-700 dark:bg-amber-950/70 dark:text-amber-200"
-          >
-            <span>🪙</span>
-            <span>{tingCoins} Xu</span>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setWardrobeOpen(false);
+                openQuests();
+              }}
+              className="relative inline-flex min-h-8 items-center gap-1 rounded-full border-2 border-rose-300 bg-[#FFE4EC] px-2.5 py-1 text-[11px] font-black text-rose-800 active:scale-95 cursor-pointer dark:border-rose-700 dark:bg-rose-950/70 dark:text-rose-200"
+            >
+              <Gift className="size-3.5 text-rose-500" />
+              <span>Nhiệm vụ</span>
+              {claimableQuestsCount > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 flex size-2.5">
+                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-rose-500 opacity-75" />
+                  <span className="relative inline-flex size-2.5 rounded-full bg-rose-500" />
+                </span>
+              )}
+            </button>
+
+            <div
+              title={`Hôm nay đã kiếm ${dailyCoinEarned}/${MAX_DAILY_COINS} Xu`}
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border-2 border-amber-300 bg-[#FEF3C7] px-2.5 py-1 text-xs font-black text-amber-950 tabular-nums dark:border-amber-700 dark:bg-amber-950/70 dark:text-amber-200"
+            >
+              <span>🪙</span>
+              <span>{tingCoins}</span>
+            </div>
           </div>
         </div>
 
@@ -350,6 +395,52 @@ export function MascotWardrobeDialog() {
                 </button>
               );
             })}
+          </div>
+
+          {/* VẬT PHẨM ĐẶC BIỆT: KHIÊN GIỮ CHUỖI (80 XU, TỐI ĐA 3 KHIÊN) */}
+          <div className="rounded-3xl border-2 border-sky-200 bg-gradient-to-r from-[#E0F2FE]/80 via-card to-[#E8FBF3]/60 p-3.5 dark:border-sky-900/70 dark:from-sky-950/45 dark:via-card dark:to-emerald-950/30">
+            <div className="flex items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl border-2 border-sky-200 bg-card text-xl dark:border-sky-800">
+                  🛡️
+                </span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <p className="truncate text-xs sm:text-sm font-black text-foreground">
+                      Khiên giữ chuỗi
+                    </p>
+                    <span className="shrink-0 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-black text-sky-700 tabular-nums dark:bg-sky-950 dark:text-sky-300">
+                      {streakFreezes}/3
+                    </span>
+                  </div>
+                  <p className="text-[11px] font-bold text-muted-foreground leading-snug">
+                    Tự bảo vệ chuỗi lửa nếu lỡ quên 1 ngày
+                  </p>
+                </div>
+              </div>
+
+              <Button
+                type="button"
+                size="xs"
+                variant={streakFreezes >= 3 ? "outline" : "default"}
+                disabled={buyingShield || streakFreezes >= 3 || tingCoins < 80}
+                onClick={() => void handleBuyStreakShield()}
+                className="shrink-0"
+              >
+                {buyingShield ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <Shield className="size-3.5" />
+                )}
+                <span>
+                  {streakFreezes >= 3
+                    ? "Đã đầy"
+                    : tingCoins >= 80
+                      ? "80 Xu"
+                      : `Thiếu ${80 - tingCoins}`}
+                </span>
+              </Button>
+            </div>
           </div>
         </div>
       </DialogContent>

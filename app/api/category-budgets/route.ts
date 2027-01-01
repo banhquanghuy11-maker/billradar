@@ -1,0 +1,193 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { uuidSchema } from "@/src/lib/validators";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const upsertBudgetSchema = z.object({
+  category: z.string().trim().min(1).max(40),
+  monthly_limit: z.coerce
+    .number()
+    .refine((v) => Number.isFinite(v) && v > 0, "Mức trần phải lớn hơn 0.")
+    .max(1_000_000_000_000),
+});
+
+export async function GET() {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return NextResponse.json({ error: "Vui lòng đăng nhập." }, { status: 401 });
+    }
+
+    const admin = createAdminClient();
+    const { data, error } = await admin
+      .from("category_budgets")
+      .select("*")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: true });
+
+    if (error) {
+      return NextResponse.json(
+        { error: `Không thể tải giới hạn chi tiêu: ${error.message}` },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({
+      budgets: (data ?? []).map((row) => ({
+        ...row,
+        monthly_limit: Number(row.monthly_limit ?? 0),
+      })),
+    });
+  } catch (err) {
+    console.error("[GET /api/category-budgets] Error:", err);
+    return NextResponse.json(
+      {
+        error:
+          err instanceof Error
+            ? err.message
+            : "Lỗi khi tải giới hạn chi tiêu.",
+      },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return NextResponse.json({ error: "Vui lòng đăng nhập." }, { status: 401 });
+    }
+
+    const body = await request.json().catch(() => null);
+    const parsed = upsertBudgetSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || "Dữ liệu chưa hợp lệ." },
+        { status: 400 }
+      );
+    }
+
+    const admin = createAdminClient();
+    const nowIso = new Date().toISOString();
+    const limit = Math.round(parsed.data.monthly_limit);
+    const category = parsed.data.category;
+
+    const { data: existing } = await admin
+      .from("category_budgets")
+      .select("id")
+      .eq("user_id", user.id)
+      .eq("category", category)
+      .maybeSingle();
+
+    const query = existing
+      ? admin
+          .from("category_budgets")
+          .update({ monthly_limit: limit, updated_at: nowIso })
+          .eq("id", existing.id)
+          .eq("user_id", user.id)
+          .select("*")
+          .single()
+      : admin
+          .from("category_budgets")
+          .insert({
+            user_id: user.id,
+            category,
+            monthly_limit: limit,
+            created_at: nowIso,
+            updated_at: nowIso,
+          })
+          .select("*")
+          .single();
+
+    const { data, error } = await query;
+    if (error || !data) {
+      return NextResponse.json(
+        { error: error?.message || "Không thể lưu mức trần." },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({
+      budget: {
+        ...data,
+        monthly_limit: Number(data.monthly_limit ?? 0),
+      },
+    });
+  } catch (err) {
+    console.error("[POST /api/category-budgets] Error:", err);
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Lỗi khi lưu mức trần." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return NextResponse.json({ error: "Vui lòng đăng nhập." }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(request.url);
+    const idParam = searchParams.get("id");
+    const catParam = searchParams.get("category")?.trim();
+
+    const admin = createAdminClient();
+    let delQuery = admin
+      .from("category_budgets")
+      .delete()
+      .eq("user_id", user.id);
+
+    if (idParam) {
+      const parsedId = uuidSchema.safeParse(idParam);
+      if (!parsedId.success) {
+        return NextResponse.json({ error: "Mã không hợp lệ." }, { status: 400 });
+      }
+      delQuery = delQuery.eq("id", parsedId.data);
+    } else if (catParam) {
+      delQuery = delQuery.eq("category", catParam);
+    } else {
+      return NextResponse.json(
+        { error: "Thiếu danh mục cần xóa." },
+        { status: 400 }
+      );
+    }
+
+    const { error } = await delQuery;
+    if (error) {
+      return NextResponse.json(
+        { error: `Không thể xóa mức trần: ${error.message}` },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    console.error("[DELETE /api/category-budgets] Error:", err);
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Lỗi khi xóa mức trần." },
+      { status: 500 }
+    );
+  }
+}

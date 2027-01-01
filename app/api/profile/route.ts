@@ -253,6 +253,7 @@ export async function GET() {
         pro_expires_at: profileRow?.pro_expires_at ?? authProExpiresAt,
         is_pro: isPro,
         ting_coins: Number(profileRow?.ting_coins ?? 50),
+        streak_freezes: Math.max(0, Number(profileRow?.streak_freezes ?? 1)),
         equipped_hat: profileRow?.equipped_hat ?? null,
         equipped_eyewear: profileRow?.equipped_eyewear ?? null,
         equipped_accessory: profileRow?.equipped_accessory ?? null,

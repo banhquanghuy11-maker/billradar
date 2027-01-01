@@ -1,0 +1,240 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getTodayInHoChiMinh, parseISODate } from "@/src/lib/billing-date";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export type DailyQuestKey = "log_tx" | "feed_piggy" | "complete_all";
+
+export interface DailyQuestItemDTO {
+  key: DailyQuestKey;
+  title: string;
+  emoji: string;
+  reward_coins: number;
+  completed: boolean;
+  claimed: boolean;
+}
+
+const QUEST_DEFS: Array<{
+  key: DailyQuestKey;
+  title: string;
+  emoji: string;
+  reward_coins: number;
+}> = [
+  {
+    key: "log_tx",
+    title: "Ghi 1 khoản chi/thu hôm nay",
+    emoji: "✍️",
+    reward_coins: 10,
+  },
+  {
+    key: "feed_piggy",
+    title: "Đút Ống heo 1 lần",
+    emoji: "🐷",
+    reward_coins: 15,
+  },
+  {
+    key: "complete_all",
+    title: "Hoàn thành cả 2 việc → Mở Hộp quà Bé Ví",
+    emoji: "🎁",
+    reward_coins: 25,
+  },
+];
+
+function getTodayUtcRange(todayISO: string): { startUtc: string; endUtc: string } {
+  const { year, month, day } = parseISODate(todayISO);
+  // Múi giờ Việt Nam UTC+7 -> 00:00 VN = UTC -7h
+  const startUtc = new Date(Date.UTC(year, month - 1, day, -7, 0, 0)).toISOString();
+  const endUtc = new Date(Date.UTC(year, month - 1, day + 1, -7, 0, 0)).toISOString();
+  return { startUtc, endUtc };
+}
+
+async function computeTodayQuests(
+  admin: ReturnType<typeof createAdminClient>,
+  userId: string
+) {
+  const todayISO = getTodayInHoChiMinh();
+  const { startUtc, endUtc } = getTodayUtcRange(todayISO);
+
+  const [txTodayRes, piggyTodayRes, claimsTodayRes] = await Promise.all([
+    admin
+      .from("transactions")
+      .select("id")
+      .eq("user_id", userId)
+      .gte("created_at", startUtc)
+      .lt("created_at", endUtc)
+      .limit(1),
+    admin
+      .from("piggy_logs")
+      .select("id")
+      .eq("user_id", userId)
+      .gt("amount", 0)
+      .gte("created_at", startUtc)
+      .lt("created_at", endUtc)
+      .limit(1),
+    admin
+      .from("quest_claims")
+      .select("quest_key")
+      .eq("user_id", userId)
+      .eq("claim_date", todayISO),
+  ]);
+
+  const hasTxToday = (txTodayRes.data?.length ?? 0) > 0;
+  const hasPiggyToday = (piggyTodayRes.data?.length ?? 0) > 0;
+  const claimedSet = new Set((claimsTodayRes.data ?? []).map((r) => r.quest_key));
+
+  const quests: DailyQuestItemDTO[] = QUEST_DEFS.map((def) => {
+    const completed =
+      def.key === "log_tx"
+        ? hasTxToday
+        : def.key === "feed_piggy"
+          ? hasPiggyToday
+          : hasTxToday && hasPiggyToday;
+    return {
+      ...def,
+      completed,
+      claimed: claimedSet.has(def.key),
+    };
+  });
+
+  const claimableCount = quests.filter((q) => q.completed && !q.claimed).length;
+  const allClaimed = quests.every((q) => q.claimed);
+
+  return {
+    date: todayISO,
+    quests,
+    claimable_count: claimableCount,
+    all_claimed: allClaimed,
+  };
+}
+
+export async function GET() {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return NextResponse.json({ error: "Vui lòng đăng nhập." }, { status: 401 });
+    }
+
+    const admin = createAdminClient();
+    const summary = await computeTodayQuests(admin, user.id);
+    return NextResponse.json(summary);
+  } catch (err) {
+    console.error("[GET /api/quests] Error:", err);
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Không thể tải nhiệm vụ hôm nay." },
+      { status: 500 }
+    );
+  }
+}
+
+const claimQuestSchema = z.object({
+  quest_key: z.enum(["log_tx", "feed_piggy", "complete_all"]),
+});
+
+export async function POST(request: Request) {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return NextResponse.json({ error: "Vui lòng đăng nhập." }, { status: 401 });
+    }
+
+    const body = await request.json().catch(() => null);
+    const parsed = claimQuestSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Nhiệm vụ không hợp lệ." },
+        { status: 400 }
+      );
+    }
+
+    const admin = createAdminClient();
+    const summary = await computeTodayQuests(admin, user.id);
+    const target = summary.quests.find((q) => q.key === parsed.data.quest_key);
+
+    if (!target) {
+      return NextResponse.json(
+        { error: "Không tìm thấy nhiệm vụ." },
+        { status: 404 }
+      );
+    }
+    if (!target.completed) {
+      return NextResponse.json(
+        { error: "Bạn chưa hoàn thành nhiệm vụ này hôm nay!" },
+        { status: 400 }
+      );
+    }
+    if (target.claimed) {
+      return NextResponse.json(
+        { error: "Bạn đã nhận quà nhiệm vụ này hôm nay rồi!" },
+        { status: 409 }
+      );
+    }
+
+    const nowIso = new Date().toISOString();
+    const { error: claimErr } = await admin.from("quest_claims").insert({
+      user_id: user.id,
+      claim_date: summary.date,
+      quest_key: target.key,
+      reward_coins: target.reward_coins,
+      claimed_at: nowIso,
+    });
+
+    if (claimErr) {
+      const isDup = claimErr.code === "23505";
+      return NextResponse.json(
+        {
+          error: isDup
+            ? "Bạn đã nhận quà nhiệm vụ này hôm nay rồi!"
+            : `Không thể nhận thưởng: ${claimErr.message}`,
+        },
+        { status: isDup ? 409 : 500 }
+      );
+    }
+
+    // Cộng thẳng Xu quà tặng vào profiles.ting_coins
+    const { data: profile } = await admin
+      .from("profiles")
+      .select("ting_coins")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    const nextCoins = Number(profile?.ting_coins ?? 50) + target.reward_coins;
+    await admin.from("profiles").upsert(
+      {
+        id: user.id,
+        ting_coins: nextCoins,
+        updated_at: nowIso,
+      },
+      { onConflict: "id" }
+    );
+
+    const updatedSummary = await computeTodayQuests(admin, user.id);
+
+    return NextResponse.json({
+      ok: true,
+      quest_key: target.key,
+      reward_coins: target.reward_coins,
+      ting_coins: nextCoins,
+      ...updatedSummary,
+    });
+  } catch (err) {
+    console.error("[POST /api/quests] Error:", err);
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Lỗi khi nhận thưởng nhiệm vụ." },
+      { status: 500 }
+    );
+  }
+}
