@@ -4,21 +4,34 @@ import * as React from "react";
 import Link from "next/link";
 import {
   AlertCircle,
+  CalendarClock,
   CalendarSync,
   Crown,
+  NotebookPen,
+  Pencil,
   Plus,
+  Trash2,
+  Zap,
 } from "lucide-react";
 import { cn } from "cn";
 import type { ItemStatus } from "@/types/database";
 import {
   calculateTotalMonthlyBurn,
   formatVND,
+  getTodayInHoChiMinh,
   type SurvivalLevel,
 } from "@/src/lib/billing-date";
 import type { GroupContributionDTO, GroupDTO } from "@/src/lib/groups";
 import { STUDENT_PRESETS, type StudentPreset } from "@/src/lib/presets";
 import { resolveServiceVisual } from "@/src/lib/service-icons";
 import type { PaymentHistoryRecord } from "@/src/lib/spending-history";
+import {
+  calculateDailyAllowance,
+  getTxCategoryMeta,
+  getVnDateKey,
+  getVnMonthKey,
+  type TransactionDTO,
+} from "@/src/lib/wallets";
 import {
   TingViHealthMascot,
   TingViRelaxIllustration,
@@ -74,9 +87,9 @@ export interface AnalyticsDTO {
   category_breakdown: CategoryBreakdownItem[];
 }
 
+type HomeMainTab = "journal" | "bills";
 type HomeStatusTab = "upcoming" | "all" | "paid" | "saving";
 
-// 3 nút mẫu 1 chạm dành cho người dùng mới khi Trang chủ đang trống
 const EMPTY_QUICK_PRESETS: Array<{
   emoji: string;
   label: string;
@@ -114,37 +127,34 @@ const EMPTY_QUICK_PRESETS: Array<{
   },
 ];
 
-function getHealthTheme(mood: WalletMood) {
+function getAllowanceTheme(mood: WalletMood) {
   if (mood === "alert") {
     return {
-      badge: "Vượt ngân sách",
-      badgeClass:
-        "bg-rose-100 text-rose-700 border-rose-300 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800",
       cardClass:
-        "border-rose-200 bg-gradient-to-br from-rose-50/90 via-white to-amber-50/30 dark:border-rose-900/70 dark:from-rose-950/30 dark:via-card dark:to-card",
-      barClass: "bg-gradient-to-r from-rose-500 to-red-500",
+        "border-rose-200 bg-gradient-to-br from-[#FFE4EC]/90 via-card to-[#FEF3C7]/40 dark:border-rose-900/70 dark:from-rose-950/35 dark:via-card dark:to-card",
+      barClass: "bg-gradient-to-r from-rose-400 to-rose-500",
       amountClass: "text-rose-600 dark:text-rose-400",
+      pillClass:
+        "bg-rose-100 text-rose-700 border-rose-200 dark:bg-rose-950/70 dark:text-rose-300 dark:border-rose-800",
     };
   }
   if (mood === "worried") {
     return {
-      badge: "Cần chú ý",
-      badgeClass:
-        "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800",
       cardClass:
-        "border-amber-200 bg-gradient-to-br from-amber-50/90 via-white to-orange-50/30 dark:border-amber-900/70 dark:from-amber-950/30 dark:via-card dark:to-card",
-      barClass: "bg-gradient-to-r from-amber-400 to-orange-500",
+        "border-amber-200 bg-gradient-to-br from-[#FEF3C7]/85 via-card to-[#FFE4EC]/30 dark:border-amber-900/70 dark:from-amber-950/35 dark:via-card dark:to-card",
+      barClass: "bg-gradient-to-r from-amber-400 to-orange-400",
       amountClass: "text-amber-700 dark:text-amber-400",
+      pillClass:
+        "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-800",
     };
   }
   return {
-    badge: "An toàn",
-    badgeClass:
-      "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800",
     cardClass:
-      "border-emerald-200 bg-gradient-to-br from-emerald-50/90 via-white to-sky-50/30 dark:border-emerald-900/70 dark:from-emerald-950/30 dark:via-card dark:to-card",
+      "border-emerald-200 bg-gradient-to-br from-[#E8FBF3]/95 via-card to-[#E0F2FE]/45 dark:border-emerald-900/70 dark:from-emerald-950/35 dark:via-card dark:to-card",
     barClass: "bg-gradient-to-r from-emerald-400 to-emerald-500",
     amountClass: "text-emerald-600 dark:text-emerald-400",
+    pillClass:
+      "bg-[#E8FBF3] text-emerald-700 border-emerald-200 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-800",
   };
 }
 
@@ -161,12 +171,40 @@ function formatVnShortDate(iso: string): string {
   }
 }
 
+function formatVnTimeOnly(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat("vi-VN", {
+      timeZone: "Asia/Ho_Chi_Minh",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date(iso));
+  } catch {
+    return "";
+  }
+}
+
+function formatDayGroupHeader(dateKey: string, todayKey: string): string {
+  if (dateKey === todayKey) return "Hôm nay";
+  const [ty, tm, td] = todayKey.split("-").map(Number);
+  const yesterdayDate = new Date(Date.UTC(ty, tm - 1, td - 1));
+  const yesterdayKey = `${yesterdayDate.getUTCFullYear()}-${String(
+    yesterdayDate.getUTCMonth() + 1
+  ).padStart(2, "0")}-${String(yesterdayDate.getUTCDate()).padStart(2, "0")}`;
+  if (dateKey === yesterdayKey) return "Hôm qua";
+  const [, m, d] = dateKey.split("-");
+  return `${d}/${m}`;
+}
+
 export function RadarDashboard() {
   const { isPro, openUpgradeModal } = usePro();
+  const currentMonthKey = React.useMemo(() => getVnMonthKey(), []);
+  const todayKey = React.useMemo(() => getTodayInHoChiMinh(), []);
+
   const [analytics, setAnalytics] = React.useState<AnalyticsDTO | null>(null);
   const [items, setItems] = React.useState<RecurringItemDTO[]>([]);
   const [groups, setGroups] = React.useState<GroupDTO[]>([]);
   const [profile, setProfile] = React.useState<ProfileDTO | null>(null);
+  const [transactions, setTransactions] = React.useState<TransactionDTO[]>([]);
   const [recentPayments, setRecentPayments] = React.useState<
     PaymentHistoryRecord[]
   >([]);
@@ -179,6 +217,7 @@ export function RadarDashboard() {
     null
   );
 
+  const [mainTab, setMainTab] = React.useState<HomeMainTab>("journal");
   const [spaceFilter, setSpaceFilter] = React.useState<SpaceFilter>("all");
   const [statusTab, setStatusTab] = React.useState<HomeStatusTab>("upcoming");
 
@@ -195,17 +234,27 @@ export function RadarDashboard() {
   const [qrItem, setQrItem] = React.useState<RecurringItemDTO | null>(null);
   const [calendarSyncOpen, setCalendarSyncOpen] = React.useState(false);
 
+  const showToast = React.useCallback((msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage((prev) => (prev === msg ? null : prev));
+    }, 3200);
+  }, []);
+
+  // Tải song song toàn bộ dữ liệu với Promise.all
   const fetchAll = React.useCallback(async () => {
     setErrorMessage(null);
     try {
-      const [analyticsRes, itemsRes, profileRes, groupsRes] = await Promise.all(
-        [
+      const [analyticsRes, itemsRes, profileRes, groupsRes, txRes] =
+        await Promise.all([
           fetch("/api/analytics", { cache: "no-store" }),
           fetch("/api/items?status=active", { cache: "no-store" }),
           fetch("/api/profile", { cache: "no-store" }),
           fetch("/api/groups", { cache: "no-store" }),
-        ]
-      );
+          fetch(`/api/transactions?month=${currentMonthKey}`, {
+            cache: "no-store",
+          }),
+        ]);
 
       const [analyticsJson, itemsJson] = await Promise.all([
         analyticsRes.json(),
@@ -240,12 +289,17 @@ export function RadarDashboard() {
         const groupsJson = await groupsRes.json();
         setGroups(groupsJson.groups ?? []);
       }
+
+      if (txRes.ok) {
+        const txJson = await txRes.json();
+        setTransactions((txJson.transactions ?? []) as TransactionDTO[]);
+      }
     } catch {
       setErrorMessage("Lỗi kết nối máy chủ. Vui lòng thử lại.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [currentMonthKey]);
 
   const fetchRecentPayments = React.useCallback(async () => {
     setLoadingPaid(true);
@@ -266,13 +320,74 @@ export function RadarDashboard() {
     void fetchAll();
   }, [fetchAll]);
 
-  // Hỗ trợ shortcut PWA /?action=add mở nhanh form thêm khoản
+  // Lắng nghe Optimistic UI từ Bottom Sheet Ghi nhanh 3 giây
+  React.useEffect(() => {
+    const onOptimistic = (event: Event) => {
+      const custom = event as CustomEvent<{ tx: TransactionDTO }>;
+      const tx = custom.detail?.tx;
+      if (!tx) return;
+      setTransactions((prev) => [tx, ...prev]);
+      const cat = getTxCategoryMeta(tx.category, tx.type);
+      showToast(
+        `${cat.emoji} Đã ghi ${tx.type === "income" ? "+" : "-"}${formatVND(tx.amount)}`
+      );
+    };
+
+    const onConfirmed = (event: Event) => {
+      const custom = event as CustomEvent<{
+        tempId: string;
+        tx: TransactionDTO;
+      }>;
+      if (!custom.detail?.tx) return;
+      setTransactions((prev) =>
+        prev.map((row) =>
+          row.id === custom.detail.tempId ? custom.detail.tx : row
+        )
+      );
+    };
+
+    const onRollback = (event: Event) => {
+      const custom = event as CustomEvent<{ tempId: string; error?: string }>;
+      if (!custom.detail?.tempId) return;
+      setTransactions((prev) =>
+        prev.filter((row) => row.id !== custom.detail.tempId)
+      );
+      if (custom.detail.error) {
+        setErrorMessage(custom.detail.error);
+      }
+    };
+
+    const onTxChanged = () => {
+      void fetchAll();
+    };
+
+    const onRecurringChanged = () => {
+      void fetchAll();
+    };
+
+    window.addEventListener("tingvi:tx-optimistic", onOptimistic);
+    window.addEventListener("tingvi:tx-confirmed", onConfirmed);
+    window.addEventListener("tingvi:tx-rollback", onRollback);
+    window.addEventListener("tingvi:tx-changed", onTxChanged);
+    window.addEventListener("tingvi:recurring-changed", onRecurringChanged);
+
+    return () => {
+      window.removeEventListener("tingvi:tx-optimistic", onOptimistic);
+      window.removeEventListener("tingvi:tx-confirmed", onConfirmed);
+      window.removeEventListener("tingvi:tx-rollback", onRollback);
+      window.removeEventListener("tingvi:tx-changed", onTxChanged);
+      window.removeEventListener(
+        "tingvi:recurring-changed",
+        onRecurringChanged
+      );
+    };
+  }, [fetchAll, showToast]);
+
+  // Hỗ trợ shortcut PWA /?action=add
   React.useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("action") === "add") {
-      setEditingItem(null);
-      setInitialPreset(null);
-      setFormOpen(true);
+      window.dispatchEvent(new CustomEvent("tingvi:open-quick-add"));
       params.delete("action");
       const nextUrl = params.toString()
         ? `${window.location.pathname}?${params.toString()}`
@@ -282,29 +397,22 @@ export function RadarDashboard() {
   }, []);
 
   React.useEffect(() => {
-    if (statusTab === "paid") {
+    if (mainTab === "bills" && statusTab === "paid") {
       void fetchRecentPayments();
     }
-  }, [statusTab, fetchRecentPayments]);
+  }, [mainTab, statusTab, fetchRecentPayments]);
 
   React.useEffect(() => {
     const handleRefresh = () => {
       void fetchAll();
-      if (statusTab === "paid") {
+      if (mainTab === "bills" && statusTab === "paid") {
         void fetchRecentPayments();
       }
     };
     window.addEventListener("tingvi:data-updated", handleRefresh);
     return () =>
       window.removeEventListener("tingvi:data-updated", handleRefresh);
-  }, [fetchAll, fetchRecentPayments, statusTab]);
-
-  function showToast(msg: string) {
-    setToastMessage(msg);
-    setTimeout(() => {
-      setToastMessage((prev) => (prev === msg ? null : prev));
-    }, 3500);
-  }
+  }, [fetchAll, fetchRecentPayments, mainTab, statusTab]);
 
   function openQuickAdd(preset: StudentPreset | null = null) {
     setEditingItem(null);
@@ -316,6 +424,27 @@ export function RadarDashboard() {
     setInitialPreset(null);
     setEditingItem(item);
     setFormOpen(true);
+  }
+
+  async function handleDeleteTx(tx: TransactionDTO) {
+    if (tx.id.startsWith("temp-")) return;
+    // Optimistic delete
+    const previous = transactions;
+    setTransactions((prev) => prev.filter((row) => row.id !== tx.id));
+    showToast("Đã xóa giao dịch!");
+    try {
+      const res = await fetch(`/api/transactions/${tx.id}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        setTransactions(previous);
+        const data = await res.json().catch(() => ({}));
+        setErrorMessage(data.error || "Không thể xóa giao dịch.");
+      }
+    } catch {
+      setTransactions(previous);
+      setErrorMessage("Mất kết nối, không thể xóa giao dịch.");
+    }
   }
 
   async function handleUpdateStatus(
@@ -450,59 +579,54 @@ export function RadarDashboard() {
     [items, detailItemId]
   );
 
-  const walletHealth = React.useMemo(() => {
-    const budgetLimit =
-      analytics?.budget_limit ?? profile?.monthly_budget_limit ?? 5_000_000;
+  // Tổng đã chi hằng ngày trong tháng này
+  const dailyExpenseThisMonth = React.useMemo(
+    () =>
+      transactions
+        .filter((tx) => tx.type === "expense")
+        .reduce((sum, tx) => sum + tx.amount, 0),
+    [transactions]
+  );
 
-    const monthlyBurn =
-      spaceFilter === "all" && analytics
-        ? analytics.monthly_burn
-        : calculateTotalMonthlyBurn(
-            scopedItems.map((item) => ({
-              amount: item.amount,
-              split_count: item.split_count,
-              billing_cycle: item.billing_cycle,
-              custom_interval_days: item.custom_interval_days,
-              item_type: item.item_type,
-              status: item.status,
-            }))
-          );
+  const monthlyBudget =
+    analytics?.budget_limit ?? profile?.monthly_budget_limit ?? 5_000_000;
 
-    const budgetPercent =
-      budgetLimit > 0
-        ? Math.round((monthlyBurn / budgetLimit) * 1000) / 10
-        : monthlyBurn > 0
-          ? 100
-          : 0;
+  const recurringMonthlyTotal = React.useMemo(() => {
+    if (analytics) return analytics.monthly_burn;
+    return calculateTotalMonthlyBurn(
+      activeItems.map((item) => ({
+        amount: item.amount,
+        split_count: item.split_count,
+        billing_cycle: item.billing_cycle,
+        custom_interval_days: item.custom_interval_days,
+        item_type: item.item_type,
+        status: item.status,
+      }))
+    );
+  }, [analytics, activeItems]);
 
-    let due7dTotal = 0;
-    let dueTodayOrOverdueCount = 0;
-
-    for (const item of scopedItems) {
-      if (item.days_left <= 0) {
-        dueTodayOrOverdueCount += 1;
-      }
+  const due7dTotal = React.useMemo(() => {
+    let total = 0;
+    for (const item of activeItems) {
       if (item.item_type === "trial") continue;
-      if (item.days_left >= 0 && item.days_left <= 7) {
-        due7dTotal += item.my_share;
+      if (item.days_left <= 7) {
+        total += item.my_share;
       }
     }
+    return total;
+  }, [activeItems]);
 
-    let mood: WalletMood = "happy";
-    if (budgetPercent > 100 || dueTodayOrOverdueCount > 0) {
-      mood = "alert";
-    } else if (budgetPercent >= 75) {
-      mood = "worried";
-    }
-
-    return {
-      monthlyBurn,
-      budgetLimit,
-      budgetPercent,
-      due7dTotal,
-      mood,
-    };
-  }, [analytics, profile, scopedItems, spaceFilter]);
+  // Chỉ số "Hôm nay được tiêu"
+  const dailyAllowance = React.useMemo(
+    () =>
+      calculateDailyAllowance({
+        monthlyBudget,
+        recurringMonthlyTotal,
+        dailyExpenseThisMonth,
+        todayISO: todayKey,
+      }),
+    [monthlyBudget, recurringMonthlyTotal, dailyExpenseThisMonth, todayKey]
+  );
 
   const { overdueItems, urgentItems, upcomingItems, allSortedItems } =
     React.useMemo(() => {
@@ -529,8 +653,36 @@ export function RadarDashboard() {
       };
     }, [scopedItems]);
 
-  const healthTheme = getHealthTheme(walletHealth.mood);
-  const clampedPercent = Math.min(100, Math.max(0, walletHealth.budgetPercent));
+  // Nhóm giao dịch Sổ hôm nay theo ngày (Hôm nay, Hôm qua, dd/MM)
+  const groupedTransactions = React.useMemo(() => {
+    const map = new Map<
+      string,
+      { dateKey: string; label: string; dayExpense: number; list: TransactionDTO[] }
+    >();
+    for (const tx of transactions) {
+      const dateKey = getVnDateKey(tx.occurred_at);
+      const existing = map.get(dateKey);
+      if (existing) {
+        existing.list.push(tx);
+        if (tx.type === "expense") existing.dayExpense += tx.amount;
+      } else {
+        map.set(dateKey, {
+          dateKey,
+          label: formatDayGroupHeader(dateKey, todayKey),
+          dayExpense: tx.type === "expense" ? tx.amount : 0,
+          list: [tx],
+        });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) =>
+      b.dateKey.localeCompare(a.dateKey)
+    );
+  }, [transactions, todayKey]);
+
+  const allowanceWalletMood: WalletMood =
+    dailyAllowance.mood === "alarm" ? "alert" : dailyAllowance.mood;
+  const allowanceTheme = getAllowanceTheme(allowanceWalletMood);
+  const clampedPercent = Math.min(100, Math.max(0, dailyAllowance.usedPercent));
   const upcomingTotalCount =
     overdueItems.length + urgentItems.length + upcomingItems.length;
 
@@ -555,14 +707,14 @@ export function RadarDashboard() {
 
   return (
     <div className="space-y-4">
-      {/* ĐẦU TRANG 1 HÀNG GỌN: Tiêu đề "Trang chủ" + Nút icon Đồng bộ Lịch nhỏ góc phải (+ nút Thêm trên Desktop) */}
+      {/* ĐẦU TRANG 1 HÀNG GỌN */}
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-xl sm:text-2xl font-black tracking-tight text-foreground">
           Trang chủ
         </h1>
 
         <div className="flex items-center gap-2 shrink-0">
-          {/* Nút icon Đồng bộ Lịch điện thoại gọn góc phải */}
+          {/* Nút icon Đồng bộ Lịch gọn góc phải */}
           <button
             type="button"
             title="Đồng bộ Lịch điện thoại"
@@ -574,7 +726,7 @@ export function RadarDashboard() {
                 openUpgradeModal("calendar_sync");
               }
             }}
-            className="relative inline-flex h-9 w-9 sm:w-auto sm:px-3 items-center justify-center gap-1.5 rounded-xl border-2 border-sky-200 border-b-3 border-b-sky-300 bg-sky-50/90 text-sky-700 transition-all hover:bg-sky-100 active:scale-95 cursor-pointer dark:border-sky-800 dark:border-b-sky-900 dark:bg-sky-950/50 dark:text-sky-300"
+            className="relative inline-flex h-9 w-9 sm:w-auto sm:px-3 items-center justify-center gap-1.5 rounded-2xl border-2 border-sky-200 border-b-3 border-b-sky-300 bg-[#E0F2FE] text-sky-700 transition-all hover:bg-sky-100 active:translate-y-0.5 active:border-b-0 cursor-pointer dark:border-sky-800 dark:border-b-sky-900 dark:bg-sky-950/50 dark:text-sky-300"
           >
             <CalendarSync className="size-4.5 shrink-0" />
             <span className="hidden sm:inline text-xs font-extrabold whitespace-nowrap">
@@ -590,14 +742,16 @@ export function RadarDashboard() {
             )}
           </button>
 
-          {/* Desktop-only nút Thêm khoản (trên Mobile đã có nút + nổi góc dưới) */}
+          {/* Desktop nút Ghi nhanh 3 giây */}
           <Button
             size="sm"
-            onClick={() => openQuickAdd(null)}
+            onClick={() =>
+              window.dispatchEvent(new CustomEvent("tingvi:open-quick-add"))
+            }
             className="hidden sm:inline-flex h-9"
           >
-            <Plus className="size-4" />
-            <span>Thêm khoản</span>
+            <Zap className="size-4" />
+            <span>Ghi Chi / Thu</span>
           </Button>
         </div>
       </div>
@@ -622,77 +776,75 @@ export function RadarDashboard() {
       )}
 
       {/* ================================================================= */}
-      {/* TẦNG 1: THẺ "CẦN ĐÓNG THÁNG NÀY" (GỌN, SẠCH, THẤY NGAY KHI MỞ)   */}
+      {/* THẺ CHÍNH TRÊN CÙNG — "HÔM NAY ĐƯỢC TIÊU"                         */}
       {/* ================================================================= */}
       {loading ? (
         <WalletHealthSkeleton />
       ) : (
-        <Card className={cn("overflow-hidden", healthTheme.cardClass)}>
+        <Card className={cn("overflow-hidden", allowanceTheme.cardClass)}>
           <CardContent className="p-4 pr-3 sm:p-5">
             <div className="space-y-3">
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center justify-between gap-2.5">
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-xs font-extrabold text-muted-foreground">
-                      Cần đóng tháng này
+                    <span className="text-xs font-black text-muted-foreground">
+                      Hôm nay được tiêu
                     </span>
                     <Badge
                       variant="outline"
                       className={cn(
-                        "rounded-full border px-2 py-0 text-[10px] font-extrabold",
-                        healthTheme.badgeClass
+                        "rounded-full border px-2 py-0 text-[10px] font-black",
+                        allowanceTheme.pillClass
                       )}
                     >
-                      {healthTheme.badge}
+                      {dailyAllowance.isOverBudget
+                        ? "Hôm nay bóp miệng nhẹ nha!"
+                        : `Còn ${dailyAllowance.daysRemaining} ngày`}
                     </Badge>
                   </div>
 
-                  <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-                    <span
-                      className={cn(
-                        "text-2xl sm:text-3xl font-black tracking-tight tabular-nums whitespace-nowrap",
-                        healthTheme.amountClass
-                      )}
-                    >
-                      {formatVND(walletHealth.monthlyBurn)}
-                    </span>
-                    <span className="text-xs sm:text-sm font-bold text-muted-foreground tabular-nums whitespace-nowrap">
-                      / {formatVND(walletHealth.budgetLimit)}
-                    </span>
-                  </div>
+                  <p
+                    className={cn(
+                      "text-3xl sm:text-4xl font-black tracking-tight tabular-nums whitespace-nowrap",
+                      allowanceTheme.amountClass
+                    )}
+                  >
+                    {formatVND(dailyAllowance.dailyAmount)}
+                  </p>
                 </div>
 
                 <TingViHealthMascot
-                  mood={walletHealth.mood}
+                  mood={allowanceWalletMood}
                   className="size-16 sm:size-20 shrink-0"
                 />
               </div>
 
-              {/* Thanh tiến trình màu gọn */}
-              <div className="space-y-1.5">
-                <div className="relative h-3 w-full overflow-hidden rounded-full border border-black/5 bg-white/85 dark:bg-slate-800">
+              {/* Thanh tiến độ ngân sách tháng */}
+              <div className="space-y-2">
+                <div className="relative h-3 w-full overflow-hidden rounded-full border border-black/5 bg-white/90 dark:bg-[#131722]">
                   <div
                     className={cn(
                       "h-full rounded-full transition-all duration-500",
-                      healthTheme.barClass
+                      allowanceTheme.barClass
                     )}
                     style={{ width: `${clampedPercent}%` }}
                   />
                 </div>
 
+                {/* Đúng 2 thông tin cực ngắn 1 hàng */}
                 <div className="flex items-center justify-between gap-2 text-xs font-bold">
-                  <span className="text-muted-foreground tabular-nums">
-                    7 ngày tới:{" "}
+                  <span className="truncate text-muted-foreground tabular-nums">
+                    Đã chi tháng này:{" "}
                     <strong className="font-black text-foreground">
-                      {formatVND(walletHealth.due7dTotal)}
+                      {formatVND(dailyExpenseThisMonth)}
                     </strong>
                   </span>
-                  <Link
-                    href="/settings"
-                    className="text-primary font-extrabold hover:underline whitespace-nowrap"
-                  >
-                    Sửa hạn mức
-                  </Link>
+                  <span className="shrink-0 text-muted-foreground tabular-nums whitespace-nowrap">
+                    Sắp đến hạn:{" "}
+                    <strong className="font-black text-foreground">
+                      {formatVND(due7dTotal)}
+                    </strong>
+                  </span>
                 </div>
               </div>
             </div>
@@ -701,238 +853,453 @@ export function RadarDashboard() {
       )}
 
       {/* ================================================================= */}
-      {/* TẦNG 2: KHU VỰC LỌC GỌN (KHÔNG GIAN + TRẠNG THÁI)                 */}
+      {/* DẢI 2 TAB CHÍNH: SỔ HÔM NAY | HÓA ĐƠN SẮP TỚI                     */}
       {/* ================================================================= */}
-      <div className="space-y-2.5">
-        <SpaceTabs
-          value={spaceFilter}
-          onChange={setSpaceFilter}
-          groups={groups}
-          counts={spaceCounts}
-        />
-
-        {/* Dải tab nhỏ chọn trạng thái: Sắp tới | Tất cả | Đã đóng | Tiết kiệm */}
-        <div
-          role="tablist"
-          aria-label="Lọc trạng thái khoản chi"
-          className="grid grid-cols-4 gap-1 rounded-2xl border-2 border-border bg-muted/40 p-1"
+      <div
+        role="tablist"
+        aria-label="Chuyển mục Trang chủ"
+        className="grid grid-cols-2 gap-1.5 rounded-2xl border-2 border-border bg-muted/50 p-1.5"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mainTab === "journal"}
+          onClick={() => setMainTab("journal")}
+          className={cn(
+            "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-2xl border-2 border-b-4 px-2.5 py-1.5 text-xs sm:text-sm font-black whitespace-nowrap transition-all active:border-b-0 active:translate-y-[3px] cursor-pointer",
+            mainTab === "journal"
+              ? "border-emerald-600 border-b-emerald-700 bg-emerald-500 text-white"
+              : "border-transparent border-b-transparent text-muted-foreground hover:text-foreground"
+          )}
         >
-          {(
-            [
-              {
-                key: "upcoming",
-                label:
-                  upcomingTotalCount > 0
-                    ? `Sắp tới (${upcomingTotalCount})`
-                    : "Sắp tới",
-              },
-              { key: "all", label: "Tất cả" },
-              { key: "paid", label: "Đã đóng" },
-              { key: "saving", label: "Tiết kiệm" },
-            ] as const
-          ).map((tab) => {
-            const active = statusTab === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setStatusTab(tab.key)}
-                className={cn(
-                  "flex h-9 items-center justify-center rounded-xl px-1.5 text-xs font-extrabold whitespace-nowrap transition-all active:scale-[0.98] cursor-pointer",
-                  active
-                    ? "bg-card text-foreground shadow-xs ring-1 ring-border"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                <span className="truncate">{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
+          <NotebookPen className="size-4 shrink-0" />
+          <span>Sổ hôm nay</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mainTab === "bills"}
+          onClick={() => setMainTab("bills")}
+          className={cn(
+            "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-2xl border-2 border-b-4 px-2.5 py-1.5 text-xs sm:text-sm font-black whitespace-nowrap transition-all active:border-b-0 active:translate-y-[3px] cursor-pointer",
+            mainTab === "bills"
+              ? "border-rose-600 border-b-rose-700 bg-rose-500 text-white"
+              : "border-transparent border-b-transparent text-muted-foreground hover:text-foreground"
+          )}
+        >
+          <CalendarClock className="size-4 shrink-0" />
+          <span>Hóa đơn sắp tới</span>
+          {upcomingTotalCount > 0 && (
+            <span
+              className={cn(
+                "rounded-full px-1.5 py-0.5 text-[10px] font-black leading-none tabular-nums",
+                mainTab === "bills"
+                  ? "bg-white/25 text-white"
+                  : "bg-rose-500 text-white"
+              )}
+            >
+              {upcomingTotalCount}
+            </span>
+          )}
+        </button>
       </div>
 
       {/* ================================================================= */}
-      {/* TẦNG 3: DANH SÁCH KHOẢN CHI TỐI GIẢN / TRẠNG THÁI TRỐNG 1 CHẠM    */}
+      {/* TAB 1: SỔ HÔM NAY (CHI / THU HẰNG NGÀY THEO NGÀY)                 */}
       {/* ================================================================= */}
-      {loading ? (
-        <BillCardListSkeleton count={3} />
-      ) : statusTab === "saving" ? (
-        <SinkingFundSection
-          items={scopedItems}
-          onItemUpdated={(updated) => {
-            setItems((prev) =>
-              prev.map((row) => (row.id === updated.id ? updated : row))
-            );
-          }}
-          onOpenAddLongTerm={() => openQuickAdd(null)}
-          onToast={showToast}
-        />
-      ) : statusTab === "paid" ? (
-        loadingPaid ? (
-          <BillCardListSkeleton count={3} />
-        ) : recentPayments.length === 0 ? (
-          <Card className="border-dashed">
-            <CardContent className="flex flex-col items-center gap-2 py-8 text-center">
-              <TingViRelaxIllustration className="h-20 w-32" />
-              <p className="text-sm font-black text-foreground">
-                Chưa có khoản nào đã đóng
-              </p>
-              <p className="text-xs font-semibold text-muted-foreground max-w-xs">
-                Bấm nút &ldquo;Đã đóng&rdquo; ở mỗi khoản chi khi thanh toán để lưu lại lịch sử nhé.
-              </p>
-            </CardContent>
-          </Card>
-        ) : (
-          <div className="space-y-2">
-            {recentPayments.map((rec) => {
-              const visual = resolveServiceVisual({
-                name: rec.item_name,
-                category: rec.item_category,
-                item_type: rec.item_type,
-              });
-              const Icon = visual.icon;
-              return (
-                <div
-                  key={rec.id}
-                  className="flex items-center justify-between gap-2.5 rounded-2xl border-2 bg-card px-3 py-2.5"
-                >
-                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                    <span
-                      className={cn(
-                        "flex size-10 shrink-0 items-center justify-center rounded-xl",
-                        visual.bgClass
-                      )}
-                    >
-                      <Icon className="size-5" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-extrabold text-foreground">
-                        {rec.item_name}
-                      </p>
-                      <p className="text-xs font-semibold text-muted-foreground tabular-nums">
-                        Đã đóng · {formatVnShortDate(rec.paid_at)}
-                      </p>
-                    </div>
-                  </div>
-                  <p className="shrink-0 text-sm font-black text-emerald-600 dark:text-emerald-400 tabular-nums whitespace-nowrap">
-                    {formatVND(rec.my_share_amount)}
+      {mainTab === "journal" && (
+        <section className="space-y-3">
+          {loading ? (
+            <BillCardListSkeleton count={3} />
+          ) : groupedTransactions.length === 0 ? (
+            <Card className="border-2 border-dashed border-emerald-200 bg-gradient-to-b from-[#E8FBF3]/45 via-card to-card dark:border-emerald-900/70 dark:from-emerald-950/20">
+              <CardContent className="flex flex-col items-center gap-3 px-4 py-8 text-center">
+                <TingViMascot variant="happy" animated className="size-20" />
+                <div className="space-y-1">
+                  <p className="text-base font-black text-foreground">
+                    Hôm nay chưa tốn đồng nào!
+                  </p>
+                  <p className="text-xs font-semibold text-muted-foreground max-w-xs">
+                    Gõ nhanh 3 giây kiểu &ldquo;cơm tấm 40k&rdquo; hay &ldquo;trà sữa 35k&rdquo; để TingVí giữ ví giúp bạn nhé.
                   </p>
                 </div>
-              );
-            })}
-          </div>
-        )
-      ) : activeItems.length === 0 ? (
-        /* TRẠNG THÁI TRỐNG 1 CHẠM CHO NGƯỜI MỚI TRẢI NGHIỆM */
-        <Card className="border-2 border-dashed border-emerald-200 bg-gradient-to-b from-emerald-50/40 via-card to-card dark:border-emerald-900/70 dark:from-emerald-950/20">
-          <CardContent className="flex flex-col items-center gap-3.5 px-4 py-7 text-center">
-            <TingViMascot className="size-20" animated />
-            <div className="space-y-1">
-              <h2 className="text-base sm:text-lg font-black text-foreground">
-                Thêm khoản đầu tiên trong 5 giây!
-              </h2>
-              <p className="text-xs font-semibold text-muted-foreground max-w-xs mx-auto">
-                Chạm 1 mẫu quen thuộc bên dưới để thử ngay:
-              </p>
-            </div>
-
-            <div className="flex w-full max-w-sm flex-col gap-2 pt-1">
-              {EMPTY_QUICK_PRESETS.map((sample) => (
-                <button
-                  key={sample.preset.id}
+                <Button
                   type="button"
-                  onClick={() => openQuickAdd(sample.preset)}
-                  className="flex min-h-12 w-full items-center justify-between gap-2 rounded-2xl border-2 border-slate-200 border-b-4 border-b-slate-300 bg-white px-4 py-2.5 text-left text-sm font-extrabold text-foreground transition-all hover:border-emerald-300 hover:bg-emerald-50/50 active:scale-[0.98] cursor-pointer dark:border-slate-700 dark:border-b-slate-800 dark:bg-card"
+                  onClick={() =>
+                    window.dispatchEvent(
+                      new CustomEvent("tingvi:open-quick-add")
+                    )
+                  }
                 >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    <span className="text-lg leading-none">{sample.emoji}</span>
-                    <span className="truncate">{sample.label}</span>
-                  </span>
-                  <Plus className="size-4 shrink-0 text-emerald-600" />
-                </button>
+                  <Plus className="size-4" />
+                  Ghi khoản đầu tiên
+                </Button>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="space-y-4">
+              {groupedTransactions.map((group) => (
+                <div key={group.dateKey} className="space-y-2">
+                  <div className="flex items-center justify-between gap-2 px-1">
+                    <span className="text-xs font-black uppercase tracking-wider text-muted-foreground">
+                      {group.label}
+                    </span>
+                    {group.dayExpense > 0 && (
+                      <span className="text-xs font-extrabold text-rose-600 dark:text-rose-400 tabular-nums">
+                        -{formatVND(group.dayExpense)}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="space-y-2">
+                    {group.list.map((tx) => {
+                      const cat = getTxCategoryMeta(tx.category, tx.type);
+                      const isIncome = tx.type === "income";
+                      const title = tx.note?.trim() || cat.label;
+                      const isPending = tx.id.startsWith("temp-");
+
+                      return (
+                        <div
+                          key={tx.id}
+                          className={cn(
+                            "flex items-center justify-between gap-2.5 rounded-3xl border-2 border-border bg-card px-3 py-2.5 shadow-[0_3px_0_0_rgba(180,165,142,0.12)] transition-opacity dark:shadow-[0_3px_0_0_rgba(0,0,0,0.28)]",
+                            isPending && "opacity-75"
+                          )}
+                        >
+                          <button
+                            type="button"
+                            onClick={() =>
+                              window.dispatchEvent(
+                                new CustomEvent("tingvi:open-quick-add", {
+                                  detail: { tx },
+                                })
+                              )
+                            }
+                            className="flex min-w-0 flex-1 items-center gap-2.5 text-left cursor-pointer"
+                          >
+                            <span
+                              className={cn(
+                                "flex size-10 shrink-0 items-center justify-center rounded-2xl text-lg",
+                                cat.softBgClass
+                              )}
+                            >
+                              {cat.emoji}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-black text-foreground">
+                                {title}
+                              </p>
+                              <p className="truncate text-[11px] font-bold text-muted-foreground">
+                                {cat.label}
+                                {tx.wallet_name ? ` · ${tx.wallet_name}` : ""}
+                                {" · "}
+                                {formatVnTimeOnly(tx.occurred_at)}
+                              </p>
+                            </div>
+                          </button>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span
+                              className={cn(
+                                "text-sm font-black tabular-nums whitespace-nowrap",
+                                isIncome
+                                  ? "text-emerald-600 dark:text-emerald-400"
+                                  : "text-rose-600 dark:text-rose-400"
+                              )}
+                            >
+                              {isIncome ? "+" : "-"}
+                              {formatVND(tx.amount)}
+                            </span>
+
+                            {!isPending && (
+                              <div className="flex items-center gap-0.5">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    window.dispatchEvent(
+                                      new CustomEvent("tingvi:open-quick-add", {
+                                        detail: { tx },
+                                      })
+                                    )
+                                  }
+                                  aria-label="Sửa giao dịch"
+                                  className="hidden sm:inline-flex size-8 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                                >
+                                  <Pencil className="size-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleDeleteTx(tx)}
+                                  aria-label="Xóa giao dịch"
+                                  className="inline-flex size-8 items-center justify-center rounded-xl text-muted-foreground hover:bg-rose-50 hover:text-rose-600 active:scale-90 dark:hover:bg-rose-950/50 cursor-pointer"
+                                >
+                                  <Trash2 className="size-3.5" />
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
               ))}
-            </div>
-          </CardContent>
-        </Card>
-      ) : scopedItems.length === 0 ? (
-        <Card className="border-dashed">
-          <CardContent className="flex flex-col items-center gap-3 py-8 text-center">
-            <TingViMascot className="size-16" />
-            <p className="text-sm font-black text-foreground">
-              Chưa có khoản chi nào ở mục này
-            </p>
-            <Button size="sm" onClick={() => openQuickAdd(null)}>
-              <Plus className="size-4" />
-              Thêm khoản mới
-            </Button>
-          </CardContent>
-        </Card>
-      ) : statusTab === "all" ? (
-        <div className="space-y-2">{allSortedItems.map(renderCard)}</div>
-      ) : upcomingTotalCount === 0 ? (
-        <Card className="border-emerald-200 bg-gradient-to-br from-emerald-50/60 via-card to-sky-50/30 dark:border-emerald-900/60 dark:from-emerald-950/20">
-          <CardContent className="flex flex-col items-center gap-2.5 py-7 text-center">
-            <TingViRelaxIllustration className="h-20 w-32" />
-            <p className="text-base font-black text-emerald-700 dark:text-emerald-300">
-              Thảnh thơi rồi! 🎉
-            </p>
-            <p className="text-xs font-semibold text-muted-foreground">
-              7 ngày tới không có khoản nào đến hạn.
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setStatusTab("all")}
-            >
-              Xem tất cả ({scopedItems.length})
-            </Button>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="space-y-4">
-          {overdueItems.length > 0 && (
-            <div className="space-y-2" data-testid="radar-overdue-group">
-              <p className="text-xs font-black uppercase tracking-wider text-rose-600 dark:text-rose-400">
-                Quá hạn ({overdueItems.length})
-              </p>
-              <div className="space-y-2">{overdueItems.map(renderCard)}</div>
-            </div>
-          )}
 
-          {urgentItems.length > 0 && (
-            <div className="space-y-2" data-testid="radar-urgent-group">
-              <p className="text-xs font-black uppercase tracking-wider text-rose-600 dark:text-rose-400">
-                Gấp · 0–2 ngày tới ({urgentItems.length})
-              </p>
-              <div className="space-y-2">{urgentItems.map(renderCard)}</div>
+              <div className="pt-1 text-center">
+                <Link
+                  href="/wallets"
+                  className="inline-flex items-center gap-1 text-xs font-extrabold text-primary hover:underline"
+                >
+                  Xem biểu đồ chi tiêu &amp; số dư các ví →
+                </Link>
+              </div>
             </div>
           )}
-
-          {upcomingItems.length > 0 && (
-            <div className="space-y-2" data-testid="radar-upcoming-group">
-              <p className="text-xs font-black uppercase tracking-wider text-amber-700 dark:text-amber-300">
-                Sắp tới · 3–7 ngày ({upcomingItems.length})
-              </p>
-              <div className="space-y-2">{upcomingItems.map(renderCard)}</div>
-            </div>
-          )}
-        </div>
+        </section>
       )}
 
-      {/* Nút + nổi (FAB) gọn 52px ngay trên Bottom Nav */}
-      <button
-        type="button"
-        onClick={() => openQuickAdd(null)}
-        aria-label="Thêm khoản chi mới"
-        className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] z-30 flex h-[52px] w-[52px] items-center justify-center rounded-2xl border-2 border-emerald-600 border-b-4 border-b-emerald-700 bg-emerald-500 text-white shadow-md transition-all active:scale-95 md:hidden cursor-pointer"
-      >
-        <Plus className="size-6 stroke-[2.75]" />
-      </button>
+      {/* ================================================================= */}
+      {/* TAB 2: HÓA ĐƠN SẮP TỚI (GIỮ NGUYÊN 100% TÍNH NĂNG ĐỊNH KỲ CŨ)     */}
+      {/* ================================================================= */}
+      {mainTab === "bills" && (
+        <section className="space-y-3">
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <SpaceTabs
+                  value={spaceFilter}
+                  onChange={setSpaceFilter}
+                  groups={groups}
+                  counts={spaceCounts}
+                />
+              </div>
+              <Button
+                type="button"
+                size="xs"
+                onClick={() => openQuickAdd(null)}
+                className="shrink-0"
+              >
+                <Plus className="size-3.5" />
+                <span>Thêm lịch</span>
+              </Button>
+            </div>
 
-      {/* Bottom Sheet / Modal thêm khoản (chứa thanh Nhập nhanh 1 dòng ở đầu form) */}
+            <div
+              role="tablist"
+              aria-label="Lọc trạng thái hóa đơn"
+              className="grid grid-cols-4 gap-1 rounded-2xl border-2 border-border bg-muted/40 p-1"
+            >
+              {(
+                [
+                  {
+                    key: "upcoming",
+                    label:
+                      upcomingTotalCount > 0
+                        ? `Sắp tới (${upcomingTotalCount})`
+                        : "Sắp tới",
+                  },
+                  { key: "all", label: "Tất cả" },
+                  { key: "paid", label: "Đã đóng" },
+                  { key: "saving", label: "Tiết kiệm" },
+                ] as const
+              ).map((tab) => {
+                const active = statusTab === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setStatusTab(tab.key)}
+                    className={cn(
+                      "flex h-9 items-center justify-center rounded-xl px-1.5 text-xs font-extrabold whitespace-nowrap transition-all active:scale-[0.98] cursor-pointer",
+                      active
+                        ? "bg-card text-foreground shadow-xs ring-1 ring-border"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    <span className="truncate">{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {loading ? (
+            <BillCardListSkeleton count={3} />
+          ) : statusTab === "saving" ? (
+            <SinkingFundSection
+              items={scopedItems}
+              onItemUpdated={(updated) => {
+                setItems((prev) =>
+                  prev.map((row) => (row.id === updated.id ? updated : row))
+                );
+              }}
+              onOpenAddLongTerm={() => openQuickAdd(null)}
+              onToast={showToast}
+            />
+          ) : statusTab === "paid" ? (
+            loadingPaid ? (
+              <BillCardListSkeleton count={3} />
+            ) : recentPayments.length === 0 ? (
+              <Card className="border-dashed">
+                <CardContent className="flex flex-col items-center gap-2 py-8 text-center">
+                  <TingViRelaxIllustration className="h-20 w-32" />
+                  <p className="text-sm font-black text-foreground">
+                    Chưa có khoản nào đã đóng
+                  </p>
+                  <p className="text-xs font-semibold text-muted-foreground max-w-xs">
+                    Bấm nút &ldquo;Đã đóng&rdquo; ở mỗi khoản chi khi thanh toán để lưu lại lịch sử nhé.
+                  </p>
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="space-y-2">
+                {recentPayments.map((rec) => {
+                  const visual = resolveServiceVisual({
+                    name: rec.item_name,
+                    category: rec.item_category,
+                    item_type: rec.item_type,
+                  });
+                  const Icon = visual.icon;
+                  return (
+                    <div
+                      key={rec.id}
+                      className="flex items-center justify-between gap-2.5 rounded-2xl border-2 bg-card px-3 py-2.5"
+                    >
+                      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                        <span
+                          className={cn(
+                            "flex size-10 shrink-0 items-center justify-center rounded-xl",
+                            visual.bgClass
+                          )}
+                        >
+                          <Icon className="size-5" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-extrabold text-foreground">
+                            {rec.item_name}
+                          </p>
+                          <p className="text-xs font-semibold text-muted-foreground tabular-nums">
+                            Đã đóng · {formatVnShortDate(rec.paid_at)}
+                          </p>
+                        </div>
+                      </div>
+                      <p className="shrink-0 text-sm font-black text-emerald-600 dark:text-emerald-400 tabular-nums whitespace-nowrap">
+                        {formatVND(rec.my_share_amount)}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            )
+          ) : activeItems.length === 0 ? (
+            <Card className="border-2 border-dashed border-emerald-200 bg-gradient-to-b from-[#E8FBF3]/40 via-card to-card dark:border-emerald-900/70 dark:from-emerald-950/20">
+              <CardContent className="flex flex-col items-center gap-3.5 px-4 py-7 text-center">
+                <TingViMascot className="size-20" animated />
+                <div className="space-y-1">
+                  <h2 className="text-base sm:text-lg font-black text-foreground">
+                    Thêm hóa đơn định kỳ trong 5 giây!
+                  </h2>
+                  <p className="text-xs font-semibold text-muted-foreground max-w-xs mx-auto">
+                    Chạm 1 mẫu quen thuộc bên dưới để thử ngay:
+                  </p>
+                </div>
+
+                <div className="flex w-full max-w-sm flex-col gap-2 pt-1">
+                  {EMPTY_QUICK_PRESETS.map((sample) => (
+                    <button
+                      key={sample.preset.id}
+                      type="button"
+                      onClick={() => openQuickAdd(sample.preset)}
+                      className="flex min-h-12 w-full items-center justify-between gap-2 rounded-2xl border-2 border-border border-b-4 border-b-[#DCD3C4] bg-card px-4 py-2.5 text-left text-sm font-extrabold text-foreground transition-all hover:border-emerald-300 hover:bg-[#E8FBF3]/50 active:border-b-0 active:translate-y-[3px] cursor-pointer dark:border-b-[#151A28]"
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <span className="text-lg leading-none">
+                          {sample.emoji}
+                        </span>
+                        <span className="truncate">{sample.label}</span>
+                      </span>
+                      <Plus className="size-4 shrink-0 text-emerald-600" />
+                    </button>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          ) : scopedItems.length === 0 ? (
+            <Card className="border-dashed">
+              <CardContent className="flex flex-col items-center gap-3 py-8 text-center">
+                <TingViMascot className="size-16" />
+                <p className="text-sm font-black text-foreground">
+                  Chưa có khoản chi nào ở mục này
+                </p>
+                <Button size="sm" onClick={() => openQuickAdd(null)}>
+                  <Plus className="size-4" />
+                  Thêm hóa đơn mới
+                </Button>
+              </CardContent>
+            </Card>
+          ) : statusTab === "all" ? (
+            <div className="space-y-2">{allSortedItems.map(renderCard)}</div>
+          ) : upcomingTotalCount === 0 ? (
+            <Card className="border-emerald-200 bg-gradient-to-br from-[#E8FBF3]/60 via-card to-[#E0F2FE]/30 dark:border-emerald-900/60 dark:from-emerald-950/20">
+              <CardContent className="flex flex-col items-center gap-2.5 py-7 text-center">
+                <TingViRelaxIllustration className="h-20 w-32" />
+                <p className="text-base font-black text-emerald-700 dark:text-emerald-300">
+                  Thảnh thơi rồi! 🎉
+                </p>
+                <p className="text-xs font-semibold text-muted-foreground">
+                  7 ngày tới không có khoản nào đến hạn.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setStatusTab("all")}
+                >
+                  Xem tất cả ({scopedItems.length})
+                </Button>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="space-y-4">
+              {overdueItems.length > 0 && (
+                <div className="space-y-2" data-testid="radar-overdue-group">
+                  <p className="text-xs font-black uppercase tracking-wider text-rose-600 dark:text-rose-400">
+                    Quá hạn ({overdueItems.length})
+                  </p>
+                  <div className="space-y-2">
+                    {overdueItems.map(renderCard)}
+                  </div>
+                </div>
+              )}
+
+              {urgentItems.length > 0 && (
+                <div className="space-y-2" data-testid="radar-urgent-group">
+                  <p className="text-xs font-black uppercase tracking-wider text-rose-600 dark:text-rose-400">
+                    Gấp · 0–2 ngày tới ({urgentItems.length})
+                  </p>
+                  <div className="space-y-2">{urgentItems.map(renderCard)}</div>
+                </div>
+              )}
+
+              {upcomingItems.length > 0 && (
+                <div className="space-y-2" data-testid="radar-upcoming-group">
+                  <p className="text-xs font-black uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                    Sắp tới · 3–7 ngày ({upcomingItems.length})
+                  </p>
+                  <div className="space-y-2">
+                    {upcomingItems.map(renderCard)}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Modal thêm / sửa hóa đơn định kỳ */}
       <ItemFormDialog
         open={formOpen}
         onOpenChange={(open) => {
@@ -946,7 +1313,7 @@ export function RadarDashboard() {
         onSaved={() => {
           setInitialPreset(null);
           showToast(
-            editingItem ? "Đã cập nhật khoản chi!" : "Đã thêm khoản chi mới!"
+            editingItem ? "Đã cập nhật hóa đơn!" : "Đã thêm hóa đơn mới!"
           );
           void fetchAll();
         }}
@@ -979,21 +1346,12 @@ export function RadarDashboard() {
           if (!open) setPayingItem(null);
         }}
         onPaid={() => {
-          showToast("Đã ghi nhận thanh toán!");
+          showToast("Đã ghi nhận thanh toán và cập nhật chu kỳ mới!");
           void fetchAll();
           if (statusTab === "paid") {
             void fetchRecentPayments();
           }
         }}
-      />
-
-      {/* Ngăn kéo Đồng bộ Lịch điện thoại */}
-      <CalendarSyncSheet
-        open={calendarSyncOpen}
-        onOpenChange={setCalendarSyncOpen}
-        items={scopedItems}
-        reminderHour={profile?.reminder_hour ?? 8}
-        onToast={showToast}
       />
 
       {/* Thẻ chia tiền VietQR */}
@@ -1006,8 +1364,17 @@ export function RadarDashboard() {
         }}
         onProfileUpdated={(updated) => {
           setProfile(updated);
-          showToast("Đã lưu thông tin ngân hàng VietQR!");
+          showToast("Đã lưu thông tin tài khoản VietQR!");
         }}
+      />
+
+      {/* Bottom Sheet Đồng bộ Lịch 1 chạm */}
+      <CalendarSyncSheet
+        open={calendarSyncOpen}
+        onOpenChange={setCalendarSyncOpen}
+        items={activeItems}
+        reminderHour={profile?.reminder_hour ?? 8}
+        onToast={showToast}
       />
     </div>
   );

@@ -31,6 +31,10 @@ export type ProOrderStatus =
   | "approved"
   | "rejected";
 
+export type WalletType = "cash" | "bank" | "ewallet" | "other";
+
+export type TransactionType = "expense" | "income";
+
 export interface Database {
   public: {
     Tables: {
@@ -450,6 +454,89 @@ export interface Database {
           updated_at?: string;
         };
         Relationships: [];
+      };
+      wallets: {
+        Row: {
+          id: string;
+          user_id: string;
+          name: string;
+          type: string;
+          balance: number;
+          icon: string;
+          color: string;
+          is_default: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          name: string;
+          type?: string;
+          balance?: number;
+          icon?: string;
+          color?: string;
+          is_default?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          name?: string;
+          type?: string;
+          balance?: number;
+          icon?: string;
+          color?: string;
+          is_default?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      transactions: {
+        Row: {
+          id: string;
+          user_id: string;
+          wallet_id: string | null;
+          type: string;
+          amount: number;
+          category: string;
+          note: string;
+          occurred_at: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          wallet_id?: string | null;
+          type: string;
+          amount: number;
+          category?: string;
+          note?: string;
+          occurred_at?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          wallet_id?: string | null;
+          type?: string;
+          amount?: number;
+          category?: string;
+          note?: string;
+          occurred_at?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "transactions_wallet_id_fkey";
+            columns: ["wallet_id"];
+            isOneToOne: false;
+            referencedRelation: "wallets";
+            referencedColumns: ["id"];
+          },
+        ];
       };
     };
     Views: Record<string, never>;

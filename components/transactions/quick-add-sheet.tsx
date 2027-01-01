@@ -1,0 +1,551 @@
+"use client";
+
+import * as React from "react";
+import {
+  AlertCircle,
+  CalendarClock,
+  Check,
+  Loader2,
+  Sparkles,
+  Zap,
+} from "lucide-react";
+import { cn } from "cn";
+import { formatVND } from "@/src/lib/billing-date";
+import { parseQuickTransaction } from "@/src/lib/tx-quick-parse";
+import {
+  EXPENSE_CATEGORIES,
+  getWalletVisual,
+  INCOME_CATEGORIES,
+  type TransactionDTO,
+  type WalletDTO,
+} from "@/src/lib/wallets";
+import type { TransactionType } from "@/types/database";
+import { triggerSparkleBurst } from "@/components/brand/sparkle-burst";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+
+const QUICK_AMOUNT_PICKS = [
+  { value: 20_000, label: "20k" },
+  { value: 50_000, label: "50k" },
+  { value: 100_000, label: "100k" },
+  { value: 200_000, label: "200k" },
+];
+
+export interface QuickAddSheetProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  wallets?: WalletDTO[];
+  editingTx?: TransactionDTO | null;
+  onSwitchToRecurring?: () => void;
+  onSaved?: (tx: TransactionDTO) => void;
+}
+
+/**
+ * Bottom Sheet Chibi "Ghi chi tiêu / thu nhập 3 giây":
+ * - 2 tab ở trên cùng: "Chi / Thu" (mặc định) và "Hóa đơn định kỳ"
+ * - Ô nhập nhanh 1 dòng tự tách số tiền, loại Thu/Chi và gợi ý danh mục
+ * - Chip danh mục emoji tròn dễ thương, chọn Ví 1 chạm, nút gợi ý 20k/50k/100k/200k
+ * - Optimistic UI cập nhật giao diện tức thì + hiệu ứng lấp lánh
+ */
+export function QuickAddSheet({
+  open,
+  onOpenChange,
+  wallets: externalWallets,
+  editingTx = null,
+  onSwitchToRecurring,
+  onSaved,
+}: QuickAddSheetProps) {
+  const [wallets, setWallets] = React.useState<WalletDTO[]>(
+    externalWallets ?? []
+  );
+  const [quickInput, setQuickInput] = React.useState("");
+  const [txType, setTxType] = React.useState<TransactionType>("expense");
+  const [amountInput, setAmountInput] = React.useState("");
+  const [category, setCategory] = React.useState<string>("food");
+  const [note, setNote] = React.useState("");
+  const [walletId, setWalletId] = React.useState<string>("");
+  const [saving, setSaving] = React.useState(false);
+  const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+
+  const manualTypeRef = React.useRef(false);
+  const manualCategoryRef = React.useRef(false);
+
+  React.useEffect(() => {
+    if (externalWallets && externalWallets.length > 0) {
+      setWallets(externalWallets);
+    }
+  }, [externalWallets]);
+
+  // Tải danh sách ví nếu chưa có sẵn khi mở sheet
+  React.useEffect(() => {
+    if (!open) return;
+    let active = true;
+    fetch("/api/wallets", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!active || !json?.wallets) return;
+        const list = json.wallets as WalletDTO[];
+        setWallets(list);
+        setWalletId((prev) => {
+          if (prev && list.some((w) => w.id === prev)) return prev;
+          const def = list.find((w) => w.is_default) ?? list[0];
+          return def?.id ?? "";
+        });
+      })
+      .catch(() => {
+        // Giữ nguyên danh sách hiện có
+      });
+    return () => {
+      active = false;
+    };
+  }, [open]);
+
+  // Reset hoặc điền dữ liệu khi mở sheet
+  React.useEffect(() => {
+    if (!open) return;
+    setErrorMessage(null);
+    manualTypeRef.current = Boolean(editingTx);
+    manualCategoryRef.current = Boolean(editingTx);
+
+    if (editingTx) {
+      setQuickInput("");
+      setTxType(editingTx.type);
+      setAmountInput(String(editingTx.amount));
+      setCategory(editingTx.category);
+      setNote(editingTx.note ?? "");
+      setWalletId(editingTx.wallet_id ?? "");
+    } else {
+      setQuickInput("");
+      setTxType("expense");
+      setAmountInput("");
+      setCategory("food");
+      setNote("");
+      const def = wallets.find((w) => w.is_default) ?? wallets[0];
+      setWalletId((prev) => prev || def?.id || "");
+    }
+  }, [open, editingTx, wallets]);
+
+  function handleQuickInputChange(value: string) {
+    setQuickInput(value);
+    setErrorMessage(null);
+
+    const parsed = parseQuickTransaction(value);
+    if (!manualTypeRef.current) {
+      setTxType(parsed.type);
+    }
+    if (parsed.amount !== null) {
+      setAmountInput(String(parsed.amount));
+    }
+    if (!manualCategoryRef.current) {
+      const effectiveType = manualTypeRef.current ? txType : parsed.type;
+      if (effectiveType === parsed.type) {
+        setCategory(parsed.category);
+      }
+    }
+    if (parsed.note) {
+      setNote(parsed.note);
+    } else if (!value.trim()) {
+      setNote("");
+    }
+  }
+
+  function handleSwitchType(nextType: TransactionType) {
+    manualTypeRef.current = true;
+    setTxType(nextType);
+    const list =
+      nextType === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+    if (!list.some((c) => c.id === category)) {
+      setCategory(list[0].id);
+    }
+  }
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setErrorMessage(null);
+
+    const amount = Math.round(Number(amountInput));
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setErrorMessage("Nhập số tiền lớn hơn 0 nhé!");
+      return;
+    }
+
+    const selectedWallet =
+      wallets.find((w) => w.id === walletId) ??
+      wallets.find((w) => w.is_default) ??
+      wallets[0] ??
+      null;
+
+    // Trường hợp SỬA giao dịch đã có
+    if (editingTx) {
+      setSaving(true);
+      try {
+        const res = await fetch(`/api/transactions/${editingTx.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            type: txType,
+            amount,
+            category,
+            note: note.trim(),
+            wallet_id: selectedWallet?.id ?? null,
+          }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setErrorMessage(json.error || "Không thể sửa giao dịch.");
+          return;
+        }
+        const updatedTx: TransactionDTO = {
+          ...editingTx,
+          type: txType,
+          amount,
+          category,
+          note: note.trim(),
+          wallet_id: selectedWallet?.id ?? null,
+          wallet_name: selectedWallet?.name ?? null,
+          wallet_color: selectedWallet?.color ?? null,
+        };
+        triggerSparkleBurst();
+        onOpenChange(false);
+        onSaved?.(updatedTx);
+        window.dispatchEvent(
+          new CustomEvent("tingvi:tx-changed", { detail: { tx: updatedTx } })
+        );
+      } catch {
+        setErrorMessage("Lỗi kết nối, thử lại nhé!");
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
+    // Trường hợp THÊM MỚI -> Optimistic UI ngay lập tức trong 0ms!
+    const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const nowIso = new Date().toISOString();
+    const optimisticTx: TransactionDTO = {
+      id: tempId,
+      user_id: "",
+      wallet_id: selectedWallet?.id ?? null,
+      wallet_name: selectedWallet?.name ?? null,
+      wallet_color: selectedWallet?.color ?? null,
+      type: txType,
+      amount,
+      category,
+      note: note.trim(),
+      occurred_at: nowIso,
+      created_at: nowIso,
+    };
+
+    // Đóng sheet & bung hiệu ứng lấp lánh ngay lập tức
+    onOpenChange(false);
+    triggerSparkleBurst();
+    window.dispatchEvent(
+      new CustomEvent("tingvi:tx-optimistic", {
+        detail: { tx: optimisticTx },
+      })
+    );
+
+    // Gửi lưu thật ở nền
+    try {
+      const res = await fetch("/api/transactions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: txType,
+          amount,
+          category,
+          note: note.trim(),
+          wallet_id: selectedWallet?.id ?? null,
+          occurred_at: nowIso,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.transaction) {
+        window.dispatchEvent(
+          new CustomEvent("tingvi:tx-rollback", {
+            detail: {
+              tempId,
+              error: json.error || "Không lưu được khoản vừa ghi.",
+            },
+          })
+        );
+        return;
+      }
+
+      const savedTx = json.transaction as TransactionDTO;
+      onSaved?.(savedTx);
+      window.dispatchEvent(
+        new CustomEvent("tingvi:tx-confirmed", {
+          detail: { tempId, tx: savedTx, wallet: json.wallet ?? null },
+        })
+      );
+    } catch {
+      window.dispatchEvent(
+        new CustomEvent("tingvi:tx-rollback", {
+          detail: {
+            tempId,
+            error: "Mất kết nối mạng, chưa lưu được khoản vừa ghi.",
+          },
+        })
+      );
+    }
+  }
+
+  const categories =
+    txType === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+  const numericAmount = Number(amountInput);
+  const hasValidAmount = Number.isFinite(numericAmount) && numericAmount > 0;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="p-0 pb-0 md:p-0 md:max-w-md overflow-hidden">
+        {/* Đầu Bottom Sheet + 2 tab chuyển nhanh (ẩn tab 2 khi đang sửa giao dịch) */}
+        <div className="shrink-0 space-y-2.5 px-4 pt-2 pb-2 pr-12 md:px-5 md:pt-5">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base font-black">
+              <span className="flex size-8 items-center justify-center rounded-2xl bg-[#E8FBF3] text-emerald-600 dark:bg-emerald-950/70 dark:text-emerald-300">
+                <Zap className="size-4.5" />
+              </span>
+              <span>{editingTx ? "Sửa giao dịch" : "Ghi nhanh 3 giây"}</span>
+            </DialogTitle>
+          </DialogHeader>
+
+          {!editingTx && onSwitchToRecurring && (
+            <div
+              role="tablist"
+              aria-label="Chọn loại ghi chép"
+              className="grid grid-cols-2 gap-1.5 rounded-2xl border-2 border-border bg-muted/50 p-1"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected="true"
+                className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border-2 border-emerald-600 border-b-3 border-b-emerald-700 bg-emerald-500 px-2 text-xs font-black text-white cursor-pointer"
+              >
+                <Zap className="size-3.5" />
+                <span>Chi / Thu</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected="false"
+                onClick={() => {
+                  onOpenChange(false);
+                  onSwitchToRecurring();
+                }}
+                className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-extrabold text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                <CalendarClock className="size-3.5" />
+                <span>Hóa đơn định kỳ</span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        <form
+          onSubmit={handleSubmit}
+          className="flex min-h-0 flex-1 flex-col overflow-hidden"
+        >
+          <div className="flex-1 overflow-y-auto overscroll-y-contain space-y-3.5 px-4 pb-4 md:px-5">
+            {errorMessage && (
+              <Alert variant="destructive" className="rounded-2xl border-2">
+                <AlertCircle className="size-4" />
+                <AlertDescription className="text-xs font-bold">
+                  {errorMessage}
+                </AlertDescription>
+              </Alert>
+            )}
+
+            {/* Ô nhập nhanh 1 dòng thông minh */}
+            {!editingTx && (
+              <div className="relative">
+                <Sparkles className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-amber-500" />
+                <Input
+                  value={quickInput}
+                  onChange={(e) => handleQuickInputChange(e.target.value)}
+                  placeholder='Gõ nhanh: "cơm tấm 40k" hay "+500k lương"'
+                  className="h-11 rounded-2xl border-2 border-amber-200 bg-[#FFFDF7] pl-9 text-base font-bold placeholder:font-semibold dark:border-amber-900/70 dark:bg-[#171C2A]"
+                />
+              </div>
+            )}
+
+            {/* Gạt Chi tiêu / Thu nhập + Ô số tiền nổi bật */}
+            <div className="grid grid-cols-[auto_1fr] items-center gap-2">
+              <div className="flex rounded-2xl border-2 border-border bg-muted/50 p-1">
+                <button
+                  type="button"
+                  onClick={() => handleSwitchType("expense")}
+                  className={cn(
+                    "min-h-9 rounded-xl px-3 text-xs font-black transition-all cursor-pointer",
+                    txType === "expense"
+                      ? "bg-rose-500 text-white shadow-xs"
+                      : "text-muted-foreground"
+                  )}
+                >
+                  Chi
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSwitchType("income")}
+                  className={cn(
+                    "min-h-9 rounded-xl px-3 text-xs font-black transition-all cursor-pointer",
+                    txType === "income"
+                      ? "bg-emerald-500 text-white shadow-xs"
+                      : "text-muted-foreground"
+                  )}
+                >
+                  Thu
+                </button>
+              </div>
+
+              <div className="relative">
+                <Input
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  step={1000}
+                  placeholder="0"
+                  value={amountInput}
+                  onChange={(e) => setAmountInput(e.target.value)}
+                  className={cn(
+                    "h-11 rounded-2xl border-2 pr-8 text-right text-lg font-black tabular-nums",
+                    txType === "income"
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : "text-rose-600 dark:text-rose-400"
+                  )}
+                  required
+                />
+                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-black text-muted-foreground">
+                  đ
+                </span>
+              </div>
+            </div>
+
+            {/* 4 nút chọn nhanh số tiền gợi ý */}
+            <div className="grid grid-cols-4 gap-1.5">
+              {QUICK_AMOUNT_PICKS.map((pick) => {
+                const selected = Number(amountInput) === pick.value;
+                return (
+                  <button
+                    key={pick.value}
+                    type="button"
+                    onClick={() => setAmountInput(String(pick.value))}
+                    className={cn(
+                      "min-h-9 rounded-full border-2 border-b-3 px-2 py-1 text-xs font-black tabular-nums transition-all active:border-b-0 active:translate-y-0.5 cursor-pointer",
+                      selected
+                        ? "border-emerald-600 border-b-emerald-700 bg-emerald-500 text-white"
+                        : "border-border border-b-[#DCD3C4] bg-card text-foreground hover:bg-muted/60 dark:border-b-[#151A28]"
+                    )}
+                  >
+                    {pick.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Dải chip danh mục tròn dễ thương */}
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-black uppercase tracking-wider text-muted-foreground">
+                Danh mục
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {categories.map((cat) => {
+                  const active = category === cat.id;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => {
+                        manualCategoryRef.current = true;
+                        setCategory(cat.id);
+                      }}
+                      className={cn(
+                        "inline-flex min-h-9 items-center gap-1 rounded-full border-2 px-3 py-1 text-xs font-extrabold transition-all active:scale-95 cursor-pointer",
+                        active
+                          ? txType === "income"
+                            ? "border-emerald-500 bg-[#E8FBF3] text-emerald-800 dark:border-emerald-500 dark:bg-emerald-950/70 dark:text-emerald-200"
+                            : "border-rose-400 bg-[#FFE4EC] text-rose-800 dark:border-rose-500 dark:bg-rose-950/70 dark:text-rose-200"
+                          : "border-border bg-card text-foreground hover:bg-muted/50"
+                      )}
+                    >
+                      <span>{cat.emoji}</span>
+                      <span>{cat.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Dải chọn Ví 1 chạm */}
+            {wallets.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-black uppercase tracking-wider text-muted-foreground">
+                  Chọn ví
+                </p>
+                <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                  {wallets.map((w) => {
+                    const active = walletId === w.id;
+                    const vis = getWalletVisual(w.color, w.type);
+                    return (
+                      <button
+                        key={w.id}
+                        type="button"
+                        onClick={() => setWalletId(w.id)}
+                        className={cn(
+                          "inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-extrabold whitespace-nowrap transition-all active:scale-95 cursor-pointer",
+                          active
+                            ? "border-emerald-500 bg-[#E8FBF3] text-emerald-800 dark:border-emerald-500 dark:bg-emerald-950/70 dark:text-emerald-200"
+                            : "border-border bg-card text-foreground hover:bg-muted/50"
+                        )}
+                      >
+                        <span>{vis.emoji}</span>
+                        <span>{w.name}</span>
+                        {active && <Check className="size-3.5 text-emerald-600" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Ô ghi chú gọn */}
+            <Input
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="Ghi chú ngắn (không bắt buộc)..."
+              maxLength={120}
+              className="h-10 rounded-2xl border-2 text-base font-semibold md:text-sm"
+            />
+          </div>
+
+          {/* Nút Lưu ngay nổi khối 3D cố định dưới đáy */}
+          <div className="sticky bottom-0 z-10 border-t-2 border-border bg-popover/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-sm md:px-5">
+            <Button
+              type="submit"
+              size="lg"
+              variant={txType === "income" ? "default" : "accent"}
+              disabled={saving || !hasValidAmount}
+              className="w-full"
+            >
+              {saving && <Loader2 className="size-4 animate-spin" />}
+              <span>
+                {editingTx
+                  ? "Lưu thay đổi"
+                  : hasValidAmount
+                    ? `Lưu ngay · ${txType === "income" ? "+" : "-"}${formatVND(numericAmount)}`
+                    : "Lưu ngay"}
+              </span>
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

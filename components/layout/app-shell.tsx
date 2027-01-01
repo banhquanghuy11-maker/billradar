@@ -11,10 +11,12 @@ import {
   Loader2,
   LogOut,
   MessageSquareHeart,
+  Plus,
   Settings,
   ShieldCheck,
   UserCircle2,
   Users,
+  Wallet,
 } from "lucide-react";
 import { cn } from "cn";
 import { createClient } from "@/lib/supabase/client";
@@ -26,6 +28,7 @@ import {
   HelpCenterDialog,
   type HelpCenterTab,
 } from "@/components/help/help-center-dialog";
+import { ItemFormDialog } from "@/components/items/item-form-dialog";
 import {
   getOnboardingStorageKey,
   OnboardingWizard,
@@ -35,6 +38,8 @@ import { ProProvider, usePro } from "@/components/pro/pro-context";
 import { UserAvatar } from "@/components/profile/user-avatar";
 import { InAppBrowserBanner } from "@/components/pwa/in-app-browser-banner";
 import { ThemeQuickToggle } from "@/components/theme/theme-toggle";
+import { QuickAddSheet } from "@/components/transactions/quick-add-sheet";
+import type { TransactionDTO } from "@/src/lib/wallets";
 
 interface NavItem {
   href: string;
@@ -42,9 +47,10 @@ interface NavItem {
   icon: React.ComponentType<{ className?: string }>;
 }
 
-// Chốt đúng 4 mục điều hướng gọn gàng cho cả Mobile Bottom Nav & Desktop Sidebar
+// 5 mục điều hướng siêu gọn (1-2 từ, không rớt dòng ở 360px)
 const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Trang chủ", icon: Home },
+  { href: "/wallets", label: "Ví", icon: Wallet },
   { href: "/groups", label: "Nhóm", icon: Users },
   { href: "/calendar", label: "Lịch", icon: CalendarDays },
   { href: "/settings", label: "Cài đặt", icon: Settings },
@@ -106,6 +112,9 @@ function AppShellInner({ user, children }: AppShellProps) {
   const [helpOpen, setHelpOpen] = React.useState(false);
   const [helpTab, setHelpTab] = React.useState<HelpCenterTab>("guide");
   const [feedbackOpen, setFeedbackOpen] = React.useState(false);
+  const [quickAddOpen, setQuickAddOpen] = React.useState(false);
+  const [editingTx, setEditingTx] = React.useState<TransactionDTO | null>(null);
+  const [recurringModalOpen, setRecurringModalOpen] = React.useState(false);
 
   const [liveFullName, setLiveFullName] = React.useState<string | null>(
     user?.fullName ?? null
@@ -224,9 +233,16 @@ function AppShellInner({ user, children }: AppShellProps) {
       setFeedbackOpen(true);
     };
 
+    const handleOpenQuickAdd = (event: Event) => {
+      const custom = event as CustomEvent<{ tx?: TransactionDTO | null }>;
+      setEditingTx(custom.detail?.tx ?? null);
+      setQuickAddOpen(true);
+    };
+
     window.addEventListener("tingvi:open-help", handleOpenHelp);
     window.addEventListener("tingvi:open-onboarding", handleOpenOnboarding);
     window.addEventListener("tingvi:open-feedback", handleOpenFeedback);
+    window.addEventListener("tingvi:open-quick-add", handleOpenQuickAdd);
 
     return () => {
       window.removeEventListener("tingvi:open-help", handleOpenHelp);
@@ -235,6 +251,7 @@ function AppShellInner({ user, children }: AppShellProps) {
         handleOpenOnboarding
       );
       window.removeEventListener("tingvi:open-feedback", handleOpenFeedback);
+      window.removeEventListener("tingvi:open-quick-add", handleOpenQuickAdd);
     };
   }, []);
 
@@ -445,6 +462,18 @@ function AppShellInner({ user, children }: AppShellProps) {
         </div>
 
         <nav className="flex-1 space-y-1.5 p-3.5" aria-label="Điều hướng chính">
+          <button
+            type="button"
+            onClick={() => {
+              setEditingTx(null);
+              setQuickAddOpen(true);
+            }}
+            className="mb-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border-2 border-emerald-600 border-b-4 border-b-emerald-700 bg-emerald-500 px-3.5 py-2 text-sm font-black text-white shadow-xs transition-all hover:bg-emerald-400 active:border-b-0 active:translate-y-[3px] cursor-pointer"
+          >
+            <Plus className="size-4.5 stroke-[2.75]" />
+            <span>Ghi nhanh 3 giây</span>
+          </button>
+
           {NAV_ITEMS.map((item) => {
             const active = isActive(item.href);
             const Icon = item.icon;
@@ -533,12 +562,25 @@ function AppShellInner({ user, children }: AppShellProps) {
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation Bar — mềm mại kiểu viên thuốc pastel */}
+      {/* Nút + nổi toàn app trên Mobile — mở nhanh Chi / Thu 3 giây */}
+      <button
+        type="button"
+        onClick={() => {
+          setEditingTx(null);
+          setQuickAddOpen(true);
+        }}
+        aria-label="Ghi chi tiêu hoặc thêm hóa đơn"
+        className="fixed right-4 bottom-[calc(5.15rem+env(safe-area-inset-bottom,0px))] z-40 flex h-[54px] w-[54px] items-center justify-center rounded-2xl border-2 border-emerald-600 border-b-4 border-b-emerald-700 bg-emerald-500 text-white shadow-lg transition-all hover:bg-emerald-400 active:border-b-0 active:translate-y-[3px] md:hidden cursor-pointer"
+      >
+        <Plus className="size-6 stroke-[2.75]" />
+      </button>
+
+      {/* Mobile Bottom Navigation Bar — 5 tab siêu gọn, chữ 1-2 từ không rớt dòng trên 360px */}
       <nav
         aria-label="Thanh điều hướng di động"
         className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-border bg-[#FFFDF9]/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-md dark:bg-[#171C2A]/95 md:hidden"
       >
-        <div className="grid min-h-[64px] grid-cols-4 items-center px-2 py-1.5">
+        <div className="grid min-h-[64px] grid-cols-5 items-center px-1 py-1.5">
           {NAV_ITEMS.map((item) => {
             const active = isActive(item.href);
             const Icon = item.icon;
@@ -547,7 +589,7 @@ function AppShellInner({ user, children }: AppShellProps) {
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "group flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1 text-[11px] font-extrabold transition-all active:scale-90",
+                  "group flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 py-1 text-[10px] font-extrabold transition-all active:scale-90",
                   active
                     ? "text-emerald-700 dark:text-emerald-300"
                     : "text-muted-foreground hover:text-foreground"
@@ -555,7 +597,7 @@ function AppShellInner({ user, children }: AppShellProps) {
               >
                 <span
                   className={cn(
-                    "flex h-8 w-14 items-center justify-center rounded-full transition-all duration-150 group-active:scale-90",
+                    "flex h-8 w-11 items-center justify-center rounded-full transition-all duration-150 group-active:scale-90",
                     active
                       ? "bg-[#E8FBF3] border-2 border-emerald-200 shadow-xs dark:bg-emerald-950/75 dark:border-emerald-800"
                       : "bg-transparent"
@@ -568,12 +610,35 @@ function AppShellInner({ user, children }: AppShellProps) {
                     )}
                   />
                 </span>
-                <span className="whitespace-nowrap">{item.label}</span>
+                <span className="whitespace-nowrap leading-none">
+                  {item.label}
+                </span>
               </Link>
             );
           })}
         </div>
       </nav>
+
+      {/* Bottom Sheet Ghi chi tiêu / thu nhập 3 giây dùng chung toàn app */}
+      <QuickAddSheet
+        open={quickAddOpen}
+        onOpenChange={(open) => {
+          setQuickAddOpen(open);
+          if (!open) setEditingTx(null);
+        }}
+        editingTx={editingTx}
+        onSwitchToRecurring={() => setRecurringModalOpen(true)}
+      />
+
+      {/* Form Hóa đơn định kỳ khi người dùng chuyển sang tab 2 từ nút + */}
+      <ItemFormDialog
+        open={recurringModalOpen}
+        onOpenChange={setRecurringModalOpen}
+        editingItem={null}
+        onSaved={() => {
+          window.dispatchEvent(new CustomEvent("tingvi:recurring-changed"));
+        }}
+      />
 
       {/* Hiệu ứng lấp lánh / confetti pastel nhẹ khi bấm Đã đóng hoặc Lưu */}
       <SparkleBurstOverlay />

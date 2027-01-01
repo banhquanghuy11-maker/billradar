@@ -1,0 +1,142 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { ensureDefaultWallets, formatWalletRow } from "@/lib/wallets/server";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const createWalletSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "Vui lòng nhập tên ví.")
+    .max(40, "Tên ví tối đa 40 ký tự."),
+  type: z.enum(["cash", "bank", "ewallet", "other"]).default("other"),
+  balance: z.coerce
+    .number()
+    .refine((v) => Number.isFinite(v), "Số dư không hợp lệ.")
+    .min(-1_000_000_000_000)
+    .max(1_000_000_000_000)
+    .default(0),
+  icon: z.string().trim().max(32).default("wallet"),
+  color: z
+    .enum(["emerald", "sky", "pink", "amber", "violet", "rose"])
+    .default("emerald"),
+  is_default: z.boolean().optional(),
+});
+
+export async function GET() {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return NextResponse.json(
+        { error: "Vui lòng đăng nhập." },
+        { status: 401 }
+      );
+    }
+
+    const admin = createAdminClient();
+    const wallets = await ensureDefaultWallets(admin, user.id);
+    const totalBalance = wallets.reduce((sum, w) => sum + w.balance, 0);
+
+    return NextResponse.json({
+      wallets,
+      total_balance: totalBalance,
+    });
+  } catch (err) {
+    console.error("[GET /api/wallets] Error:", err);
+    return NextResponse.json(
+      {
+        error:
+          err instanceof Error ? err.message : "Không thể tải danh sách ví.",
+      },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return NextResponse.json(
+        { error: "Vui lòng đăng nhập." },
+        { status: 401 }
+      );
+    }
+
+    const body = await request.json().catch(() => null);
+    const parsed = createWalletSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || "Thông tin ví chưa hợp lệ." },
+        { status: 400 }
+      );
+    }
+
+    const admin = createAdminClient();
+    const existing = await ensureDefaultWallets(admin, user.id);
+    if (existing.length >= 12) {
+      return NextResponse.json(
+        { error: "Bạn đã tạo tối đa 12 ví." },
+        { status: 400 }
+      );
+    }
+
+    const input = parsed.data;
+    const nowIso = new Date().toISOString();
+
+    if (input.is_default) {
+      await admin
+        .from("wallets")
+        .update({ is_default: false, updated_at: nowIso })
+        .eq("user_id", user.id);
+    }
+
+    const { data, error } = await admin
+      .from("wallets")
+      .insert({
+        user_id: user.id,
+        name: input.name,
+        type: input.type,
+        balance: Math.round(input.balance),
+        icon: input.icon || input.type,
+        color: input.color,
+        is_default: Boolean(input.is_default),
+        created_at: nowIso,
+        updated_at: nowIso,
+      })
+      .select("*")
+      .single();
+
+    if (error || !data) {
+      return NextResponse.json(
+        { error: error?.message || "Không thể tạo ví mới." },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json(
+      { wallet: formatWalletRow(data) },
+      { status: 201 }
+    );
+  } catch (err) {
+    console.error("[POST /api/wallets] Error:", err);
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Lỗi khi tạo ví mới." },
+      { status: 500 }
+    );
+  }
+}
