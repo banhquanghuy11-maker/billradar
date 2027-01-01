@@ -1,7 +1,9 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { grantCoinsToUser } from "@/lib/coins/server";
+import { grantMascotXp } from "@/lib/mascot/xp-server";
+import { MASCOT_XP_REWARDS } from "@/src/lib/mascot-evolution";
 import { canUserAccessItem, enrichRecurringItems } from "@/lib/groups/server";
 import { adjustWalletBalance } from "@/lib/wallets/server";
 import { calculateMyShare, calculateNextDueDate } from "@/src/lib/billing-date";
@@ -30,9 +32,13 @@ function mapRecurringCategoryToTxCategory(category: string): string {
     lower.includes("wifi") ||
     lower.includes("4g")
   ) {
-    return "housing";
+    return "home";
   }
-  if (lower.includes("xe") || lower.includes("xăng") || lower.includes("di chuyển")) {
+  if (
+    lower.includes("xe") ||
+    lower.includes("xăng") ||
+    lower.includes("di chuyển")
+  ) {
     return "transport";
   }
   if (lower.includes("ăn")) return "food";
@@ -113,9 +119,16 @@ export async function POST(request: Request, context: RouteContext) {
       );
     }
 
-    const paidAmount = parsed.data.paid_amount ?? Number(item.amount);
+    const previousEstimate = Number(item.amount);
+    const previousLastPaid =
+      item.last_paid_amount !== null && item.last_paid_amount !== undefined
+        ? Number(item.last_paid_amount)
+        : null;
+
+    const paidAmount = Math.round(parsed.data.paid_amount ?? previousEstimate);
     const myShareAmount = calculateMyShare(paidAmount, item.split_count);
     const dueDateSnapshot = item.next_due_date;
+    const paidAtIso = parsed.data.paid_at ?? new Date().toISOString();
     const nextDueDate = calculateNextDueDate(
       item.next_due_date,
       item.billing_cycle,
@@ -123,131 +136,147 @@ export async function POST(request: Request, context: RouteContext) {
       item.custom_interval_days
     );
 
-    const { data: paymentLog, error: logError } = await admin
-      .from("payment_logs")
-      .insert({
-        item_id: item.id,
-        user_id: user.id,
-        paid_amount: paidAmount,
-        my_share_amount: myShareAmount,
-        currency: item.currency,
-        due_date_snapshot: dueDateSnapshot,
-        paid_at: parsed.data.paid_at ?? new Date().toISOString(),
-        note: parsed.data.note ?? null,
-      })
-      .select("*")
-      .single();
-
-    if (logError || !paymentLog) {
-      return NextResponse.json(
-        {
-          error: "Không thể ghi nhận lịch sử thanh toán.",
-          details: logError?.message,
-        },
-        { status: 500 }
-      );
-    }
-
-    // Đẩy ngày đến hạn sang chu kỳ mới, reset Quỹ gom dài kỳ & nhớ default_wallet_id nếu có chọn ví
     const selectedWalletId =
       parsed.data.wallet_id !== undefined
         ? parsed.data.wallet_id
         : item.default_wallet_id ?? null;
 
-    const itemUpdate: Database["public"]["Tables"]["recurring_items"]["Update"] = {
-      next_due_date: nextDueDate,
-      sinking_saved_amount: 0,
-    };
+    const itemUpdate: Database["public"]["Tables"]["recurring_items"]["Update"] =
+      {
+        next_due_date: nextDueDate,
+        sinking_saved_amount: 0,
+        last_paid_amount: paidAmount,
+      };
+    if (item.is_variable_amount && paidAmount > 0) {
+      itemUpdate.amount = paidAmount;
+    }
     if (parsed.data.wallet_id !== undefined) {
       itemUpdate.default_wallet_id = parsed.data.wallet_id;
     }
 
-    const { data: updatedItem, error: updateError } = await admin
-      .from("recurring_items")
-      .update(itemUpdate)
-      .eq("id", item.id)
-      .select("*")
-      .single();
+    // Chạy song song: lưu lịch sử thanh toán + cập nhật khoản định kỳ + kiểm tra ví hợp lệ
+    const [logRes, updateRes, walletCheckRes] = await Promise.all([
+      admin
+        .from("payment_logs")
+        .insert({
+          item_id: item.id,
+          user_id: user.id,
+          paid_amount: paidAmount,
+          my_share_amount: myShareAmount,
+          currency: item.currency,
+          due_date_snapshot: dueDateSnapshot,
+          paid_at: paidAtIso,
+          note: parsed.data.note ?? null,
+        })
+        .select("*")
+        .single(),
+      admin
+        .from("recurring_items")
+        .update(itemUpdate)
+        .eq("id", item.id)
+        .select("*")
+        .single(),
+      parsed.data.record_transaction && myShareAmount > 0 && selectedWalletId
+        ? admin
+            .from("wallets")
+            .select("id")
+            .eq("id", selectedWalletId)
+            .eq("user_id", user.id)
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+    ]);
 
-    if (updateError || !updatedItem) {
-      await admin.from("payment_logs").delete().eq("id", paymentLog.id);
-
+    if (logRes.error || !logRes.data) {
       return NextResponse.json(
         {
-          error: "Không thể tịnh tiến ngày đến hạn sang kỳ mới.",
-          details: updateError?.message,
+          error: "Không thể ghi nhận lịch sử thanh toán.",
+          details: logRes.error?.message,
         },
         { status: 500 }
       );
     }
 
-    // Nếu bật liên kết Sổ chi tiêu và có số tiền > 0 -> trừ ví & tạo bản ghi transactions
-    let createdTx: { id: string; amount: number; wallet_id: string | null } | null = null;
-    let updatedWallet = null;
-
-    if (parsed.data.record_transaction && myShareAmount > 0) {
-      let validWalletId: string | null = null;
-      if (selectedWalletId) {
-        const { data: walletCheck } = await admin
-          .from("wallets")
-          .select("id")
-          .eq("id", selectedWalletId)
-          .eq("user_id", user.id)
-          .maybeSingle();
-        if (walletCheck) {
-          validWalletId = walletCheck.id;
-        }
-      }
-
-      const paidAtIso = parsed.data.paid_at ?? new Date().toISOString();
-      const txCategory = mapRecurringCategoryToTxCategory(item.category || "");
-      const txNote = parsed.data.note
-        ? `${item.name} · ${parsed.data.note}`
-        : `Đóng định kỳ: ${item.name}`;
-
-      const [txInsertRes, walletAdjustRes] = await Promise.all([
-        admin
-          .from("transactions")
-          .insert({
-            user_id: user.id,
-            wallet_id: validWalletId,
-            type: "expense",
-            amount: Math.round(myShareAmount),
-            category: txCategory,
-            note: txNote.slice(0, 200),
-            occurred_at: paidAtIso,
-          })
-          .select("id, amount, wallet_id")
-          .maybeSingle(),
-        validWalletId
-          ? adjustWalletBalance(
-              admin,
-              user.id,
-              validWalletId,
-              -Math.round(myShareAmount)
-            ).catch(() => null)
-          : Promise.resolve(null),
-      ]);
-
-      if (txInsertRes.data) {
-        createdTx = {
-          id: txInsertRes.data.id,
-          amount: Number(txInsertRes.data.amount),
-          wallet_id: txInsertRes.data.wallet_id,
-        };
-      }
-      updatedWallet = walletAdjustRes;
+    if (updateRes.error || !updateRes.data) {
+      await admin.from("payment_logs").delete().eq("id", logRes.data.id);
+      return NextResponse.json(
+        {
+          error: "Không thể tịnh tiến ngày đến hạn sang kỳ mới.",
+          details: updateRes.error?.message,
+        },
+        { status: 500 }
+      );
     }
 
-    const [[enriched], coinReward] = await Promise.all([
+    const paymentLog = logRes.data;
+    const updatedItem = updateRes.data;
+
+    let createdTx: {
+      id: string;
+      amount: number;
+      wallet_id: string | null;
+    } | null = null;
+    let updatedWallet = null;
+
+    const validWalletId = walletCheckRes.data?.id ?? null;
+
+    const [enrichedList, txInsertRes, walletAdjustRes] = await Promise.all([
       enrichRecurringItems(admin, [updatedItem], user.id),
-      grantCoinsToUser(admin, user.id, "pay_bill", user.email).catch(
-        () => null
-      ),
+      parsed.data.record_transaction && myShareAmount > 0
+        ? admin
+            .from("transactions")
+            .insert({
+              user_id: user.id,
+              wallet_id: validWalletId,
+              type: "expense",
+              amount: Math.round(myShareAmount),
+              category: mapRecurringCategoryToTxCategory(item.category || ""),
+              note: (parsed.data.note
+                ? `${item.name} · ${parsed.data.note}`
+                : `Đóng định kỳ: ${item.name}`
+              ).slice(0, 200),
+              occurred_at: paidAtIso,
+            })
+            .select("id, amount, wallet_id")
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+      parsed.data.record_transaction && myShareAmount > 0 && validWalletId
+        ? adjustWalletBalance(
+            admin,
+            user.id,
+            validWalletId,
+            -Math.round(myShareAmount)
+          ).catch(() => null)
+        : Promise.resolve(null),
     ]);
 
+    if (txInsertRes.data) {
+      createdTx = {
+        id: txInsertRes.data.id,
+        amount: Number(txInsertRes.data.amount),
+        wallet_id: txInsertRes.data.wallet_id,
+      };
+    }
+    updatedWallet = walletAdjustRes;
+
+    // Đẩy tác vụ phụ (cộng điểm Ting & +20 XP Bé Ví) ra chạy ngầm sau khi trả phản hồi
+    after(async () => {
+      try {
+        const bgAdmin = createAdminClient();
+        await Promise.allSettled([
+          grantCoinsToUser(bgAdmin, user.id, "pay_bill", user.email),
+          grantMascotXp(bgAdmin, user.id, MASCOT_XP_REWARDS.pay_bill),
+        ]);
+      } catch (bgErr) {
+        console.warn("[POST /api/items/[id]/pay] background reward:", bgErr);
+      }
+    });
+
+    const diffVsPrevious =
+      previousLastPaid !== null ? paidAmount - previousLastPaid : null;
+    const diffVsEstimate = paidAmount - previousEstimate;
+
     return NextResponse.json({
-      item: enriched,
+      item: enrichedList[0],
       payment_log: {
         ...paymentLog,
         paid_amount: Number(paymentLog.paid_amount),
@@ -257,7 +286,9 @@ export async function POST(request: Request, context: RouteContext) {
       wallet: updatedWallet,
       previous_due_date: dueDateSnapshot,
       next_due_date: nextDueDate,
-      coin_reward: coinReward,
+      previous_last_paid_amount: previousLastPaid,
+      diff_vs_previous: diffVsPrevious,
+      diff_vs_estimate: diffVsEstimate,
     });
   } catch (err) {
     return NextResponse.json(

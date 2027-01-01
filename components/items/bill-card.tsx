@@ -187,7 +187,7 @@ export function BillCard({
           </span>
         </button>
 
-        {/* PHẢI: Số tiền đậm rõ + 1 nút gọn */}
+        {/* PHẢI: Số tiền đậm rõ (kèm ~ Tạm tính nếu biến động) + 1 nút gọn */}
         <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
@@ -195,8 +195,15 @@ export function BillCard({
             className="text-right cursor-pointer focus:outline-none"
           >
             <span className="block text-sm sm:text-[15px] font-black tracking-tight text-foreground tabular-nums whitespace-nowrap">
-              {hideAmounts ? "••••••" : formatVND(item.my_share)}
+              {hideAmounts
+                ? "••••••"
+                : `${item.is_variable_amount ? "~" : ""}${formatVND(item.my_share)}`}
             </span>
+            {item.is_variable_amount && (
+              <span className="block text-[10px] font-extrabold text-amber-600 dark:text-amber-400 leading-tight whitespace-nowrap">
+                · Tạm tính
+              </span>
+            )}
           </button>
 
           {primaryMode === "cancel_link" && item.cancel_url ? (

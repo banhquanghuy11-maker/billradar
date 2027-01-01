@@ -174,4 +174,25 @@ describe("Gmail SMTP email sender (nodemailer)", () => {
     expect(opts.subject).toContain("phần bạn:");
     expect(opts.html).toContain("Nhóm chung: Phòng trọ 302");
   });
+
+  it("gửi email nhắc hạn hóa đơn biến động ghi rõ mức tạm tính và gợi ý chốt số thực", async () => {
+    process.env.GMAIL_USER = "tingvi.mailer@gmail.com";
+    process.env.GMAIL_APP_PASSWORD = "abcdefghijklmnop";
+    sendMailMock.mockResolvedValueOnce({ messageId: "<var-1@gmail.com>" });
+
+    const res = await sendReminderEmail({
+      ...SAMPLE_EMAIL_PARAMS,
+      itemName: "Điện & Nước",
+      amount: 500_000,
+      myShare: 500_000,
+      splitCount: 1,
+      isVariableAmount: true,
+    });
+
+    expect(res).toEqual({ ok: true, id: "<var-1@gmail.com>" });
+    const opts = sendMailMock.mock.calls[0][0];
+    expect(opts.subject).toContain("tạm tính");
+    expect(opts.html).toContain("tạm tính");
+    expect(opts.html).toContain("chốt số thực tế");
+  });
 });

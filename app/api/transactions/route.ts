@@ -1,8 +1,11 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { grantCoinsToUser } from "@/lib/coins/server";
+import { grantMascotXp } from "@/lib/mascot/xp-server";
+import { checkAndAwardReferralActiveBonus } from "@/lib/referral/server";
+import { MASCOT_XP_REWARDS } from "@/src/lib/mascot-evolution";
 import {
   adjustWalletBalance,
   ensureDefaultWallets,
@@ -11,7 +14,10 @@ import {
 import {
   getTxCategoryMeta,
   getVnMonthKey,
+  normalizeWalletColor,
+  normalizeWalletType,
   type TransactionDTO,
+  type WalletDTO,
 } from "@/src/lib/wallets";
 import type { TransactionType } from "@/types/database";
 
@@ -250,47 +256,38 @@ export async function POST(request: Request) {
     }
 
     const admin = createAdminClient();
-    const wallets = await ensureDefaultWallets(admin, user.id);
     const input = parsed.data;
     const amount = Math.round(input.amount);
 
-    const targetWallet = input.wallet_id
-      ? wallets.find((w) => w.id === input.wallet_id) ?? null
-      : wallets.find((w) => w.is_default) ?? wallets[0] ?? null;
-
-    if (input.wallet_id && !targetWallet) {
-      return NextResponse.json(
-        { error: "Không tìm thấy ví bạn đã chọn." },
-        { status: 404 }
-      );
+    let targetWallet: WalletDTO | null = null;
+    if (input.wallet_id) {
+      const { data: picked } = await admin
+        .from("wallets")
+        .select("*")
+        .eq("id", input.wallet_id)
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (!picked) {
+        return NextResponse.json(
+          { error: "Không tìm thấy ví bạn đã chọn." },
+          { status: 404 }
+        );
+      }
+      targetWallet = {
+        ...picked,
+        type: normalizeWalletType(picked.type),
+        color: normalizeWalletColor(picked.color),
+        balance: Number(picked.balance ?? 0),
+      };
+    } else {
+      const wallets = await ensureDefaultWallets(admin, user.id);
+      targetWallet = wallets.find((w) => w.is_default) ?? wallets[0] ?? null;
     }
 
     const nowIso = new Date().toISOString();
     const occurredAt = input.occurred_at || nowIso;
 
-    const { data: inserted, error: insertError } = await admin
-      .from("transactions")
-      .insert({
-        user_id: user.id,
-        wallet_id: targetWallet?.id ?? null,
-        type: input.type,
-        amount,
-        category: input.category,
-        note: input.note ?? "",
-        occurred_at: occurredAt,
-        created_at: nowIso,
-      })
-      .select("*")
-      .single();
-
-    if (insertError || !inserted) {
-      return NextResponse.json(
-        { error: insertError?.message || "Không thể lưu giao dịch." },
-        { status: 500 }
-      );
-    }
-
-    // Kiểm tra giới hạn chi tiêu của danh mục trong tháng nếu đây là khoản Chi
+    // Chạy song song: lưu giao dịch + cộng/trừ số dư ví + kiểm tra trần danh mục (nếu là Chi)
     const monthKey = getVnMonthKey(occurredAt);
     const [yStr, mStr] = monthKey.split("-");
     const y = Number(yStr);
@@ -298,7 +295,21 @@ export async function POST(request: Request) {
     const monthStartUtc = new Date(Date.UTC(y, m - 1, 1, -7, 0, 0)).toISOString();
     const monthEndUtc = new Date(Date.UTC(y, m, 1, -7, 0, 0)).toISOString();
 
-    const [updatedWallet, coinReward, budgetAlert] = await Promise.all([
+    const [insertRes, updatedWallet, budgetRowRes] = await Promise.all([
+      admin
+        .from("transactions")
+        .insert({
+          user_id: user.id,
+          wallet_id: targetWallet?.id ?? null,
+          type: input.type,
+          amount,
+          category: input.category,
+          note: input.note ?? "",
+          occurred_at: occurredAt,
+          created_at: nowIso,
+        })
+        .select("*")
+        .single(),
       targetWallet
         ? adjustWalletBalance(
             admin,
@@ -307,52 +318,86 @@ export async function POST(request: Request) {
             txBalanceDelta(input.type, amount)
           )
         : Promise.resolve(null),
-      grantCoinsToUser(admin, user.id, "tx", user.email).catch(() => null),
       input.type === "expense"
-        ? (async () => {
-            try {
-              const { data: budgetRow } = await admin
-                .from("category_budgets")
-                .select("monthly_limit")
-                .eq("user_id", user.id)
-                .eq("category", input.category)
-                .maybeSingle();
-              if (!budgetRow || Number(budgetRow.monthly_limit) <= 0) {
-                return null;
-              }
-              const limit = Number(budgetRow.monthly_limit);
-              const { data: catTxs } = await admin
-                .from("transactions")
-                .select("amount, occurred_at")
-                .eq("user_id", user.id)
-                .eq("type", "expense")
-                .eq("category", input.category)
-                .gte("occurred_at", monthStartUtc)
-                .lt("occurred_at", monthEndUtc);
-
-              const spent = (catTxs ?? [])
-                .filter((r) => getVnMonthKey(r.occurred_at) === monthKey)
-                .reduce((s, r) => s + Number(r.amount ?? 0), 0);
-              const percent = Math.round((spent / limit) * 100);
-              if (percent < 80) return null;
-
-              const meta = getTxCategoryMeta(input.category, "expense");
-              return {
-                category: input.category,
-                label: meta.label,
-                emoji: meta.emoji,
-                spent,
-                limit,
-                percent,
-                over: spent >= limit,
-                over_amount: Math.max(0, spent - limit),
-              };
-            } catch {
-              return null;
-            }
-          })()
-        : Promise.resolve(null),
+        ? admin
+            .from("category_budgets")
+            .select("monthly_limit")
+            .eq("user_id", user.id)
+            .eq("category", input.category)
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
     ]);
+
+    if (insertRes.error || !insertRes.data) {
+      // Hoàn tác số dư ví nếu insert lỗi hiếm gặp
+      if (targetWallet && updatedWallet) {
+        await adjustWalletBalance(
+          admin,
+          user.id,
+          targetWallet.id,
+          -txBalanceDelta(input.type, amount)
+        ).catch(() => null);
+      }
+      return NextResponse.json(
+        { error: insertRes.error?.message || "Không thể lưu giao dịch." },
+        { status: 500 }
+      );
+    }
+
+    const inserted = insertRes.data;
+
+    let budgetAlert = null;
+    if (
+      input.type === "expense" &&
+      budgetRowRes.data &&
+      Number(budgetRowRes.data.monthly_limit) > 0
+    ) {
+      try {
+        const limit = Number(budgetRowRes.data.monthly_limit);
+        const { data: catTxs } = await admin
+          .from("transactions")
+          .select("amount, occurred_at")
+          .eq("user_id", user.id)
+          .eq("type", "expense")
+          .eq("category", input.category)
+          .gte("occurred_at", monthStartUtc)
+          .lt("occurred_at", monthEndUtc);
+
+        const spent = (catTxs ?? [])
+          .filter((r) => getVnMonthKey(r.occurred_at) === monthKey)
+          .reduce((s, r) => s + Number(r.amount ?? 0), 0);
+        const percent = Math.round((spent / limit) * 100);
+        if (percent >= 80) {
+          const meta = getTxCategoryMeta(input.category, "expense");
+          budgetAlert = {
+            category: input.category,
+            label: meta.label,
+            emoji: meta.emoji,
+            spent,
+            limit,
+            percent,
+            over: spent >= limit,
+            over_amount: Math.max(0, spent - limit),
+          };
+        }
+      } catch {
+        budgetAlert = null;
+      }
+    }
+
+    // Đẩy tác vụ phụ (cộng điểm Ting, XP Bé Ví & kiểm tra thưởng mời bạn 3 ngày) chạy ngầm
+    after(async () => {
+      try {
+        const bgAdmin = createAdminClient();
+        await Promise.allSettled([
+          grantCoinsToUser(bgAdmin, user.id, "tx", user.email),
+          grantMascotXp(bgAdmin, user.id, MASCOT_XP_REWARDS.tx),
+          checkAndAwardReferralActiveBonus(bgAdmin, user.id),
+        ]);
+      } catch (bgErr) {
+        console.warn("[POST /api/transactions] background reward:", bgErr);
+      }
+    });
 
     const dto: TransactionDTO = {
       id: inserted.id,
@@ -372,7 +417,6 @@ export async function POST(request: Request) {
       {
         transaction: dto,
         wallet: updatedWallet,
-        coin_reward: coinReward,
         budget_alert: budgetAlert,
       },
       { status: 201 }

@@ -166,9 +166,9 @@ export function SettingsProfileBudgetCard({
             <p className="flex items-start gap-1.5 border-t border-border/60 px-3.5 py-2 text-[11px] font-semibold leading-relaxed text-muted-foreground">
               <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-emerald-500" />
               <span>
-                Không bắt buộc · Chỉ dùng để tạo mã QR cho bạn bè quét trả tiền
-                khi chia hóa đơn Nhóm hoặc nhắc nợ — TingVí không bao giờ truy
-                cập hay trừ tiền tài khoản của bạn.
+                Không bắt buộc · Chỉ dùng tạo mã QR cho bạn bè quét trả tiền khi
+                chia nhóm hoặc nhắc nợ — TingVí không truy cập tài khoản của
+                bạn.
               </span>
             </p>
 

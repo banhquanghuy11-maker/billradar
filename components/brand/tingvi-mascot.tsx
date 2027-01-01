@@ -3,7 +3,15 @@
 import * as React from "react";
 import { cn } from "cn";
 import type { MascotEquipped } from "@/src/lib/mascot-items";
-import { useOptionalMascotEquipped } from "@/components/mascot/mascot-context";
+import type { MascotEmotion, MascotStageLevel } from "@/src/lib/mascot-evolution";
+import {
+  useOptionalMascotEquipped,
+  useOptionalMascotStage,
+} from "@/components/mascot/mascot-context";
+import {
+  MascotEvolutionBackSvg,
+  MascotEvolutionFrontSvg,
+} from "./tingvi-mascot-evolution-svg";
 import {
   MascotBackAccessorySvg,
   MascotEyewearSvg,
@@ -28,27 +36,47 @@ interface TingViMascotProps {
    * - Bỏ trống (`undefined`) -> tự động đọc bộ đồ người dùng đang mặc từ MascotContext!
    */
   equipped?: MascotEquipped | null;
+  /** Cấp tiến hóa 1..5 (mặc định đọc tự động từ MascotContext trừ khi equipped===null) */
+  evolutionStage?: MascotStageLevel | number | null;
+  /** Trạng thái cảm xúc động của Bé Ví */
+  emotion?: MascotEmotion | null;
   className?: string;
   animated?: boolean;
 }
 
 /**
  * Bộ Linh vật Chibi "Bé Ví TingVí" — nét vẽ bo tròn dày dễ thương,
- * mắt long lanh có điểm sáng, má ửng hồng pastel, tay chân mũm mĩm
- * và hỗ trợ mặc trực tiếp phụ kiện Chibi (Mũ / Kính / Phụ kiện).
+ * mắt long lanh có điểm sáng, má ửng hồng pastel, tay chân mũm mĩm,
+ * hỗ trợ 5 cấp bậc tiến hóa, 5 cảm xúc động và mặc trực tiếp phụ kiện Chibi.
  */
 export function TingViMascot({
   variant = "happy",
   equipped,
+  evolutionStage,
+  emotion = null,
   className,
   animated = false,
 }: TingViMascotProps) {
   const ctxEquipped = useOptionalMascotEquipped();
+  const ctxStage = useOptionalMascotStage();
   const activeOutfit: MascotEquipped | null =
     equipped === null ? null : (equipped ?? ctxEquipped);
+  const activeStage: number | null =
+    equipped === null
+      ? null
+      : evolutionStage !== undefined
+        ? evolutionStage
+        : ctxStage;
 
   const hasCustomHat = Boolean(activeOutfit?.hat);
-  const animClass = animated ? "animate-float" : "";
+  const hasCustomEyewear = Boolean(activeOutfit?.eyewear);
+  const hasEvolutionHeadgear = activeStage !== null && activeStage >= 2;
+  const animClass =
+    emotion === "excited"
+      ? "animate-bounce"
+      : animated
+        ? "animate-float"
+        : "";
 
   /* ================= 1. ALARM: Bé Ví hoảng hốt ôm đầu cầm loa nhỏ ================= */
   if (variant === "alarm") {
@@ -129,6 +157,12 @@ export function TingViMascot({
         <ellipse cx="54" cy="84" rx="5.2" ry="6" fill="#881337" stroke="#1E293B" strokeWidth="3" />
 
         <g transform="translate(-4, 0)">
+          <MascotEvolutionFrontSvg
+            stage={activeStage}
+            emotion={emotion}
+            hasCustomHat={hasCustomHat}
+            hasCustomEyewear={hasCustomEyewear}
+          />
           <MascotFrontAccessorySvg accessory={activeOutfit?.accessory} />
           <MascotEyewearSvg eyewear={activeOutfit?.eyewear} />
           <MascotHatSvg hat={activeOutfit?.hat} />
@@ -426,10 +460,11 @@ export function TingViMascot({
       aria-hidden="true"
       className={cn("select-none", animClass, className)}
     >
+      <MascotEvolutionBackSvg stage={activeStage} emotion={emotion} />
       <MascotBackAccessorySvg accessory={activeOutfit?.accessory} />
 
-      {/* Nếu chưa đội mũ riêng -> hiện chuông vàng + tia sáng mặc định */}
-      {!hasCustomHat && (
+      {/* Nếu chưa đội mũ riêng & chưa lên cấp có mũ -> hiện chuông vàng + tia sáng mặc định */}
+      {!hasCustomHat && !hasEvolutionHeadgear && (
         <>
           <path
             d="M36 23L28 17M88 23L96 17M62 8V14"
@@ -521,7 +556,13 @@ export function TingViMascot({
       <path d="M52 79C54.8 84.5 63.2 84.5 66 79" stroke="#1E293B" strokeWidth="3.6" strokeLinecap="round" />
       <path d="M56.5 82.4C58.2 84 59.8 84 61.5 82.4" stroke="#FB7185" strokeWidth="2.4" strokeLinecap="round" />
 
-      {/* Lớp trang phục Chibi mặc trực tiếp lên Bé Ví */}
+      {/* Lớp tiến hóa + cảm xúc + trang phục Chibi mặc trực tiếp lên Bé Ví */}
+      <MascotEvolutionFrontSvg
+        stage={activeStage}
+        emotion={emotion}
+        hasCustomHat={hasCustomHat}
+        hasCustomEyewear={hasCustomEyewear}
+      />
       <MascotFrontAccessorySvg accessory={activeOutfit?.accessory} />
       <MascotEyewearSvg eyewear={activeOutfit?.eyewear} />
       <MascotHatSvg hat={activeOutfit?.hat} />

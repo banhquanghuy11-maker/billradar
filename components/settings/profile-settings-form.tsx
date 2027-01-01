@@ -20,6 +20,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SettingsAccountCard } from "./settings-account-card";
 import { SettingsAppearanceCard } from "./settings-appearance-card";
+import { SettingsPersonaCard } from "./settings-persona-card";
 import { SettingsProfileBudgetCard } from "./settings-profile-budget-card";
 import { SettingsRemindersCard } from "./settings-reminders-card";
 
@@ -42,7 +43,13 @@ export function ProfileSettingsForm({
 }) {
   const router = useRouter();
   const { isPro, openUpgradeModal } = usePro();
-  const { soundEnabled, toggleSound } = useMascot();
+  const {
+    soundEnabled,
+    toggleSound,
+    excelExportCredits,
+    syncRewardBalances,
+    openRewardShop,
+  } = useMascot();
   const {
     hideAmounts,
     setHideAmounts,
@@ -423,8 +430,11 @@ export function ProfileSettingsForm({
   }
 
   async function handleExport(format: "csv" | "json") {
-    if (format === "csv" && !isPro) {
-      openUpgradeModal("recap_csv");
+    if (format === "csv" && !isPro && excelExportCredits <= 0) {
+      setErrorMessage(
+        "Đổi bằng 100 Điểm Ting miễn phí hoặc nâng cấp Pro từ 2k để xuất bảng Excel!"
+      );
+      openRewardShop();
       return;
     }
     setExporting(format);
@@ -434,11 +444,25 @@ export function ProfileSettingsForm({
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         if (res.status === 403 && data.code === "PRO_REQUIRED") {
+          setErrorMessage(
+            data.error ||
+              "Đổi bằng 100 Điểm Ting miễn phí hoặc nâng cấp Pro từ 2k!"
+          );
           openUpgradeModal("recap_csv");
           return;
         }
         setErrorMessage(data.error || "Không thể tải tệp sao lưu.");
         return;
+      }
+
+      const remainingHeader = res.headers.get(
+        "X-TingVi-Excel-Credits-Remaining"
+      );
+      if (remainingHeader !== null) {
+        const nextCredits = Number(remainingHeader);
+        if (Number.isFinite(nextCredits)) {
+          syncRewardBalances({ excelExportCredits: nextCredits });
+        }
       }
 
       const blob = await res.blob();
@@ -525,7 +549,7 @@ export function ProfileSettingsForm({
             <p className="truncate text-xs font-bold text-amber-800/85 dark:text-amber-200/80">
               {isPro
                 ? "Xem hạn dùng, gia hạn & nhập mã ưu đãi"
-                : `Ưu đãi ra mắt chỉ từ ${getLowestProPriceShortLabel()} · x2 Xu & không giới hạn Ví`}
+                : `Ưu đãi ra mắt chỉ từ ${getLowestProPriceShortLabel()} · x2 Điểm Ting & không giới hạn Ví`}
             </p>
           </div>
         </div>
@@ -560,6 +584,18 @@ export function ProfileSettingsForm({
         onTogglePin={(checked) => {
           setPinDialogMode(checked ? "setup" : "disable");
           setPinDialogOpen(true);
+        }}
+      />
+
+      {/* 1B. PHONG CÁCH DÙNG, MỤC TIÊU, CHẾ ĐỘ NGÂN SÁCH & CHU KỲ */}
+      <SettingsPersonaCard
+        onSavedToast={(msg) => {
+          setErrorMessage(null);
+          setSuccessMessage(msg);
+        }}
+        onErrorToast={(msg) => {
+          setSuccessMessage(null);
+          setErrorMessage(msg);
         }}
       />
 

@@ -7,7 +7,9 @@ import {
   CheckCircle2,
   Clock,
   Crown,
+  Gift,
   Loader2,
+  Target,
   TrendingUp,
   UserPlus,
   Users,
@@ -16,6 +18,11 @@ import {
 } from "lucide-react";
 import { cn } from "cn";
 import { formatVND } from "@/src/lib/billing-date";
+import {
+  FINANCIAL_GOAL_CONFIGS,
+  PERSONA_CONFIGS,
+  USER_PERSONA_LIST,
+} from "@/src/lib/persona-config";
 import { formatShortCompactVnd } from "@/src/lib/piggy";
 import { AnimatedNumber } from "@/components/shared/animated-number";
 import { Badge } from "@/components/ui/badge";
@@ -83,6 +90,24 @@ export function AdminOverviewTab({
   }, [series, chartMetric]);
 
   const activeDay = series[selectedDayIdx] ?? series[series.length - 1] ?? null;
+  const personaBreakdown = data.persona_breakdown ?? {
+    student: 0,
+    worker: 0,
+    freelancer: 0,
+    family: 0,
+  };
+  const personaTotal = Math.max(
+    1,
+    USER_PERSONA_LIST.reduce((s, key) => s + (personaBreakdown[key] ?? 0), 0)
+  );
+  const topGoalConfig = data.top_goal
+    ? FINANCIAL_GOAL_CONFIGS[data.top_goal]
+    : null;
+  const groupsBreakdown = data.groups_breakdown ?? { split: 0, fund: 0 };
+  const rewardsSummary = data.rewards_summary ?? {
+    total_redemptions: 0,
+    total_points_spent: 0,
+  };
 
   return (
     <div className="space-y-4">
@@ -310,6 +335,118 @@ export function AdminOverviewTab({
           </CardContent>
         </Card>
       )}
+
+      {/* 2 THẺ THỐNG KÊ MỚI: PHÂN BỔ ĐỐI TƯỢNG & CỬA HÀNG ĐIỂM TING + NHÓM */}
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        {/* Card 1: Phân bổ Đối tượng & Mục tiêu phổ biến nhất */}
+        <Card>
+          <CardContent className="space-y-3 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-2xl bg-[#E0F2FE] text-sky-600 dark:bg-sky-950/60 dark:text-sky-300">
+                  <Target className="size-4" />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="truncate text-sm font-black text-foreground">
+                    Phân bổ đối tượng
+                  </h2>
+                  <p className="truncate text-[11px] font-bold text-muted-foreground">
+                    {topGoalConfig
+                      ? `Mục tiêu top: ${topGoalConfig.emoji} ${topGoalConfig.shortLabel}`
+                      : "Chưa có dữ liệu mục tiêu"}
+                  </p>
+                </div>
+              </div>
+              {topGoalConfig && (
+                <Badge className="shrink-0 rounded-full bg-[#E8FBF3] text-emerald-800 hover:bg-[#E8FBF3] text-[10px] font-black dark:bg-emerald-950/70 dark:text-emerald-200">
+                  {data.goal_breakdown?.[data.top_goal!] ?? 0} user
+                </Badge>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              {USER_PERSONA_LIST.map((key) => {
+                const cfg = PERSONA_CONFIGS[key];
+                const count = personaBreakdown[key] ?? 0;
+                const pct =
+                  kpis.total_users > 0
+                    ? Math.round((count / personaTotal) * 100)
+                    : 0;
+                return (
+                  <div key={key} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs font-extrabold">
+                      <span className="truncate text-foreground">
+                        {cfg.emoji} {cfg.label}
+                      </span>
+                      <span className="shrink-0 tabular-nums text-muted-foreground">
+                        <strong className="text-foreground">{count}</strong> ({pct}%)
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-sky-500 transition-all duration-500"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Card 2: Tổng lượt đổi thưởng Điểm Ting & Nhóm đang hoạt động */}
+        <Card>
+          <CardContent className="space-y-3 p-4">
+            <div className="flex items-center gap-2">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-2xl bg-[#FEF3C7] text-amber-600 dark:bg-amber-950/60 dark:text-amber-300">
+                <Gift className="size-4" />
+              </span>
+              <div>
+                <h2 className="text-sm font-black text-foreground">
+                  Điểm Ting &amp; Nhóm hoạt động
+                </h2>
+                <p className="text-[11px] font-bold text-muted-foreground">
+                  Tương tác Cửa hàng Điểm Ting và không gian nhóm
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="rounded-2xl border-2 border-amber-200/80 bg-[#FEF3C7]/40 p-3 dark:border-amber-900/60 dark:bg-amber-950/20">
+                <p className="text-[11px] font-extrabold text-amber-800 dark:text-amber-300">
+                  Lượt đổi thưởng
+                </p>
+                <p className="mt-0.5 text-2xl font-black text-foreground tabular-nums">
+                  <AnimatedNumber value={rewardsSummary.total_redemptions} />
+                </p>
+                <p className="text-[11px] font-bold text-muted-foreground tabular-nums">
+                  {rewardsSummary.total_points_spent.toLocaleString("vi-VN")} điểm đã đổi
+                </p>
+              </div>
+
+              <div className="rounded-2xl border-2 border-pink-200/80 bg-[#FFE4EC]/40 p-3 dark:border-pink-900/60 dark:bg-pink-950/20">
+                <p className="text-[11px] font-extrabold text-pink-800 dark:text-pink-300">
+                  Nhóm hoạt động
+                </p>
+                <p className="mt-0.5 text-2xl font-black text-foreground tabular-nums">
+                  <AnimatedNumber value={kpis.active_groups_total ?? 0} />
+                </p>
+                <p className="text-[11px] font-bold text-muted-foreground tabular-nums">
+                  {groupsBreakdown.split} chia tiền · {groupsBreakdown.fund} quỹ chung
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between rounded-2xl border-2 border-border bg-muted/30 px-3 py-2 text-xs font-bold text-muted-foreground">
+              <span>Tổng thành viên trong nhóm</span>
+              <span className="font-black text-foreground tabular-nums">
+                {kpis.group_members_total ?? 0} thành viên
+              </span>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
 
       {/* BIỂU ĐỒ CỘT SVG 7 NGÀY GẦN NHẤT */}
       {series.length > 0 && (

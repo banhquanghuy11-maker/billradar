@@ -33,6 +33,11 @@ self.addEventListener("push", (event) => {
     }
   }
 
+  const targetUrlFromPayload =
+    (payload && typeof payload.url === "string" && payload.url) ||
+    (payload && payload.data && typeof payload.data.url === "string" && payload.data.url) ||
+    "/";
+
   const options = {
     body: payload.body,
     icon: payload.icon || "/icons/icon-192.png",
@@ -41,7 +46,7 @@ self.addEventListener("push", (event) => {
     renotify: true,
     vibrate: [120, 60, 120],
     data: {
-      url: payload.url || "/",
+      url: targetUrlFromPayload,
     },
   };
 
@@ -53,7 +58,12 @@ self.addEventListener("notificationclick", (event) => {
 
   const rawUrl =
     (event.notification.data && event.notification.data.url) || "/";
-  const parsedTarget = new URL(rawUrl, self.location.origin);
+  let parsedTarget;
+  try {
+    parsedTarget = new URL(rawUrl, self.location.origin);
+  } catch {
+    parsedTarget = new URL("/", self.location.origin);
+  }
   const targetUrl = parsedTarget.href;
 
   event.waitUntil(
@@ -63,7 +73,18 @@ self.addEventListener("notificationclick", (event) => {
         for (const client of clientList) {
           if (client.url.startsWith(parsedTarget.origin) && "focus" in client) {
             if ("navigate" in client && client.url !== targetUrl) {
-              return client.navigate(targetUrl).then(() => client.focus());
+              return client
+                .navigate(targetUrl)
+                .then((navigated) =>
+                  navigated && "focus" in navigated
+                    ? navigated.focus()
+                    : client.focus()
+                )
+                .catch(() =>
+                  self.clients.openWindow
+                    ? self.clients.openWindow(targetUrl)
+                    : client.focus()
+                );
             }
             return client.focus();
           }

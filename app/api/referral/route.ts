@@ -2,12 +2,19 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { ensureUserReferralCode } from "@/lib/referral/server";
+import { getRewardEconomySettings } from "@/lib/rewards/economy-server";
 import { getEmailAppUrl } from "@/lib/app-url";
+import { getTodayInHoChiMinh } from "@/src/lib/billing-date";
 import {
+  checkWeeklyShareRewardEligibility,
   getReferralProgress,
+  REFERRAL_ACTIVE_BONUS_POINTS,
+  REFERRAL_ACTIVE_MIN_DAYS,
   REFERRAL_PRO_BONUS_DAYS,
   REFERRAL_PRO_MILESTONE,
-  REFERRAL_REWARD_COINS,
+  REFERRAL_SIGNUP_REFERRED_POINTS,
+  REFERRAL_SIGNUP_REFERRER_POINTS,
+  WEEKLY_SHARE_REWARD_POINTS,
 } from "@/src/lib/referral";
 
 export const runtime = "nodejs";
@@ -26,22 +33,80 @@ export async function GET() {
     }
 
     const admin = createAdminClient();
+    const todayISO = getTodayInHoChiMinh();
 
-    const [referralCode, countRes, profileRes] = await Promise.all([
-      ensureUserReferralCode(admin, user.id),
-      admin
-        .from("referrals")
-        .select("id", { count: "exact", head: true })
-        .eq("referrer_id", user.id),
-      admin
+    const [referralCode, eventsRes, legacyCountRes, profileRes, economySettings] =
+      await Promise.all([
+        ensureUserReferralCode(admin, user.id),
+        admin
+          .from("referral_events")
+          .select(
+            "id, referred_id, referrer_signup_points, active_bonus_points, active_bonus_awarded, created_at"
+          )
+          .eq("referrer_id", user.id)
+          .order("created_at", { ascending: false })
+          .limit(30),
+        admin
+          .from("referrals")
+          .select("id", { count: "exact", head: true })
+          .eq("referrer_id", user.id),
+        admin
+          .from("profiles")
+          .select("referred_by, last_share_reward_date")
+          .eq("id", user.id)
+          .maybeSingle(),
+        getRewardEconomySettings(admin),
+      ]);
+
+    const events = eventsRes.error ? [] : (eventsRes.data ?? []);
+    const totalReferred = Math.max(
+      events.length,
+      Number(legacyCountRes.count ?? 0)
+    );
+
+    const referredIds = events.map((e) => e.referred_id);
+    const nameMap = new Map<string, string>();
+    if (referredIds.length > 0) {
+      const { data: friendProfs } = await admin
         .from("profiles")
-        .select("referred_by")
-        .eq("id", user.id)
-        .maybeSingle(),
-    ]);
+        .select("id, display_name, full_name")
+        .in("id", referredIds);
+      for (const p of friendProfs ?? []) {
+        nameMap.set(
+          p.id,
+          p.display_name?.trim() || p.full_name?.trim() || "Bạn TingVí"
+        );
+      }
+    }
 
-    const totalReferred = Number(countRes.count ?? 0);
+    const invitedFriends = events.map((e) => ({
+      id: e.id,
+      name: nameMap.get(e.referred_id) ?? "Bạn TingVí",
+      signup_points: Number(e.referrer_signup_points ?? REFERRAL_SIGNUP_REFERRER_POINTS),
+      active_bonus_points: Number(e.active_bonus_points ?? REFERRAL_ACTIVE_BONUS_POINTS),
+      active_bonus_awarded: Boolean(e.active_bonus_awarded),
+      created_at: e.created_at,
+    }));
+
+    const totalEarnedPoints =
+      events.length > 0
+        ? events.reduce(
+            (sum, e) =>
+              sum +
+              Number(e.referrer_signup_points ?? REFERRAL_SIGNUP_REFERRER_POINTS) +
+              (e.active_bonus_awarded
+                ? Number(e.active_bonus_points ?? REFERRAL_ACTIVE_BONUS_POINTS)
+                : 0),
+            0
+          )
+        : totalReferred * REFERRAL_SIGNUP_REFERRER_POINTS;
+
     const progress = getReferralProgress(totalReferred);
+    const shareCheck = checkWeeklyShareRewardEligibility(
+      profileRes.data?.last_share_reward_date,
+      todayISO
+    );
+
     const baseUrl = getEmailAppUrl();
     const shareUrl = `${baseUrl}/?ref=${encodeURIComponent(referralCode)}`;
 
@@ -49,7 +114,16 @@ export async function GET() {
       referral_code: referralCode,
       share_url: shareUrl,
       referred_by: profileRes.data?.referred_by ?? null,
-      reward_coins: REFERRAL_REWARD_COINS,
+      reward_coins: economySettings.referral_signup_referrer_points ?? REFERRAL_SIGNUP_REFERRER_POINTS,
+      referred_welcome_points: economySettings.referral_signup_referred_points ?? REFERRAL_SIGNUP_REFERRED_POINTS,
+      active_bonus_points: economySettings.referral_active_bonus_points ?? REFERRAL_ACTIVE_BONUS_POINTS,
+      active_min_days: REFERRAL_ACTIVE_MIN_DAYS,
+      weekly_share_points: economySettings.weekly_share_points ?? WEEKLY_SHARE_REWARD_POINTS,
+      can_claim_share_reward: shareCheck.eligible,
+      next_share_reward_in_days: shareCheck.daysRemaining,
+      total_referred: totalReferred,
+      total_earned_points: totalEarnedPoints,
+      invited_friends: invitedFriends,
       milestone_target: REFERRAL_PRO_MILESTONE,
       milestone_pro_days: REFERRAL_PRO_BONUS_DAYS,
       ...progress,

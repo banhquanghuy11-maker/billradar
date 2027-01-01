@@ -74,20 +74,20 @@ const UPSELL_COPY: Record<
   pro_badge: {
     title: "Sở hữu Huy hiệu TingVí Pro 👑",
     subtitle:
-      "Mở khóa toàn bộ đặc quyền VIP, nhân đôi Xu nuôi Bé Ví và tạo không giới hạn mọi danh mục.",
+      "Mở khóa toàn bộ đặc quyền VIP, nhân đôi Điểm Ting và tạo không giới hạn mọi danh mục.",
   },
 };
 
 const DEFAULT_UPSELL_COPY = {
   title: "Mở khóa toàn bộ TingVí Pro!",
   subtitle:
-    "Trải nghiệm không giới hạn Ví, Ống heo, Đồng bộ Lịch & nhân đôi Xu nuôi Bé Ví mỗi ngày.",
+    "Trải nghiệm không giới hạn Ví, Ống heo, Đồng bộ Lịch & nhân đôi Điểm Ting mỗi ngày.",
 };
 
 const TOP_PRO_PERKS = [
   "Không giới hạn Ví tiền, Ống heo, Hũ chi tiêu & Nhóm chung",
   "Đồng bộ Lịch điện thoại 1 chạm & Xuất bảng Excel chuẩn tiếng Việt",
-  "Nhân đôi Xu nuôi Bé Ví + Tặng 2 khiên/tháng + Bộ Hoàng gia VIP",
+  "Nhân đôi Điểm Ting + Tặng 2 khiên/tháng + Bộ Hoàng gia VIP",
 ];
 
 interface ProUpsellSheetProps {

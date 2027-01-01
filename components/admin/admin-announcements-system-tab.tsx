@@ -3,7 +3,6 @@
 import * as React from "react";
 import {
   CheckCircle2,
-  FlaskConical,
   Loader2,
   Megaphone,
   Pencil,
@@ -14,20 +13,14 @@ import {
   XCircle,
 } from "lucide-react";
 import { cn } from "cn";
-import { formatVND } from "@/src/lib/billing-date";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { MoneyInput } from "@/components/ui/money-input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  formatAdminShortTime,
-  type AdminAnnouncementRow,
-  type AdminOverviewDTO,
-} from "./admin-types";
+import type { AdminAnnouncementRow, AdminOverviewDTO } from "./admin-types";
 
 interface AdminAnnouncementsSystemTabProps {
   data: AdminOverviewDTO;
@@ -63,11 +56,8 @@ export function AdminAnnouncementsSystemTab({
   const [savingAnn, setSavingAnn] = React.useState(false);
   const [busyAnnId, setBusyAnnId] = React.useState<string | null>(null);
 
-  // Công cụ vận hành: Cron & Giả lập VCB
+  // Công cụ vận hành: Chạy tay Cron nhắc nhở
   const [runningCron, setRunningCron] = React.useState(false);
-  const [simAmount, setSimAmount] = React.useState("10000");
-  const [simCode, setSimCode] = React.useState("");
-  const [simulating, setSimulating] = React.useState(false);
 
   function startNew() {
     setEditingId(null);
@@ -212,48 +202,14 @@ export function AdminAnnouncementsSystemTab({
     }
   }
 
-  async function handleSimulateVcb(e: React.FormEvent) {
-    e.preventDefault();
-    if (!simCode.trim()) {
-      onNotice("error", "Nhập mã nội dung CK (VD: TVPRO...) để kiểm thử.");
-      return;
-    }
-    setSimulating(true);
-    try {
-      const res = await fetch("/api/admin/simulate-vcb", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          amount: Number(simAmount),
-          transferCode: simCode.trim().toUpperCase(),
-        }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        onNotice("error", json.error || "Giả lập VCB không khớp đơn nào.");
-        return;
-      }
-      onNotice("success", json.message || "Đã giả lập duyệt đơn thành công!");
-      setSimCode("");
-      await onRefreshAll();
-    } catch {
-      onNotice("error", "Lỗi kết nối khi giả lập VCB.");
-    } finally {
-      setSimulating(false);
-    }
-  }
-
   const sys = data.system_status;
   const healthItems = [
     { label: "Supabase DB", ok: sys.supabase_db },
     { label: "Gmail SMTP", ok: sys.gmail_smtp },
     { label: "Web Push", ok: sys.vapid_push },
     { label: "Cron Secret", ok: sys.cron_secret },
-    { label: "MacroDroid VCB", ok: Boolean(sys.macrodroid) },
     { label: "Duyệt nhanh HMAC", ok: Boolean(sys.quick_action) },
   ];
-
-  const autoLogs = data.bank_notify_logs ?? [];
 
   return (
     <div className="space-y-4">
@@ -496,87 +452,6 @@ export function AdminAnnouncementsSystemTab({
               </div>
             ))}
           </div>
-
-          {/* Giả lập kiểm thử VCB MacroDroid */}
-          <form
-            onSubmit={handleSimulateVcb}
-            className="flex flex-col gap-2 rounded-2xl border-2 border-border bg-muted/35 p-3 sm:flex-row sm:items-center"
-          >
-            <div className="flex items-center gap-1.5 text-xs font-black text-foreground shrink-0">
-              <FlaskConical className="size-4 text-amber-500" />
-              <span>Test duyệt VCB:</span>
-            </div>
-            <Input
-              value={simCode}
-              onChange={(e) => setSimCode(e.target.value.toUpperCase())}
-              placeholder="Mã CK (TVPRO...)"
-              className="h-9 flex-1 font-mono uppercase text-xs"
-            />
-            <MoneyInput
-              value={simAmount}
-              onValueChange={setSimAmount}
-              placeholder="Số tiền"
-              className="h-9 w-full sm:w-28 text-xs font-bold tabular-nums"
-            />
-            <Button type="submit" size="xs" disabled={simulating}>
-              {simulating && <Loader2 className="size-3.5 animate-spin" />}
-              Giả lập
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-
-      {/* 3. 10 HOẠT ĐỘNG TỰ DUYỆT / BANK NOTIFY GẦN NHẤT */}
-      <Card>
-        <CardContent className="space-y-2.5 p-4">
-          <h2 className="text-sm sm:text-base font-black text-foreground">
-            10 hoạt động tự duyệt gần nhất
-          </h2>
-          {autoLogs.length === 0 ? (
-            <p className="py-4 text-center text-xs font-bold text-muted-foreground">
-              Chưa ghi nhận hoạt động tự duyệt ngân hàng nào gần đây.
-            </p>
-          ) : (
-            <div className="space-y-2">
-              {autoLogs.slice(0, 10).map((log) => (
-                <div
-                  key={log.id}
-                  className="flex items-center justify-between gap-2 rounded-2xl border-2 border-border bg-muted/25 px-3 py-2 text-xs"
-                >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge
-                        className={cn(
-                          "rounded-full text-[10px] font-black",
-                          log.status === "matched"
-                            ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/70 dark:text-emerald-300"
-                            : "bg-amber-100 text-amber-800 hover:bg-amber-100 dark:bg-amber-950/70 dark:text-amber-300"
-                        )}
-                      >
-                        {log.status === "matched" ? "Đã khớp" : log.status}
-                      </Badge>
-                      {log.transfer_code && (
-                        <code className="font-mono font-black text-foreground">
-                          {log.transfer_code}
-                        </code>
-                      )}
-                      {log.amount !== null && (
-                        <span className="font-black text-emerald-600 dark:text-emerald-400 tabular-nums">
-                          {formatVND(log.amount)}
-                        </span>
-                      )}
-                    </div>
-                    <p className="truncate text-[11px] font-semibold text-muted-foreground">
-                      {log.message}
-                    </p>
-                  </div>
-                  <span className="shrink-0 text-[10px] font-bold text-muted-foreground tabular-nums">
-                    {formatAdminShortTime(log.created_at)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
         </CardContent>
       </Card>
     </div>

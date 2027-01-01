@@ -16,9 +16,11 @@ import {
 import {
   GROUP_ICON_KEYS,
   MAX_GROUP_MEMBERS,
+  normalizeGroupMode,
   type GroupDTO,
   type GroupMemberDTO,
 } from "@/src/lib/groups";
+import { simplifyGroupDebts } from "@/src/lib/group-split-engine";
 import { FREE_MAX_OWNED_GROUPS } from "@/src/lib/subscription";
 
 export const runtime = "nodejs";
@@ -39,6 +41,13 @@ const createGroupSchema = z.object({
     z.string().max(160, "Mô tả ngắn tối đa 160 ký tự.").nullable()
   ),
   icon: z.enum(GROUP_ICON_KEYS).optional().default("users"),
+  group_mode: z.enum(["split", "fund"]).optional().default("split"),
+  low_fund_threshold: z.coerce
+    .number()
+    .refine((v) => Number.isFinite(v) && v >= 0, "Mức cảnh báo quỹ không hợp lệ.")
+    .max(1_000_000_000_000)
+    .optional()
+    .default(500_000),
 });
 
 export async function GET() {
@@ -92,19 +101,33 @@ export async function GET() {
       myMemberships.map((m) => [m.group_id, normalizeGroupRole(m.role)])
     );
 
-    // 2. Lấy chi tiết các nhóm & danh sách thành viên trong các nhóm user thuộc về
-    const [groupsRes, allMembersRes] = await Promise.all([
-      admin
-        .from("groups")
-        .select("*")
-        .in("id", groupIds)
-        .order("created_at", { ascending: false }),
-      admin
-        .from("group_members")
-        .select("*")
-        .in("group_id", groupIds)
-        .order("joined_at", { ascending: true }),
-    ]);
+    // 2. Song song tải chi tiết nhóm, thành viên, hóa đơn chia tiền, phân bổ & tất toán (0 N+1)
+    const [groupsRes, allMembersRes, expensesRes, splitsRes, settlementsRes] =
+      await Promise.all([
+        admin
+          .from("groups")
+          .select("*")
+          .in("id", groupIds)
+          .order("created_at", { ascending: false }),
+        admin
+          .from("group_members")
+          .select("*")
+          .in("group_id", groupIds)
+          .order("joined_at", { ascending: true }),
+        admin
+          .from("group_expenses")
+          .select("id, group_id, paid_by, total_amount, entry_type")
+          .in("group_id", groupIds)
+          .eq("entry_type", "split_bill"),
+        admin
+          .from("group_expense_splits")
+          .select("group_id, expense_id, user_id, share_amount")
+          .in("group_id", groupIds),
+        admin
+          .from("group_settlements")
+          .select("group_id, from_user_id, to_user_id, amount, status")
+          .in("group_id", groupIds),
+      ]);
 
     if (groupsRes.error || allMembersRes.error) {
       const dbErr = groupsRes.error ?? allMembersRes.error;
@@ -135,8 +158,65 @@ export async function GET() {
         joined_at: m.joined_at,
         is_me: m.user_id === user.id,
         is_pro: Boolean(info?.is_pro),
+        bank_bin: info?.bank_bin ?? null,
+        bank_account_no: info?.bank_account_no ?? null,
+        bank_account_name: info?.bank_account_name ?? null,
       });
       membersByGroup.set(m.group_id, list);
+    }
+
+    const expensesByGroup = new Map<
+      string,
+      Array<{
+        id: string;
+        paid_by: string;
+        total_amount: number;
+        entry_type: string;
+      }>
+    >();
+    for (const e of expensesRes.data ?? []) {
+      const list = expensesByGroup.get(e.group_id) ?? [];
+      list.push({
+        id: e.id,
+        paid_by: e.paid_by,
+        total_amount: Math.round(Number(e.total_amount ?? 0)),
+        entry_type: e.entry_type,
+      });
+      expensesByGroup.set(e.group_id, list);
+    }
+
+    const splitsByGroup = new Map<
+      string,
+      Array<{ expense_id: string; user_id: string; share_amount: number }>
+    >();
+    for (const s of splitsRes.data ?? []) {
+      const list = splitsByGroup.get(s.group_id) ?? [];
+      list.push({
+        expense_id: s.expense_id,
+        user_id: s.user_id,
+        share_amount: Math.round(Number(s.share_amount ?? 0)),
+      });
+      splitsByGroup.set(s.group_id, list);
+    }
+
+    const settlementsByGroup = new Map<
+      string,
+      Array<{
+        from_user_id: string;
+        to_user_id: string;
+        amount: number;
+        status: string;
+      }>
+    >();
+    for (const st of settlementsRes.data ?? []) {
+      const list = settlementsByGroup.get(st.group_id) ?? [];
+      list.push({
+        from_user_id: st.from_user_id,
+        to_user_id: st.to_user_id,
+        amount: Math.round(Number(st.amount ?? 0)),
+        status: st.status,
+      });
+      settlementsByGroup.set(st.group_id, list);
     }
 
     const groups: GroupDTO[] = (groupsRes.data ?? []).map((g) => {
@@ -145,6 +225,17 @@ export async function GET() {
         return Date.parse(a.joined_at) - Date.parse(b.joined_at);
       });
 
+      const gSettlements = settlementsByGroup.get(g.id) ?? [];
+      const debts = simplifyGroupDebts({
+        memberIds: members.map((m) => m.user_id),
+        expenses: expensesByGroup.get(g.id) ?? [],
+        splits: splitsByGroup.get(g.id) ?? [],
+        settlements: gSettlements,
+      });
+      const pendingIncoming = gSettlements.filter(
+        (st) => st.status === "pending" && st.to_user_id === user.id
+      ).length;
+
       return {
         id: g.id,
         name: g.name,
@@ -152,10 +243,15 @@ export async function GET() {
         icon: g.icon,
         invite_code: g.invite_code,
         created_by: g.created_by,
+        group_mode: normalizeGroupMode(g.group_mode),
+        fund_balance: Math.round(Number(g.fund_balance ?? 0)),
+        low_fund_threshold: Math.round(Number(g.low_fund_threshold ?? 500_000)),
         my_role: myRoleMap.get(g.id) ?? "member",
         member_count: members.length,
         max_members: MAX_GROUP_MEMBERS,
         members,
+        my_net_balance: debts.balances[user.id] ?? 0,
+        pending_incoming_settlements_count: pendingIncoming,
         created_at: g.created_at,
         updated_at: g.updated_at,
       };
@@ -270,6 +366,8 @@ export async function POST(request: Request) {
         name: parsed.data.name,
         description: parsed.data.description,
         icon: parsed.data.icon,
+        group_mode: parsed.data.group_mode,
+        low_fund_threshold: Math.round(parsed.data.low_fund_threshold),
         invite_code: inviteCode,
         created_by: user.id,
       })

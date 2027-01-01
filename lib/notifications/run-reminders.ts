@@ -330,6 +330,7 @@ export async function runRemindersJob(
     const myShare = calculateMyShare(amount, item.split_count);
     const dueDisplay = formatDisplayDate(item.next_due_date);
     const isTrial = item.item_type === "trial";
+    const isVariable = !isTrial && Boolean(item.is_variable_amount);
 
     const dayPhrase =
       daysLeft === 0
@@ -340,15 +341,25 @@ export async function runRemindersJob(
 
     const pushTitle = groupName
       ? isTrial
-        ? `[${groupName}] Cảnh báo Trial: ${item.name}`
-        : `[${groupName}] ${item.name} sắp đến hạn (phần bạn: ${formatVND(myShare)})`
+        ? `[${groupName}] Gói dùng thử sắp hết hạn: ${item.name}`
+        : isVariable
+          ? `[${groupName}] Sắp tới hạn ${item.name} (~${formatVND(myShare)} tạm tính)`
+          : `[${groupName}] ${item.name} sắp đến hạn (phần bạn: ${formatVND(myShare)})`
       : isTrial
-        ? `Cảnh báo Free Trial: ${item.name}`
-        : `Nhắc đóng tiền: ${item.name}`;
+        ? `Gói dùng thử sắp hết hạn: ${item.name}`
+        : isVariable
+          ? `Sắp tới hạn: ${item.name}`
+          : `Nhắc đóng tiền: ${item.name}`;
 
     const pushBody = isTrial
       ? `Hết hạn dùng thử ${dayPhrase} (${dueDisplay}). Mở TingVí để kiểm tra hoặc hủy ngay!`
-      : `Phần của bạn: ${formatVND(myShare)} — hạn ${dayPhrase} (${dueDisplay})${item.payment_source ? ` • ${item.payment_source}` : ""}.`;
+      : isVariable
+        ? `Sắp tới hạn ${item.name} (~${formatVND(myShare)} tạm tính) — chạm để chốt số thực kỳ này${item.payment_source ? ` • ${item.payment_source}` : ""}.`
+        : `Phần của bạn: ${formatVND(myShare)} — hạn ${dayPhrase} (${dueDisplay})${item.payment_source ? ` • ${item.payment_source}` : ""}.`;
+
+    const pushTargetUrl = item.group_id
+      ? `${emailBaseUrl}/groups?open=${encodeURIComponent(item.group_id)}`
+      : `${emailBaseUrl}/`;
 
     for (const targetUserId of recipientCheck.recipientUserIds) {
       const profile = profileMap.get(targetUserId);
@@ -377,7 +388,7 @@ export async function runRemindersJob(
             const result = await sendWebPush(sub, {
               title: pushTitle,
               body: pushBody,
-              url: emailBaseUrl,
+              url: pushTargetUrl,
               tag: `tingvi-${item.id}-${targetUserId}-${item.next_due_date}-${daysLeft}`,
             });
 
@@ -440,6 +451,7 @@ export async function runRemindersJob(
                 amount,
                 myShare,
                 splitCount: item.split_count,
+                isVariableAmount: isVariable,
                 dueDate: item.next_due_date,
                 daysLeft,
                 paymentSource: item.payment_source,

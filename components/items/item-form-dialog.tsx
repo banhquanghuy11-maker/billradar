@@ -510,7 +510,9 @@ export function ItemFormDialog({
                   htmlFor="item-amount"
                   className="text-xs font-extrabold text-foreground"
                 >
-                  Số tiền (đ)
+                  {form.is_variable_amount
+                    ? "Tạm tính (đ)"
+                    : "Số tiền (đ)"}
                 </Label>
                 <MoneyInput
                   id="item-amount"
@@ -560,7 +562,44 @@ export function ItemFormDialog({
               </div>
             </div>
 
-            {/* 3. Lặp lại: 3 chip gọn 1 hàng */}
+            {/* 3. Kiểu số tiền: Cố định | Thay đổi theo tháng */}
+            <div className="space-y-1">
+              <Label className="text-xs font-extrabold text-foreground">
+                Mức tiền mỗi kỳ
+              </Label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setForm((prev) => ({ ...prev, is_variable_amount: false }))
+                  }
+                  className={cn(
+                    "min-h-10 rounded-2xl border-2 border-b-3 px-3 py-1.5 text-xs font-black transition-all active:border-b-0 active:translate-y-0.5 cursor-pointer",
+                    !form.is_variable_amount
+                      ? "border-emerald-600 border-b-emerald-700 bg-emerald-500 text-white"
+                      : "border-border border-b-[#DCD3C4] bg-card text-muted-foreground hover:text-foreground dark:border-b-[#151A24]"
+                  )}
+                >
+                  Cố định
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setForm((prev) => ({ ...prev, is_variable_amount: true }))
+                  }
+                  className={cn(
+                    "min-h-10 rounded-2xl border-2 border-b-3 px-3 py-1.5 text-xs font-black transition-all active:border-b-0 active:translate-y-0.5 cursor-pointer",
+                    form.is_variable_amount
+                      ? "border-amber-500 border-b-amber-600 bg-amber-400 text-amber-950"
+                      : "border-border border-b-[#DCD3C4] bg-card text-muted-foreground hover:text-foreground dark:border-b-[#151A24]"
+                  )}
+                >
+                  Thay đổi theo tháng
+                </button>
+              </div>
+            </div>
+
+            {/* 4. Lặp lại: 3 chip gọn 1 hàng */}
             <div className="space-y-1">
               <Label className="text-xs font-extrabold text-foreground">
                 Lặp lại

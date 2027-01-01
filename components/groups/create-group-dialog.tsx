@@ -8,17 +8,18 @@ import {
   type GroupDTO,
   type GroupIconKey,
 } from "@/src/lib/groups";
+import type { GroupMode } from "@/types/database";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { MoneyInput } from "@/components/ui/money-input";
 import { GroupIconGlyph } from "./group-icon";
 
 interface CreateGroupDialogProps {
@@ -35,7 +36,8 @@ export function CreateGroupDialog({
   onProRequired,
 }: CreateGroupDialogProps) {
   const [name, setName] = React.useState("");
-  const [description, setDescription] = React.useState("");
+  const [groupMode, setGroupMode] = React.useState<GroupMode>("split");
+  const [lowThreshold, setLowThreshold] = React.useState("500000");
   const [icon, setIcon] = React.useState<GroupIconKey>("home");
   const [saving, setSaving] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
@@ -43,7 +45,8 @@ export function CreateGroupDialog({
   React.useEffect(() => {
     if (open) {
       setName("");
-      setDescription("");
+      setGroupMode("split");
+      setLowThreshold("500000");
       setIcon("home");
       setErrorMessage(null);
     }
@@ -54,7 +57,7 @@ export function CreateGroupDialog({
     setErrorMessage(null);
 
     if (name.trim().length < 2) {
-      setErrorMessage("Tên nhóm cần có ít nhất 2 ký tự.");
+      setErrorMessage("Tên nhóm cần ít nhất 2 ký tự.");
       return;
     }
 
@@ -65,8 +68,13 @@ export function CreateGroupDialog({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: name.trim(),
-          description: description.trim() || null,
+          description: null,
           icon,
+          group_mode: groupMode,
+          low_fund_threshold:
+            groupMode === "fund"
+              ? Math.max(0, Math.round(Number(lowThreshold || "500000")))
+              : 500_000,
         }),
       });
 
@@ -91,20 +99,21 @@ export function CreateGroupDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="p-0 pb-0 md:p-0 md:max-w-lg overflow-hidden">
-        <div className="shrink-0 px-4 pt-1 pb-2 pr-12 md:px-6 md:pt-5">
+      <DialogContent className="p-0 pb-0 md:p-0 md:max-w-md max-h-[90dvh] flex flex-col overflow-hidden">
+        <div className="shrink-0 px-4 pt-3 pb-2 pr-12 md:px-5">
           <DialogHeader>
-            <DialogTitle className="text-lg font-black">
-              Tạo nhóm chung mới
+            <DialogTitle className="text-base font-black">
+              Tạo nhóm mới
             </DialogTitle>
-            <DialogDescription className="text-xs font-semibold">
-              Tạo nhóm phòng trọ, gia đình hoặc share gói (tối đa 10 người) và nhận ngay mã mời 6 ký tự.
-            </DialogDescription>
           </DialogHeader>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex flex-1 flex-col min-h-0">
-          <div className="flex-1 overflow-y-auto overscroll-y-contain space-y-4 px-4 py-2 md:px-6">
+        <form
+          onSubmit={handleSubmit}
+          noValidate
+          className="flex flex-1 flex-col min-h-0 overflow-hidden"
+        >
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain space-y-3.5 px-4 pb-4 md:px-5">
             {errorMessage && (
               <Alert variant="destructive" className="rounded-2xl border-2">
                 <AlertCircle className="size-4" />
@@ -114,12 +123,101 @@ export function CreateGroupDialog({
               </Alert>
             )}
 
-            {/* Chọn biểu tượng nhóm */}
-            <div className="space-y-2">
-              <Label className="text-xs font-extrabold">
-                Chọn biểu tượng nhóm
+            {/* Chọn chế độ hoạt động của nhóm */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-extrabold">Chế độ nhóm</Label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGroupMode("split");
+                    setIcon("home");
+                  }}
+                  className={cn(
+                    "rounded-2xl border-2 border-b-4 p-3 text-left transition-all active:border-b-0 active:translate-y-0.5 cursor-pointer",
+                    groupMode === "split"
+                      ? "border-emerald-500 border-b-emerald-600 bg-[#E8FBF3] dark:bg-emerald-950/55"
+                      : "border-border border-b-[#DCD3C4] bg-card dark:border-b-[#151A24]"
+                  )}
+                >
+                  <span className="text-lg">🧾</span>
+                  <p className="mt-1 text-xs font-black text-foreground">
+                    Chia tiền
+                  </p>
+                  <p className="text-[11px] font-semibold text-muted-foreground">
+                    Phòng trọ · Đi ăn
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGroupMode("fund");
+                    setIcon("heart");
+                  }}
+                  className={cn(
+                    "rounded-2xl border-2 border-b-4 p-3 text-left transition-all active:border-b-0 active:translate-y-0.5 cursor-pointer",
+                    groupMode === "fund"
+                      ? "border-amber-500 border-b-amber-600 bg-[#FEF3C7] dark:bg-amber-950/50"
+                      : "border-border border-b-[#DCD3C4] bg-card dark:border-b-[#151A24]"
+                  )}
+                >
+                  <span className="text-lg">🏦</span>
+                  <p className="mt-1 text-xs font-black text-foreground">
+                    Quỹ chung
+                  </p>
+                  <p className="text-[11px] font-semibold text-muted-foreground">
+                    Gia đình · Quỹ góp
+                  </p>
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <Label
+                htmlFor="create-group-name"
+                className="text-xs font-extrabold"
+              >
+                Tên nhóm
               </Label>
-              <div className="grid grid-cols-4 gap-2 sm:grid-cols-4">
+              <Input
+                id="create-group-name"
+                autoComplete="off"
+                maxLength={60}
+                placeholder={
+                  groupMode === "fund"
+                    ? "VD: Quỹ Gia đình, Quỹ ăn phòng 302..."
+                    : "VD: Phòng trọ 302, Nhóm đi Đà Lạt..."
+                }
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                disabled={saving}
+                className="h-11 font-extrabold"
+              />
+            </div>
+
+            {groupMode === "fund" && (
+              <div className="space-y-1">
+                <Label
+                  htmlFor="create-group-threshold"
+                  className="text-xs font-extrabold"
+                >
+                  Cảnh báo khi quỹ xuống dưới (đ)
+                </Label>
+                <MoneyInput
+                  id="create-group-threshold"
+                  autoComplete="off"
+                  value={lowThreshold}
+                  onValueChange={setLowThreshold}
+                  placeholder="500.000"
+                  className="h-11 font-black tabular-nums"
+                />
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-extrabold">Biểu tượng</Label>
+              <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
                 {GROUP_ICON_OPTIONS.map((opt) => {
                   const active = icon === opt.key;
                   return (
@@ -128,73 +226,34 @@ export function CreateGroupDialog({
                       type="button"
                       onClick={() => setIcon(opt.key)}
                       className={cn(
-                        "flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-b-4 p-2 text-center transition-all active:translate-y-0.5 active:border-b-2 cursor-pointer",
+                        "flex shrink-0 items-center gap-1.5 rounded-2xl border-2 px-2.5 py-1.5 text-xs font-extrabold cursor-pointer",
                         active
-                          ? "border-emerald-500 border-b-emerald-600 bg-emerald-50/80 text-foreground dark:bg-emerald-950/40"
-                          : "border-border border-b-slate-300 bg-card text-muted-foreground hover:text-foreground dark:border-b-slate-700"
+                          ? "border-emerald-500 bg-[#E8FBF3] text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200"
+                          : "border-border bg-card text-muted-foreground"
                       )}
                     >
                       <span
                         className={cn(
-                          "flex size-8 items-center justify-center rounded-xl",
+                          "flex size-6 items-center justify-center rounded-lg",
                           opt.bgClass
                         )}
                       >
-                        <GroupIconGlyph icon={opt.key} className="size-4" />
+                        <GroupIconGlyph icon={opt.key} className="size-3.5" />
                       </span>
-                      <span className="text-[11px] font-extrabold leading-tight">
-                        {opt.label}
-                      </span>
+                      <span>{opt.label}</span>
                     </button>
                   );
                 })}
               </div>
             </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="create-group-name" className="text-xs font-extrabold">
-                Tên nhóm *
-              </Label>
-              <Input
-                id="create-group-name"
-                maxLength={60}
-                placeholder="VD: Phòng trọ 302, Nhóm Netflix 4 bạn..."
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                disabled={saving}
-                required
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="create-group-desc" className="text-xs font-extrabold">
-                Mô tả ngắn (tùy chọn)
-              </Label>
-              <Input
-                id="create-group-desc"
-                maxLength={160}
-                placeholder="VD: Chia tiền phòng, điện nước, Wifi hàng tháng"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                disabled={saving}
-              />
-            </div>
           </div>
 
-          <div className="sticky bottom-0 z-10 flex gap-2 border-t-2 bg-popover/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-sm md:px-6 md:py-4">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={saving}
-              onClick={() => onOpenChange(false)}
-            >
-              Hủy
-            </Button>
+          <div className="shrink-0 border-t-2 border-border bg-popover/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] md:px-5">
             <Button
               type="submit"
               size="lg"
               disabled={saving || name.trim().length < 2}
-              className="flex-1"
+              className="w-full"
             >
               {saving ? (
                 <Loader2 className="size-4 animate-spin" />

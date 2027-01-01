@@ -96,8 +96,8 @@ export function DailyQuestsDialog() {
           typeof json.label === "string"
             ? json.label
             : isPro
-              ? `👑 +${json.reward_coins ?? quest.reward_coins} Xu (x2 TingVí Pro!)`
-              : `+${json.reward_coins ?? quest.reward_coins} Xu quà nhiệm vụ!`,
+              ? `👑 +${json.reward_coins ?? quest.reward_coins} Điểm Ting (x2 Pro!)`
+              : `+${json.reward_coins ?? quest.reward_coins} Điểm Ting!`,
       });
       await refreshQuests();
     } catch {
@@ -130,20 +130,20 @@ export function DailyQuestsDialog() {
           </DialogHeader>
 
           <span className="inline-flex shrink-0 items-center gap-1 rounded-full border-2 border-amber-300 bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-black text-amber-950 tabular-nums dark:border-amber-700 dark:bg-amber-950/70 dark:text-amber-200">
-            🪙 {tingCoins} Xu
+            ✨ {tingCoins} điểm
           </span>
         </div>
 
         <div className="flex-1 overflow-y-auto overscroll-y-contain space-y-3 px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] md:px-5">
-          {/* Header Chibi vui nhộn */}
+          {/* Header gọn */}
           <div className="flex items-center gap-3 rounded-3xl border-2 border-amber-200/90 bg-gradient-to-r from-[#FEF3C7]/75 via-card to-[#FFE4EC]/55 p-3 dark:border-amber-900/60 dark:from-amber-950/35 dark:via-card dark:to-rose-950/25">
-            <TingViMascot variant="happy" animated className="size-13 shrink-0" />
+            <TingViMascot variant="happy" animated className="size-12 shrink-0" />
             <p className="text-xs font-extrabold leading-snug text-foreground">
-              Hoàn thành 2 việc nhỏ mỗi ngày để mở hộp quà{" "}
+              Giữ thói quen tốt mỗi ngày để tích{" "}
               <strong className="text-amber-700 dark:text-amber-300">
-                {isPro ? "+100 Xu (x2 Pro 👑)" : "+50 Xu"}
+                {isPro ? "Điểm Ting (x2 Pro 👑)" : "Điểm Ting"}
               </strong>{" "}
-              sắm đồ cho Bé Ví nhé!
+              đổi Thẻ Pro 3–7 ngày &amp; lượt Xuất Excel miễn phí!
             </p>
           </div>
 
@@ -190,7 +190,7 @@ export function DailyQuestsDialog() {
                           {q.title}
                         </p>
                         <p className="text-[11px] font-extrabold text-amber-700 dark:text-amber-300">
-                          🪙 +{q.reward_coins} Xu
+                          ✨ +{q.reward_coins} Điểm Ting
                         </p>
                       </div>
                     </div>

@@ -9,10 +9,16 @@ import {
 import {
   generateInviteCode,
   MAX_GROUP_MEMBERS,
+  normalizeGroupMode,
   type GroupContributionDTO,
+  type GroupDetailPayload,
   type GroupDTO,
+  type GroupExpenseDTO,
+  type GroupExpenseSplitDTO,
   type GroupMemberDTO,
+  type GroupSettlementDTO,
 } from "@/src/lib/groups";
+import { simplifyGroupDebts } from "@/src/lib/group-split-engine";
 import { isUserPro } from "@/src/lib/subscription";
 import type { RecurringItemDTO } from "@/components/items/types";
 
@@ -22,6 +28,9 @@ export interface PublicMemberProfile {
   full_name: string;
   avatar_url: string | null;
   is_pro: boolean;
+  bank_bin: string | null;
+  bank_account_no: string | null;
+  bank_account_name: string | null;
 }
 
 /**
@@ -82,7 +91,9 @@ export async function resolvePublicMemberProfiles(
 
   const { data: profileRows } = await admin
     .from("profiles")
-    .select("id, display_name, full_name, avatar_url, plan, pro_expires_at")
+    .select(
+      "id, display_name, full_name, avatar_url, plan, pro_expires_at, bank_bin, bank_account_no, bank_account_name"
+    )
     .in("id", uniqueIds);
 
   const profileMap = new Map(
@@ -93,6 +104,9 @@ export async function resolvePublicMemberProfiles(
         avatar_url: p.avatar_url?.trim() || null,
         plan: p.plan,
         pro_expires_at: p.pro_expires_at,
+        bank_bin: p.bank_bin?.trim() || null,
+        bank_account_no: p.bank_account_no?.trim() || null,
+        bank_account_name: p.bank_account_name?.trim() || null,
       },
     ])
   );
@@ -144,6 +158,9 @@ export async function resolvePublicMemberProfiles(
           full_name: fullName,
           avatar_url: dbProfile?.avatar_url || googleAvatarUrl,
           is_pro: isPro,
+          bank_bin: dbProfile?.bank_bin ?? null,
+          bank_account_no: dbProfile?.bank_account_no ?? null,
+          bank_account_name: dbProfile?.bank_account_name ?? null,
         };
       } catch {
         return {
@@ -154,6 +171,9 @@ export async function resolvePublicMemberProfiles(
             plan: dbProfile?.plan,
             pro_expires_at: dbProfile?.pro_expires_at,
           }),
+          bank_bin: dbProfile?.bank_bin ?? null,
+          bank_account_no: dbProfile?.bank_account_no ?? null,
+          bank_account_name: dbProfile?.bank_account_name ?? null,
         };
       }
     })
@@ -164,6 +184,9 @@ export async function resolvePublicMemberProfiles(
       full_name: row.full_name,
       avatar_url: row.avatar_url,
       is_pro: row.is_pro,
+      bank_bin: row.bank_bin,
+      bank_account_no: row.bank_account_no,
+      bank_account_name: row.bank_account_name,
     });
   }
 
@@ -219,6 +242,9 @@ export async function buildGroupDTO(
         joined_at: m.joined_at,
         is_me: m.user_id === currentUserId,
         is_pro: Boolean(info?.is_pro),
+        bank_bin: info?.bank_bin ?? null,
+        bank_account_no: info?.bank_account_no ?? null,
+        bank_account_name: info?.bank_account_name ?? null,
       };
     })
     .sort((a, b) => {
@@ -233,12 +259,124 @@ export async function buildGroupDTO(
     icon: group.icon,
     invite_code: group.invite_code,
     created_by: group.created_by,
+    group_mode: normalizeGroupMode(group.group_mode),
+    fund_balance: Math.round(Number(group.fund_balance ?? 0)),
+    low_fund_threshold: Math.round(Number(group.low_fund_threshold ?? 500_000)),
     my_role: normalizeGroupRole(myMembership.role),
     member_count: members.length,
     max_members: MAX_GROUP_MEMBERS,
     members,
     created_at: group.created_at,
     updated_at: group.updated_at,
+  };
+}
+
+/**
+ * Tải trọn bộ chi tiết nhóm gồm thông tin nhóm, danh sách hoạt động,
+ * bảng cấn trừ nợ tối giản và các khoản tất toán đang chờ / đã chốt.
+ */
+export async function loadGroupDetailPayload(
+  admin: AdminSupabaseClient,
+  groupId: string,
+  currentUserId: string
+): Promise<GroupDetailPayload | null> {
+  const [groupDto, expensesRes, splitsRes, settlementsRes] = await Promise.all([
+    buildGroupDTO(admin, groupId, currentUserId),
+    admin
+      .from("group_expenses")
+      .select("*")
+      .eq("group_id", groupId)
+      .order("expense_date", { ascending: false })
+      .order("created_at", { ascending: false })
+      .limit(200),
+    admin
+      .from("group_expense_splits")
+      .select("*")
+      .eq("group_id", groupId)
+      .limit(1000),
+    admin
+      .from("group_settlements")
+      .select("*")
+      .eq("group_id", groupId)
+      .order("created_at", { ascending: false })
+      .limit(200),
+  ]);
+
+  if (!groupDto) return null;
+
+  const splitsByExpense = new Map<string, GroupExpenseSplitDTO[]>();
+  const rawSplits = splitsRes.data ?? [];
+  for (const s of rawSplits) {
+    const list = splitsByExpense.get(s.expense_id) ?? [];
+    list.push({
+      id: s.id,
+      expense_id: s.expense_id,
+      user_id: s.user_id,
+      share_amount: Math.round(Number(s.share_amount ?? 0)),
+      is_settled: Boolean(s.is_settled),
+    });
+    splitsByExpense.set(s.expense_id, list);
+  }
+
+  const expenses: GroupExpenseDTO[] = (expensesRes.data ?? []).map((e) => ({
+    id: e.id,
+    group_id: e.group_id,
+    paid_by: e.paid_by,
+    entry_type:
+      e.entry_type === "fund_deposit" || e.entry_type === "fund_spend"
+        ? e.entry_type
+        : "split_bill",
+    title: e.title,
+    category: e.category || "food",
+    total_amount: Math.round(Number(e.total_amount ?? 0)),
+    split_method: e.split_method === "custom" ? "custom" : "equal",
+    note: e.note ?? null,
+    expense_date: e.expense_date,
+    created_at: e.created_at,
+    splits: splitsByExpense.get(e.id) ?? [],
+  }));
+
+  const settlements: GroupSettlementDTO[] = (settlementsRes.data ?? []).map(
+    (st) => ({
+      id: st.id,
+      group_id: st.group_id,
+      from_user_id: st.from_user_id,
+      to_user_id: st.to_user_id,
+      amount: Math.round(Number(st.amount ?? 0)),
+      status:
+        st.status === "confirmed" || st.status === "rejected"
+          ? st.status
+          : "pending",
+      note: st.note ?? null,
+      confirmed_at: st.confirmed_at ?? null,
+      created_at: st.created_at,
+    })
+  );
+
+  const simplifiedDebts = simplifyGroupDebts({
+    memberIds: groupDto.members.map((m) => m.user_id),
+    expenses,
+    splits: rawSplits.map((s) => ({
+      expense_id: s.expense_id,
+      user_id: s.user_id,
+      share_amount: Math.round(Number(s.share_amount ?? 0)),
+    })),
+    settlements,
+  });
+
+  const pendingIncoming = settlements.filter(
+    (st) => st.status === "pending" && st.to_user_id === currentUserId
+  ).length;
+
+  return {
+    group: {
+      ...groupDto,
+      my_net_balance: simplifiedDebts.balances[currentUserId] ?? 0,
+      pending_incoming_settlements_count: pendingIncoming,
+    },
+    expenses,
+    simplifiedDebts,
+    settlements,
   };
 }
 
@@ -473,6 +611,10 @@ export async function enrichRecurringItems(
     return {
       ...item,
       amount,
+      last_paid_amount:
+        item.last_paid_amount !== null && item.last_paid_amount !== undefined
+          ? Number(item.last_paid_amount)
+          : null,
       sinking_saved_amount: Number(item.sinking_saved_amount ?? 0),
       group_id: item.group_id ?? null,
       group_name: groupMeta?.name ?? null,

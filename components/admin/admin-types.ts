@@ -1,4 +1,4 @@
-import type { ProOrderStatus } from "@/types/database";
+import type { FinancialGoal, ProOrderStatus, UserPersona } from "@/types/database";
 import type { AdminVoucherRow } from "./admin-vouchers-card";
 
 export interface AdminUserRow {
@@ -66,24 +66,6 @@ export interface AdminDailyPoint {
   approved_orders: number;
 }
 
-export interface BankNotifyLogRow {
-  id: string;
-  created_at: string;
-  source: "macrodroid" | "simulate" | "order_history";
-  status:
-    | "matched"
-    | "already_approved"
-    | "unmatched"
-    | "amount_mismatch"
-    | "invalid"
-    | "error";
-  amount: number | null;
-  transfer_code: string | null;
-  order_id: string | null;
-  raw_preview: string;
-  message: string;
-}
-
 export interface AdminLogRow {
   id: string;
   sent_at: string;
@@ -115,6 +97,7 @@ export interface AdminOverviewDTO {
     pro_revenue_this_month?: number;
     pro_pending_orders_count: number;
     pro_confirmed_waiting_count: number;
+    pending_payouts_count?: number;
     push_enabled_users: number;
     push_adoption_percent: number;
     total_push_devices: number;
@@ -122,12 +105,22 @@ export interface AdminOverviewDTO {
     notifications_7d_sent: number;
     notifications_7d_failed: number;
   };
+  persona_breakdown?: Record<UserPersona, number>;
+  goal_breakdown?: Record<FinancialGoal, number>;
+  top_goal?: FinancialGoal | null;
+  groups_breakdown?: {
+    split: number;
+    fund: number;
+  };
+  rewards_summary?: {
+    total_redemptions: number;
+    total_points_spent: number;
+  };
   daily_7d_series?: AdminDailyPoint[];
   users: AdminUserRow[];
   pro_orders: AdminProOrderRow[];
   pro_vouchers?: AdminVoucherRow[];
   announcements?: AdminAnnouncementRow[];
-  bank_notify_logs?: BankNotifyLogRow[];
   feedback_inbox_email?: string | null;
   email_base_url?: string;
   system_status: {
@@ -135,7 +128,6 @@ export interface AdminOverviewDTO {
     vapid_push: boolean;
     gmail_smtp: boolean;
     cron_secret: boolean;
-    macrodroid?: boolean;
     quick_action?: boolean;
   };
   recent_logs: AdminLogRow[];

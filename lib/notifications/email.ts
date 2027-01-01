@@ -39,6 +39,7 @@ export interface ReminderEmailParams {
   amount: number;
   myShare: number;
   splitCount: number;
+  isVariableAmount?: boolean;
   dueDate: string;
   daysLeft: number;
   paymentSource?: string | null;
@@ -60,6 +61,10 @@ export async function sendReminderEmail(
   const from = `TingVí <${credentials.user}>`;
   const dueText = formatDisplayDate(params.dueDate);
   const isTrial = params.itemType === "trial";
+  const isVariable = !isTrial && Boolean(params.isVariableAmount);
+  const shareDisplay = isVariable
+    ? `~${formatVND(params.myShare)} (tạm tính)`
+    : formatVND(params.myShare);
 
   const urgencyLabel =
     params.daysLeft === 0
@@ -72,10 +77,12 @@ export async function sendReminderEmail(
   const subject = trimmedGroupName
     ? isTrial
       ? `[${trimmedGroupName}] ${urgencyLabel}: Gói dùng thử "${params.itemName}" sắp hết hạn!`
-      : `[${trimmedGroupName}] ${params.itemName} sắp đến hạn (phần bạn: ${formatVND(params.myShare)})`
+      : `[${trimmedGroupName}] ${params.itemName} sắp đến hạn (phần bạn: ${shareDisplay})`
     : isTrial
       ? `[TingVí] ${urgencyLabel}: Gói dùng thử "${params.itemName}" sắp hết hạn!`
-      : `[TingVí] ${urgencyLabel}: Đến hạn đóng "${params.itemName}" (${formatVND(params.myShare)})`;
+      : isVariable
+        ? `[TingVí] ${urgencyLabel}: Sắp tới hạn "${params.itemName}" (${shareDisplay})`
+        : `[TingVí] ${urgencyLabel}: Đến hạn đóng "${params.itemName}" (${formatVND(params.myShare)})`;
 
   const greeting = params.fullName
     ? `Chào ${escapeHtml(params.fullName)},`
@@ -108,14 +115,16 @@ export async function sendReminderEmail(
         ${
           isTrial
             ? `Gói dùng thử <strong>${safeName}</strong> sẽ hết hạn vào <strong>${dueText}</strong> (${escapeHtml(urgencyLabel)}). Hãy hủy ngay nếu bạn không có nhu cầu gia hạn để tránh bị trừ tiền tự động.`
-            : `Khoản <strong>${safeName}</strong> sẽ đến hạn vào <strong>${dueText}</strong> (${escapeHtml(urgencyLabel)}).`
+            : isVariable
+              ? `Khoản <strong>${safeName}</strong> sẽ đến hạn vào <strong>${dueText}</strong> (${escapeHtml(urgencyLabel)}). Số tiền hiện tại là mức tạm tính — chạm <strong>Mở TingVí</strong> để chốt số thực tế tháng này.`
+              : `Khoản <strong>${safeName}</strong> sẽ đến hạn vào <strong>${dueText}</strong> (${escapeHtml(urgencyLabel)}).`
         }
       </p>
 
       <table style="width: 100%; border-collapse: collapse; margin-bottom: 18px; font-size: 14px; background: #f9fafb; border-radius: 8px;">
         <tr>
           <td style="padding: 8px 12px; color: #6b7280;">Phần của bạn</td>
-          <td style="padding: 8px 12px; text-align: right; font-weight: 700; color: #059669;">${escapeHtml(formatVND(params.myShare))}</td>
+          <td style="padding: 8px 12px; text-align: right; font-weight: 700; color: #059669;">${escapeHtml(shareDisplay)}</td>
         </tr>
         ${
           params.splitCount > 1
@@ -507,11 +516,11 @@ export async function sendProApprovedUserEmail(
       <div style="margin: 0 0 18px; font-size: 13px; color: #374151; line-height: 1.6;">
         <strong>5 đặc quyền đã mở khóa cho bạn:</strong>
         <ul style="margin: 8px 0 0; padding-left: 18px;">
-          <li>Đồng bộ lịch hóa đơn vào Lịch điện thoại (.ics &amp; Google Calendar 1 chạm)</li>
-          <li>Thẻ tổng kết cuối tháng TingVí Recap (tải ảnh PNG 9:16) &amp; Xuất báo cáo CSV</li>
-          <li>Quỹ gom dài kỳ (Sinking Fund) &amp; Nhập nhanh 1 dòng thông minh</li>
-          <li>Tạo không giới hạn Nhóm chung</li>
-          <li>Huy hiệu Vương miện PRO nổi bật trên Hồ sơ &amp; Nhóm chung</li>
+          <li>Không giới hạn Ví tiền, Ống heo mục tiêu, Hũ chi tiêu &amp; Nhóm chung</li>
+          <li>Đồng bộ Lịch điện thoại 1 chạm (iPhone &amp; Google Calendar)</li>
+          <li>Xuất bảng chi tiêu Excel chuẩn tiếng Việt &amp; Thẻ ảnh Tổng kết VIP</li>
+          <li>Nhân đôi Điểm Ting mỗi ngày + tặng +2 Khiên giữ chuỗi đầu mỗi tháng</li>
+          <li>Huy hiệu Vương miện PRO &amp; Bộ phụ kiện Hoàng gia cho Bé Ví</li>
         </ul>
       </div>
 

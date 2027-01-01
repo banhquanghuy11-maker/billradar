@@ -1,0 +1,209 @@
+import type { PayoutStatus, PayoutType, WheelRewardType } from "@/types/database";
+
+export const WHEEL_SPIN_COST = 50;
+export const WHEEL_MAX_DAILY_SPINS = 2;
+export const WHEEL_SPIN_XP = 15;
+
+export const TELCO_OPTIONS = [
+  "Viettel",
+  "Mobifone",
+  "Vinaphone",
+  "Vietnamobile",
+] as const;
+
+export type TelcoName = (typeof TELCO_OPTIONS)[number];
+
+export interface WheelPrizeDTO {
+  id: string;
+  code: string;
+  name: string;
+  short_label: string;
+  emoji: string;
+  color: string;
+  reward_type: WheelRewardType;
+  reward_value: number;
+  weight: number;
+  monthly_limit: number | null;
+  remaining_stock: number | null;
+  stock_month: string | null;
+  min_active_days: number;
+  sort_order: number;
+  is_active: boolean;
+}
+
+export interface UnclaimedWinSpinDTO {
+  id: string;
+  prize_code: string;
+  prize_name: string;
+  reward_type: WheelRewardType;
+  reward_value: number;
+  created_at: string;
+}
+
+export interface WheelPayoutRequestDTO {
+  id: string;
+  user_id: string;
+  spin_id: string;
+  prize_code: string;
+  prize_name: string;
+  payout_type: PayoutType;
+  amount: number;
+  bank_bin: string | null;
+  bank_name: string | null;
+  bank_account_no: string | null;
+  bank_account_name: string | null;
+  phone_number: string | null;
+  telco: string | null;
+  status: PayoutStatus;
+  admin_note: string | null;
+  points_refunded: boolean;
+  processed_at: string | null;
+  created_at: string;
+}
+
+export interface WheelStateDTO {
+  prizes: WheelPrizeDTO[];
+  ting_coins: number;
+  mascot_xp: number;
+  mascot_stage: number;
+  spins_today: number;
+  max_daily_spins: number;
+  remaining_spins_today: number;
+  spin_cost: number;
+  active_days: number;
+  unclaimed_spins: UnclaimedWinSpinDTO[];
+  payout_requests: WheelPayoutRequestDTO[];
+  saved_bank: {
+    bank_bin: string | null;
+    bank_account_no: string | null;
+    bank_account_name: string | null;
+  };
+}
+
+export function normalizeWheelRewardType(raw: string): WheelRewardType {
+  if (
+    raw === "cash_bank" ||
+    raw === "phone_card" ||
+    raw === "pro_days" ||
+    raw === "shield" ||
+    raw === "points"
+  ) {
+    return raw;
+  }
+  return "points";
+}
+
+export function isRealPrizeType(type: WheelRewardType | string): boolean {
+  return type === "cash_bank" || type === "phone_card";
+}
+
+export function getPayoutTypeForReward(
+  type: WheelRewardType | string
+): PayoutType | null {
+  if (type === "cash_bank") return "bank";
+  if (type === "phone_card") return "phone_card";
+  return null;
+}
+
+export function shouldResetPrizeMonthStock(
+  prize: Pick<WheelPrizeDTO, "monthly_limit" | "stock_month">,
+  currentMonthKey: string
+): boolean {
+  if (prize.monthly_limit === null || prize.monthly_limit === undefined) {
+    return false;
+  }
+  return prize.stock_month !== currentMonthKey;
+}
+
+/**
+ * Lọc danh sách ô giải hợp lệ được tham gia bốc thăm:
+ * - is_active === true & weight > 0
+ * - Không hết suất tháng (remaining_stock === null hoặc remaining_stock > 0)
+ * - Đạt số ngày hoạt động thật tối thiểu (activeDays >= min_active_days)
+ */
+export function getEligibleWheelPrizes<
+  T extends Pick<
+    WheelPrizeDTO,
+    "is_active" | "weight" | "remaining_stock" | "min_active_days"
+  >,
+>(prizes: T[], activeDays: number): T[] {
+  const safeDays = Math.max(0, Math.floor(activeDays));
+  return prizes.filter((p) => {
+    if (!p.is_active) return false;
+    if (!Number.isFinite(p.weight) || p.weight <= 0) return false;
+    if (p.remaining_stock !== null && p.remaining_stock <= 0) return false;
+    if (safeDays < Math.max(0, Math.floor(p.min_active_days ?? 0))) {
+      return false;
+    }
+    return true;
+  });
+}
+
+/**
+ * Thuật toán bốc thăm 100% server-side theo trọng số `weight`.
+ * Chấp nhận `randomFn` để unit test kiểm chứng xác suất & biên chính xác.
+ */
+export function pickWeightedWheelPrize<
+  T extends Pick<
+    WheelPrizeDTO,
+    "is_active" | "weight" | "remaining_stock" | "min_active_days"
+  >,
+>(
+  prizes: T[],
+  activeDays: number,
+  randomFn: () => number = Math.random
+): T | null {
+  const eligible = getEligibleWheelPrizes(prizes, activeDays);
+  if (eligible.length === 0) return null;
+
+  const totalWeight = eligible.reduce((sum, p) => sum + p.weight, 0);
+  if (totalWeight <= 0) return null;
+
+  const r = Math.max(0, Math.min(0.999999999, randomFn()));
+  let cursor = r * totalWeight;
+
+  for (const prize of eligible) {
+    cursor -= prize.weight;
+    if (cursor < 0) {
+      return prize;
+    }
+  }
+
+  return eligible[eligible.length - 1];
+}
+
+/**
+ * Tính góc xoay CSS thuận chiều kim đồng hồ để múi `prizeIndex` dừng chính giữa kim ở đỉnh (12 giờ).
+ * Quy ước SVG: múi 0 bắt đầu ở -90° - sliceAngle/2 (tâm múi 0 tại 12 giờ), tăng theo chiều kim đồng hồ.
+ */
+export function computeWheelStopRotation(
+  currentRotationDeg: number,
+  prizeIndex: number,
+  totalPrizes: number,
+  extraTurns = 5
+): number {
+  const safeTotal = Math.max(1, totalPrizes);
+  const sliceAngle = 360 / safeTotal;
+  const safeIdx = ((prizeIndex % safeTotal) + safeTotal) % safeTotal;
+  // Tâm múi `safeIdx` ở góc (safeIdx * sliceAngle) theo chiều kim đồng hồ từ đỉnh 12h.
+  // Để đưa tâm đó về 12h, cần tổng rotation % 360 === (360 - safeIdx * sliceAngle) % 360.
+  const targetMod = (360 - ((safeIdx * sliceAngle) % 360)) % 360;
+  const currentMod = ((currentRotationDeg % 360) + 360) % 360;
+  const delta = (targetMod - currentMod + 360) % 360;
+  return currentRotationDeg + extraTurns * 360 + delta;
+}
+
+export function formatRealStockSummary(prizes: WheelPrizeDTO[]): string {
+  const realPrizes = prizes.filter(
+    (p) => p.is_active && isRealPrizeType(p.reward_type)
+  );
+  if (realPrizes.length === 0) return "";
+  const parts = realPrizes.map((p) => {
+    const left = Math.max(0, Number(p.remaining_stock ?? 0));
+    if (p.reward_type === "cash_bank") {
+      return `${left} ly Cà phê`;
+    }
+    return `${left} thẻ 10k`;
+  });
+  return `Còn ${parts.join(" · ")} tháng này`;
+}

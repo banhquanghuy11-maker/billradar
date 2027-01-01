@@ -5,13 +5,14 @@ import { getEmailAppUrl } from "@/lib/app-url";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isEmailConfigured } from "@/lib/notifications/email";
 import { isWebPushConfigured } from "@/lib/notifications/push";
-import {
-  getRecentBankNotifyLogs,
-  type BankNotifyLogEntry,
-} from "@/lib/webhooks/macrodroid";
 import { getTodayInHoChiMinh } from "@/src/lib/billing-date";
 import { isAdminActionSecretConfigured } from "@/src/lib/admin-action-token";
+import {
+  normalizeFinancialGoal,
+  normalizeUserPersona,
+} from "@/src/lib/persona-config";
 import { resolveOrderPlan } from "@/src/lib/pro-plans";
+import type { FinancialGoal, UserPersona } from "@/types/database";
 import {
   isUserPro,
   normalizeProOrderStatus,
@@ -77,12 +78,14 @@ export async function GET() {
       announcementsRes,
       referralsRes,
       txRes,
+      rewardRedemptionsRes,
+      pendingPayoutsRes,
     ] = await Promise.all([
       listAllAuthUsers(),
       admin
         .from("profiles")
         .select(
-          "id, display_name, full_name, avatar_url, monthly_budget_limit, bank_bin, bank_account_no, bank_account_name, email_notifications, push_notifications, plan, pro_expires_at, ting_coins, streak_freezes, referral_code, mascot_affection, created_at"
+          "id, display_name, full_name, avatar_url, monthly_budget_limit, bank_bin, bank_account_no, bank_account_name, email_notifications, push_notifications, plan, pro_expires_at, ting_coins, streak_freezes, referral_code, mascot_affection, user_persona, financial_goal, created_at"
         ),
       admin
         .from("recurring_items")
@@ -99,7 +102,7 @@ export async function GET() {
         )
         .order("sent_at", { ascending: false })
         .limit(50),
-      admin.from("groups").select("id"),
+      admin.from("groups").select("id, group_mode"),
       admin.from("group_members").select("id, group_id"),
       admin
         .from("pro_orders")
@@ -118,6 +121,13 @@ export async function GET() {
         .limit(50),
       admin.from("referrals").select("referrer_id"),
       admin.from("transactions").select("user_id"),
+      admin
+        .from("reward_redemptions")
+        .select("id, reward_code, points_spent"),
+      admin
+        .from("reward_payout_requests")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "pending"),
     ]);
 
     const dbHealthy =
@@ -419,36 +429,6 @@ export async function GET() {
 
     const proMembersCount = usersList.filter((u) => u.is_pro).length;
 
-    // Kết hợp log MacroDroid gần nhất (trong bộ nhớ server) + lịch sử đơn tự duyệt MacroDroid/Giả lập VCB
-    const memoryLogs = getRecentBankNotifyLogs(10);
-    const seenOrderIds = new Set(
-      memoryLogs.map((entry) => entry.order_id).filter((id): id is string => Boolean(id))
-    );
-    const historicalAutoLogs: BankNotifyLogEntry[] = formattedProOrders
-      .filter(
-        (o) =>
-          o.status === "approved" &&
-          o.admin_note &&
-          /macrodroid|giả lập vcb|tự động duyệt/i.test(o.admin_note) &&
-          !seenOrderIds.has(o.id)
-      )
-      .slice(0, 10)
-      .map((o) => ({
-        id: `order-${o.id}`,
-        created_at: o.approved_at || o.updated_at || o.created_at,
-        source: "order_history" as const,
-        status: "matched" as const,
-        amount: o.amount,
-        transfer_code: o.transfer_code,
-        order_id: o.id,
-        raw_preview: o.admin_note || "",
-        message: `${o.plan_name} · ${o.user_email}`,
-      }));
-
-    const bankNotifyLogs = [...memoryLogs, ...historicalAutoLogs]
-      .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
-      .slice(0, 10);
-
     const feedbackInboxEmail =
       parseAdminEmails()[0] || process.env.GMAIL_USER?.trim() || null;
 
@@ -459,6 +439,57 @@ export async function GET() {
           discount_type: v.type,
           discount_value: Number(v.value ?? 0),
         }));
+
+    // Phân bổ Đối tượng (user_persona) & Mục tiêu (financial_goal) trên DB Singapore
+    const personaBreakdown: Record<UserPersona, number> = {
+      student: 0,
+      worker: 0,
+      freelancer: 0,
+      family: 0,
+    };
+    const goalBreakdown: Record<FinancialGoal, number> = {
+      control_spending: 0,
+      save_goal: 0,
+      group_bills: 0,
+      simple_track: 0,
+    };
+    for (const u of authUsers) {
+      const profile = profileMap.get(u.id);
+      const p = normalizeUserPersona(profile?.user_persona);
+      const g = normalizeFinancialGoal(profile?.financial_goal);
+      personaBreakdown[p] += 1;
+      goalBreakdown[g] += 1;
+    }
+
+    let topGoal: FinancialGoal | null = null;
+    let topGoalCount = 0;
+    for (const [goalKey, count] of Object.entries(goalBreakdown) as Array<
+      [FinancialGoal, number]
+    >) {
+      if (count > topGoalCount) {
+        topGoalCount = count;
+        topGoal = goalKey;
+      }
+    }
+
+    // Phân bổ chế độ Nhóm (Chia tiền vs Quỹ chung)
+    const groupsBreakdown = { split: 0, fund: 0 };
+    for (const g of groupsRes.data ?? []) {
+      if (g.group_mode === "fund") groupsBreakdown.fund += 1;
+      else groupsBreakdown.split += 1;
+    }
+
+    // Tổng lượt đổi thưởng Điểm Ting
+    const redemptionRows = rewardRedemptionsRes.error
+      ? []
+      : (rewardRedemptionsRes.data ?? []);
+    const rewardsSummary = {
+      total_redemptions: redemptionRows.length,
+      total_points_spent: redemptionRows.reduce(
+        (sum, row) => sum + Math.max(0, Number(row.points_spent ?? 0)),
+        0
+      ),
+    };
 
     return NextResponse.json({
       kpis: {
@@ -474,6 +505,9 @@ export async function GET() {
         pro_revenue_this_month: proRevenueThisMonth,
         pro_pending_orders_count: proPendingOrdersCount,
         pro_confirmed_waiting_count: proConfirmedWaitingCount,
+        pending_payouts_count: pendingPayoutsRes.error
+          ? 0
+          : Number(pendingPayoutsRes.count ?? 0),
         push_enabled_users: pushEnabledUsers,
         push_adoption_percent: pushAdoptionPercent,
         total_push_devices: pushSubs.length,
@@ -481,12 +515,16 @@ export async function GET() {
         notifications_7d_sent: notif7dSent,
         notifications_7d_failed: notif7dFailed,
       },
+      persona_breakdown: personaBreakdown,
+      goal_breakdown: goalBreakdown,
+      top_goal: topGoal,
+      groups_breakdown: groupsBreakdown,
+      rewards_summary: rewardsSummary,
       daily_7d_series: dailyKeys.map((k) => dailyMap.get(k)!),
       users: usersList,
       pro_orders: formattedProOrders,
       pro_vouchers: formattedVouchers,
       announcements: announcementsRes.error ? [] : (announcementsRes.data ?? []),
-      bank_notify_logs: bankNotifyLogs,
       feedback_inbox_email: feedbackInboxEmail,
       email_base_url: getEmailAppUrl(),
       system_status: {
@@ -494,7 +532,6 @@ export async function GET() {
         vapid_push: isWebPushConfigured(),
         gmail_smtp: isEmailConfigured(),
         cron_secret: Boolean(process.env.CRON_SECRET?.trim()),
-        macrodroid: Boolean(process.env.MACRODROID_WEBHOOK_SECRET?.trim()),
         quick_action: isAdminActionSecretConfigured(),
       },
       recent_logs: formattedLogs,

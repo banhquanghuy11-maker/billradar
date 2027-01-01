@@ -207,7 +207,7 @@ export async function POST(
       order: formatProOrderRow(updated, paymentConfig),
       adminNotified: mailResult.ok,
       message:
-        "Đã báo hệ thống — đang kiểm tra tự động và kích hoạt Pro cho bạn!",
+        "Đã gửi yêu cầu xác nhận tới Admin — gói Pro sẽ kích hoạt ngay sau khi duyệt!",
     });
   } catch (err) {
     console.error("[POST /api/pro/order/[id]/mark-paid] Error:", err);

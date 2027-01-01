@@ -9,6 +9,13 @@
 export const REFERRAL_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const REFERRAL_CODE_LENGTH = 6;
 export const REFERRAL_REWARD_COINS = 50;
+export const REFERRAL_SIGNUP_REFERRER_POINTS = 30;
+export const REFERRAL_SIGNUP_REFERRED_POINTS = 20;
+export const REFERRAL_ACTIVE_BONUS_POINTS = 50;
+export const REFERRAL_ACTIVE_MIN_DAYS = 3;
+export const REFERRAL_MASCOT_XP = 20;
+export const WEEKLY_SHARE_REWARD_POINTS = 10;
+export const WEEKLY_SHARE_COOLDOWN_DAYS = 7;
 export const REFERRAL_PRO_MILESTONE = 3;
 export const REFERRAL_PRO_BONUS_DAYS = 7;
 
@@ -144,6 +151,32 @@ export function getReferralProgress(totalReferred: number): {
     remainingForNextPro,
     proBonusesEarned,
     percent: Math.round((displayStep / REFERRAL_PRO_MILESTONE) * 100),
+  };
+}
+
+/**
+ * Kiểm tra người dùng có đủ điều kiện nhận +10 Điểm Ting chia sẻ app tuần này chưa
+ * (cách lần nhận gần nhất tối thiểu 7 ngày theo giờ Việt Nam).
+ */
+export function checkWeeklyShareRewardEligibility(
+  lastShareRewardDate: string | null | undefined,
+  todayISO: string
+): { eligible: boolean; daysRemaining: number } {
+  if (!lastShareRewardDate) {
+    return { eligible: true, daysRemaining: 0 };
+  }
+  const lastMs = Date.parse(`${lastShareRewardDate}T00:00:00Z`);
+  const todayMs = Date.parse(`${todayISO}T00:00:00Z`);
+  if (!Number.isFinite(lastMs) || !Number.isFinite(todayMs)) {
+    return { eligible: true, daysRemaining: 0 };
+  }
+  const diffDays = Math.floor((todayMs - lastMs) / (24 * 60 * 60 * 1000));
+  if (diffDays >= WEEKLY_SHARE_COOLDOWN_DAYS) {
+    return { eligible: true, daysRemaining: 0 };
+  }
+  return {
+    eligible: false,
+    daysRemaining: Math.max(1, WEEKLY_SHARE_COOLDOWN_DAYS - diffDays),
   };
 }
 

@@ -58,11 +58,12 @@ export function ReferralAutoClaim({
         clearPendingReferralCode();
         if (json.claimed) {
           triggerSparkleBurst();
+          const grantedPts = Number(json.reward_coins ?? 20);
           notifyCoinReward({
-            granted: Number(json.reward_coins ?? 50),
+            granted: grantedPts,
             ting_coins:
               typeof json.ting_coins === "number" ? json.ting_coins : undefined,
-            label: "+50 Xu quà mời bạn bè!",
+            label: `+${grantedPts} Điểm Ting quà mời bạn bè!`,
           });
         }
       })

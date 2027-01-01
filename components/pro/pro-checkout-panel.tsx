@@ -220,8 +220,8 @@ export function ProCheckoutPanel({
           </span>
           <span className="truncate text-xs font-black text-emerald-900 dark:text-emerald-200">
             {markedPaid
-              ? "Đã báo hệ thống — đang kiểm tra tự động..."
-              : "Đang chờ chuyển khoản..."}
+              ? "Đã gửi yêu cầu — chờ Admin duyệt nhanh..."
+              : "Chuyển khoản VietQR rồi bấm Tôi đã chuyển"}
           </span>
         </div>
 
@@ -401,13 +401,15 @@ export function ProCheckoutPanel({
           )}
           <span>
             {markedPaid
-              ? "Đã báo hệ thống — đang kích hoạt tự động..."
+              ? "Đã gửi yêu cầu duyệt Pro"
               : "Tôi đã chuyển khoản"}
           </span>
         </Button>
 
-        <p className="text-center text-[11px] font-bold text-muted-foreground">
-          Hệ thống tự kiểm tra &amp; kích hoạt ngay khi tiền về tài khoản ✨
+        <p className="text-center text-[11px] font-bold text-muted-foreground leading-relaxed">
+          {markedPaid
+            ? "Yêu cầu đã gửi tới Admin để duyệt nhanh. Gói Pro sẽ tự bật ngay khi được xác nhận ✨"
+            : "Quét VietQR chuyển khoản → bấm \"Tôi đã chuyển khoản\" để gửi yêu cầu duyệt nhanh tới Admin ✨"}
         </p>
       </div>
     </div>

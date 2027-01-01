@@ -7,6 +7,8 @@ import {
   ArrowLeft,
   CheckCircle2,
   Crown,
+  Gauge,
+  Gift,
   LayoutDashboard,
   Megaphone,
   RefreshCw,
@@ -33,8 +35,17 @@ import {
   AdminVouchersCard,
   type AdminVoucherRow,
 } from "./admin-vouchers-card";
+import { PayoutsPanel } from "./payouts-panel";
+import { RewardBudgetPanel } from "./reward-budget-panel";
 
-type AdminTabKey = "overview" | "orders" | "users" | "vouchers" | "system";
+type AdminTabKey =
+  | "overview"
+  | "orders"
+  | "payouts"
+  | "budget"
+  | "users"
+  | "vouchers"
+  | "system";
 
 export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
   const [data, setData] = React.useState<AdminOverviewDTO | null>(null);
@@ -152,6 +163,7 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
   }
 
   const pendingOrdersCount = data?.kpis.pro_pending_orders_count ?? 0;
+  const pendingPayoutsCount = data?.kpis.pending_payouts_count ?? 0;
 
   const tabs: Array<{
     id: AdminTabKey;
@@ -166,6 +178,13 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
       icon: Crown,
       badge: pendingOrdersCount > 0 ? pendingOrdersCount : undefined,
     },
+    {
+      id: "payouts",
+      label: "Trả thưởng",
+      icon: Gift,
+      badge: pendingPayoutsCount > 0 ? pendingPayoutsCount : undefined,
+    },
+    { id: "budget", label: "Quỹ thưởng", icon: Gauge },
     { id: "users", label: "Người dùng", icon: Users },
     { id: "vouchers", label: "Mã ưu đãi", icon: Tag },
     { id: "system", label: "Thông báo & Hệ thống", icon: Megaphone },
@@ -319,6 +338,26 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
                 onApproveOrder={handleApproveOrder}
                 onRejectOrder={handleRejectOrder}
               />
+            )}
+
+            {activeTab === "payouts" && (
+              <PayoutsPanel
+                onNotice={showNotice}
+                onPendingCountChange={(count) =>
+                  setData((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          kpis: { ...prev.kpis, pending_payouts_count: count },
+                        }
+                      : prev
+                  )
+                }
+              />
+            )}
+
+            {activeTab === "budget" && (
+              <RewardBudgetPanel users={data.users} onNotice={showNotice} />
             )}
 
             {activeTab === "users" && (

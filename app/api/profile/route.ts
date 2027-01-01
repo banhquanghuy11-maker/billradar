@@ -3,6 +3,13 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchAccessibleRecurringItems, normalizeGroupRole } from "@/lib/groups/server";
 import { computeGamification } from "@/src/lib/gamification";
+import {
+  normalizeBudgetMode,
+  normalizeCycleStartDay,
+  normalizeCycleType,
+  normalizeFinancialGoal,
+  normalizeUserPersona,
+} from "@/src/lib/persona-config";
 import { isUserPro } from "@/src/lib/subscription";
 import { formatZodError, updateProfileSchema } from "@/src/lib/validators";
 import type { Database } from "@/types/database";
@@ -258,6 +265,15 @@ export async function GET() {
         equipped_eyewear: profileRow?.equipped_eyewear ?? null,
         equipped_accessory: profileRow?.equipped_accessory ?? null,
         sound_enabled: profileRow?.sound_enabled ?? true,
+        user_persona: normalizeUserPersona(profileRow?.user_persona),
+        financial_goal: normalizeFinancialGoal(profileRow?.financial_goal),
+        budget_mode: normalizeBudgetMode(profileRow?.budget_mode),
+        cycle_type: normalizeCycleType(profileRow?.cycle_type),
+        cycle_start_day: normalizeCycleStartDay(profileRow?.cycle_start_day),
+        excel_export_credits: Math.max(
+          0,
+          Number(profileRow?.excel_export_credits ?? 0)
+        ),
         created_at: profileRow?.created_at ?? user.created_at,
       },
       google_avatar_url: googleAvatarUrl,
@@ -358,6 +374,21 @@ export async function PATCH(request: Request) {
     if (input.sound_enabled !== undefined) {
       upsertPayload.sound_enabled = input.sound_enabled;
     }
+    if (input.user_persona !== undefined) {
+      upsertPayload.user_persona = input.user_persona;
+    }
+    if (input.financial_goal !== undefined) {
+      upsertPayload.financial_goal = input.financial_goal;
+    }
+    if (input.budget_mode !== undefined) {
+      upsertPayload.budget_mode = input.budget_mode;
+    }
+    if (input.cycle_type !== undefined) {
+      upsertPayload.cycle_type = input.cycle_type;
+    }
+    if (input.cycle_start_day !== undefined) {
+      upsertPayload.cycle_start_day = input.cycle_start_day;
+    }
     if (input.reminder_hour !== undefined) {
       upsertPayload.reminder_hour = input.reminder_hour;
     }
@@ -394,6 +425,11 @@ export async function PATCH(request: Request) {
           typeof data.reminder_hour === "number" ? data.reminder_hour : 8,
         cover_theme: data.cover_theme || "emerald",
         share_bank_in_groups: Boolean(data.share_bank_in_groups),
+        user_persona: normalizeUserPersona(data.user_persona),
+        financial_goal: normalizeFinancialGoal(data.financial_goal),
+        budget_mode: normalizeBudgetMode(data.budget_mode),
+        cycle_type: normalizeCycleType(data.cycle_type),
+        cycle_start_day: normalizeCycleStartDay(data.cycle_start_day),
       },
     });
   } catch (err) {

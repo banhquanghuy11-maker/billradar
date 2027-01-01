@@ -68,7 +68,7 @@ export async function POST(request: Request) {
       if (state.ting_coins < STREAK_FREEZE_PRICE) {
         return NextResponse.json(
           {
-            error: `Cần thêm ${STREAK_FREEZE_PRICE - state.ting_coins} Xu nữa để mua Khiên giữ chuỗi nhé!`,
+            error: `Cần thêm ${STREAK_FREEZE_PRICE - state.ting_coins} Điểm Ting nữa để đổi Khiên giữ chuỗi nhé!`,
           },
           { status: 400 }
         );
@@ -89,7 +89,7 @@ export async function POST(request: Request) {
 
       if (shieldErr || !updated) {
         return NextResponse.json(
-          { error: "Số dư Xu không đủ, vui lòng thử lại." },
+          { error: "Số dư Điểm Ting không đủ, vui lòng thử lại." },
           { status: 400 }
         );
       }
@@ -137,7 +137,7 @@ export async function POST(request: Request) {
     if (state.ting_coins < item.price) {
       return NextResponse.json(
         {
-          error: `Cần thêm ${item.price - state.ting_coins} Xu nữa! Ghi chi tiêu hoặc đút heo để nhận Xu nha.`,
+          error: `Cần thêm ${item.price - state.ting_coins} Điểm Ting nữa! Ghi chi tiêu hoặc đút heo để tích điểm nha.`,
         },
         { status: 400 }
       );
@@ -162,7 +162,7 @@ export async function POST(request: Request) {
 
     if (deductErr || !updatedProfile) {
       return NextResponse.json(
-        { error: "Số dư Xu không đủ, vui lòng thử lại." },
+        { error: "Số dư Điểm Ting không đủ, vui lòng thử lại." },
         { status: 400 }
       );
     }

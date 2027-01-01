@@ -4,12 +4,22 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getServerUserProStatus } from "@/lib/pro/server";
 import { getTodayInHoChiMinh, parseISODate } from "@/src/lib/billing-date";
+import { calculateWalletDynamicAllowance } from "@/src/lib/finance-forecast";
+import { computeGamification } from "@/src/lib/gamification";
+import {
+  normalizeCycleStartDay,
+  normalizeCycleType,
+} from "@/src/lib/persona-config";
 import { FREE_LIMITS, PRO_LIMITS } from "@/src/lib/pro-entitlements";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export type DailyQuestKey = "log_tx" | "feed_piggy" | "complete_all";
+export type DailyQuestKey =
+  | "log_tx"
+  | "feed_piggy"
+  | "under_budget"
+  | "complete_all";
 
 export interface DailyQuestItemDTO {
   key: DailyQuestKey;
@@ -28,29 +38,41 @@ const QUEST_DEFS: Array<{
 }> = [
   {
     key: "log_tx",
-    title: "Ghi 1 khoản chi/thu hôm nay",
+    title: "Ghi chi tiêu / thu nhập hôm nay",
     emoji: "✍️",
     reward_coins: 10,
   },
   {
     key: "feed_piggy",
-    title: "Đút Ống heo 1 lần",
-    emoji: "🐷",
+    title: "Đóng hóa đơn đúng hạn hoặc bỏ ống heo",
+    emoji: "✅",
+    reward_coins: 15,
+  },
+  {
+    key: "under_budget",
+    title: "Giữ chi hôm nay dưới hạn mức ngày",
+    emoji: "🎯",
     reward_coins: 15,
   },
   {
     key: "complete_all",
-    title: "Hoàn thành cả 2 việc → Mở Hộp quà Bé Ví",
-    emoji: "🎁",
-    reward_coins: 25,
+    title: "Duy trì chuỗi 3+ ngày hoặc xong 2 mục trên",
+    emoji: "🔥",
+    reward_coins: 20,
   },
 ];
 
-function getTodayUtcRange(todayISO: string): { startUtc: string; endUtc: string } {
+function getTodayUtcRange(todayISO: string): {
+  startUtc: string;
+  endUtc: string;
+} {
   const { year, month, day } = parseISODate(todayISO);
-  // Múi giờ Việt Nam UTC+7 -> 00:00 VN = UTC -7h
-  const startUtc = new Date(Date.UTC(year, month - 1, day, -7, 0, 0)).toISOString();
-  const endUtc = new Date(Date.UTC(year, month - 1, day + 1, -7, 0, 0)).toISOString();
+  const startUtc = new Date(
+    Date.UTC(year, month - 1, day, -7, 0, 0)
+  ).toISOString();
+  const endUtc = new Date(
+    Date.UTC(year, month - 1, day + 1, -7, 0, 0)
+  ).toISOString();
   return { startUtc, endUtc };
 }
 
@@ -62,46 +84,112 @@ async function computeTodayQuests(
   const todayISO = getTodayInHoChiMinh();
   const { startUtc, endUtc } = getTodayUtcRange(todayISO);
 
-  const [txTodayRes, piggyTodayRes, claimsTodayRes, proStatus] =
-    await Promise.all([
-      admin
-        .from("transactions")
-        .select("id")
-        .eq("user_id", userId)
-        .gte("created_at", startUtc)
-        .lt("created_at", endUtc)
-        .limit(1),
-      admin
-        .from("piggy_logs")
-        .select("id")
-        .eq("user_id", userId)
-        .gt("amount", 0)
-        .gte("created_at", startUtc)
-        .lt("created_at", endUtc)
-        .limit(1),
-      admin
-        .from("quest_claims")
-        .select("quest_key")
-        .eq("user_id", userId)
-        .eq("claim_date", todayISO),
-      getServerUserProStatus(admin, userId, email),
-    ]);
+  const [
+    txTodayRes,
+    piggyTodayRes,
+    paidTodayRes,
+    claimsTodayRes,
+    walletsRes,
+    profileRes,
+    paymentsRes,
+    proStatus,
+  ] = await Promise.all([
+    admin
+      .from("transactions")
+      .select("type, amount")
+      .eq("user_id", userId)
+      .gte("occurred_at", startUtc)
+      .lt("occurred_at", endUtc)
+      .limit(50),
+    admin
+      .from("piggy_logs")
+      .select("id")
+      .eq("user_id", userId)
+      .gt("amount", 0)
+      .gte("created_at", startUtc)
+      .lt("created_at", endUtc)
+      .limit(1),
+    admin
+      .from("payment_logs")
+      .select("id")
+      .eq("user_id", userId)
+      .gte("paid_at", startUtc)
+      .lt("paid_at", endUtc)
+      .limit(1),
+    admin
+      .from("quest_claims")
+      .select("quest_key")
+      .eq("user_id", userId)
+      .eq("claim_date", todayISO),
+    admin.from("wallets").select("balance").eq("user_id", userId),
+    admin
+      .from("profiles")
+      .select("cycle_type, cycle_start_day")
+      .eq("id", userId)
+      .maybeSingle(),
+    admin
+      .from("payment_logs")
+      .select("paid_at, due_date_snapshot")
+      .eq("user_id", userId)
+      .limit(60),
+    getServerUserProStatus(admin, userId, email),
+  ]);
 
   const multiplier = proStatus.isPro
     ? PRO_LIMITS.coinMultiplier
     : FREE_LIMITS.coinMultiplier;
 
-  const hasTxToday = (txTodayRes.data?.length ?? 0) > 0;
-  const hasPiggyToday = (piggyTodayRes.data?.length ?? 0) > 0;
-  const claimedSet = new Set((claimsTodayRes.data ?? []).map((r) => r.quest_key));
+  const todayRows = txTodayRes.data ?? [];
+  const hasTxToday = todayRows.length > 0;
+  const todayExpense = todayRows
+    .filter((r) => r.type === "expense")
+    .reduce((s, r) => s + Number(r.amount ?? 0), 0);
+
+  const hasBillOrPiggyToday =
+    (piggyTodayRes.data?.length ?? 0) > 0 ||
+    (paidTodayRes.data?.length ?? 0) > 0;
+
+  const totalWalletBalance = (walletsRes.data ?? []).reduce(
+    (s, w) => s + Number(w.balance ?? 0),
+    0
+  );
+  const dailyAllowance = calculateWalletDynamicAllowance({
+    totalWalletBalance: totalWalletBalance + todayExpense,
+    upcomingCycleBills: 0,
+    cycleType: normalizeCycleType(profileRes.data?.cycle_type),
+    cycleStartDay: normalizeCycleStartDay(profileRes.data?.cycle_start_day),
+    todayISO,
+  }).dailyAmount;
+
+  const withinDailyBudget =
+    hasTxToday && (dailyAllowance <= 0 || todayExpense <= dailyAllowance);
+
+  const currentStreak = computeGamification({
+    payments: paymentsRes.data ?? [],
+    items: [],
+    groupsCount: 0,
+    hasBankConfig: false,
+  }).currentStreak;
+
+  const completedCoreCount =
+    (hasTxToday ? 1 : 0) +
+    (hasBillOrPiggyToday ? 1 : 0) +
+    (withinDailyBudget ? 1 : 0);
+
+  const claimedSet = new Set(
+    (claimsTodayRes.data ?? []).map((r) => r.quest_key)
+  );
 
   const quests: DailyQuestItemDTO[] = QUEST_DEFS.map((def) => {
     const completed =
       def.key === "log_tx"
         ? hasTxToday
         : def.key === "feed_piggy"
-          ? hasPiggyToday
-          : hasTxToday && hasPiggyToday;
+          ? hasBillOrPiggyToday
+          : def.key === "under_budget"
+            ? withinDailyBudget
+            : currentStreak >= 3 || completedCoreCount >= 2;
+
     return {
       ...def,
       reward_coins: def.reward_coins * multiplier,
@@ -140,14 +228,19 @@ export async function GET() {
   } catch (err) {
     console.error("[GET /api/quests] Error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Không thể tải nhiệm vụ hôm nay." },
+      {
+        error:
+          err instanceof Error
+            ? err.message
+            : "Không thể tải nhiệm vụ hôm nay.",
+      },
       { status: 500 }
     );
   }
 }
 
 const claimQuestSchema = z.object({
-  quest_key: z.enum(["log_tx", "feed_piggy", "complete_all"]),
+  quest_key: z.enum(["log_tx", "feed_piggy", "under_budget", "complete_all"]),
 });
 
 export async function POST(request: Request) {
@@ -183,13 +276,13 @@ export async function POST(request: Request) {
     }
     if (!target.completed) {
       return NextResponse.json(
-        { error: "Bạn chưa hoàn thành nhiệm vụ này hôm nay!" },
+        { error: "Bạn chưa hoàn thành mục này hôm nay!" },
         { status: 400 }
       );
     }
     if (target.claimed) {
       return NextResponse.json(
-        { error: "Bạn đã nhận quà nhiệm vụ này hôm nay rồi!" },
+        { error: "Bạn đã nhận điểm cho mục này hôm nay rồi!" },
         { status: 409 }
       );
     }
@@ -208,14 +301,13 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error: isDup
-            ? "Bạn đã nhận quà nhiệm vụ này hôm nay rồi!"
-            : `Không thể nhận thưởng: ${claimErr.message}`,
+            ? "Bạn đã nhận điểm cho mục này hôm nay rồi!"
+            : `Không thể nhận điểm: ${claimErr.message}`,
         },
         { status: isDup ? 409 : 500 }
       );
     }
 
-    // Cộng thẳng Xu quà tặng vào profiles.ting_coins
     const { data: profile } = await admin
       .from("profiles")
       .select("ting_coins")
@@ -240,14 +332,14 @@ export async function POST(request: Request) {
       reward_coins: target.reward_coins,
       ting_coins: nextCoins,
       label: summary.is_pro
-        ? `👑 +${target.reward_coins} Xu (x2 TingVí Pro!)`
-        : `+${target.reward_coins} Xu quà nhiệm vụ!`,
+        ? `👑 +${target.reward_coins} Điểm Ting (x2 Pro!)`
+        : `+${target.reward_coins} Điểm Ting!`,
       ...updatedSummary,
     });
   } catch (err) {
     console.error("[POST /api/quests] Error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Lỗi khi nhận thưởng nhiệm vụ." },
+      { error: "Lỗi khi nhận Điểm Ting nhiệm vụ." },
       { status: 500 }
     );
   }

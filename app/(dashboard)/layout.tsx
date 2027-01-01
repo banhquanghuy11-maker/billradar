@@ -4,8 +4,21 @@ import { isAdminEmail } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { computeGamification } from "@/src/lib/gamification";
+import {
+  normalizeBudgetMode,
+  normalizeCycleStartDay,
+  normalizeCycleType,
+  normalizeFinancialGoal,
+  normalizeUserPersona,
+} from "@/src/lib/persona-config";
 import { isUserPro } from "@/src/lib/subscription";
 import { AppShell } from "@/components/layout/app-shell";
+import type {
+  BudgetMode,
+  CycleType,
+  FinancialGoal,
+  UserPersona,
+} from "@/types/database";
 
 export default async function DashboardLayout({
   children,
@@ -43,13 +56,22 @@ export default async function DashboardLayout({
   let proExpiresAt: string | null = null;
   let tingCoins = 50;
   let streakFreezes = 1;
+  let excelExportCredits = 0;
   let mascotAffection = 10;
+  let mascotXp = 0;
+  let mascotStage = 1;
   let equippedHat: string | null = null;
   let equippedEyewear: string | null = null;
   let equippedAccessory: string | null = null;
   let soundEnabled = true;
   let onboardingCompleted = true;
   let mascotInventory: string[] = [];
+  let userPersona: UserPersona = "student";
+  let financialGoal: FinancialGoal = "control_spending";
+  let budgetMode: BudgetMode = "wallet_dynamic";
+  let cycleType: CycleType = "monthly";
+  let cycleStartDay = 1;
+  let monthlyBudgetLimit = 5_000_000;
   const isAdmin = isAdminEmail(user.email);
 
   try {
@@ -64,7 +86,7 @@ export default async function DashboardLayout({
       reader
         .from("profiles")
         .select(
-          "display_name, full_name, avatar_url, plan, pro_expires_at, ting_coins, streak_freezes, mascot_affection, equipped_hat, equipped_eyewear, equipped_accessory, sound_enabled, onboarding_completed"
+          "display_name, full_name, avatar_url, plan, pro_expires_at, ting_coins, streak_freezes, excel_export_credits, mascot_affection, mascot_xp, mascot_stage, equipped_hat, equipped_eyewear, equipped_accessory, sound_enabled, onboarding_completed, user_persona, financial_goal, budget_mode, cycle_type, cycle_start_day, monthly_budget_limit"
         )
         .eq("id", user.id)
         .maybeSingle(),
@@ -103,8 +125,17 @@ export default async function DashboardLayout({
     if (typeof profile?.streak_freezes === "number") {
       streakFreezes = Math.max(0, profile.streak_freezes);
     }
+    if (typeof profile?.excel_export_credits === "number") {
+      excelExportCredits = Math.max(0, profile.excel_export_credits);
+    }
     if (typeof profile?.mascot_affection === "number") {
       mascotAffection = Math.max(0, profile.mascot_affection);
+    }
+    if (typeof profile?.mascot_xp === "number") {
+      mascotXp = Math.max(0, profile.mascot_xp);
+    }
+    if (typeof profile?.mascot_stage === "number") {
+      mascotStage = Math.max(1, Math.min(5, profile.mascot_stage));
     }
     equippedHat = profile?.equipped_hat ?? null;
     equippedEyewear = profile?.equipped_eyewear ?? null;
@@ -114,6 +145,15 @@ export default async function DashboardLayout({
     }
     if (profile) {
       onboardingCompleted = Boolean(profile.onboarding_completed);
+      userPersona = normalizeUserPersona(profile.user_persona);
+      financialGoal = normalizeFinancialGoal(profile.financial_goal);
+      budgetMode = normalizeBudgetMode(profile.budget_mode);
+      cycleType = normalizeCycleType(profile.cycle_type);
+      cycleStartDay = normalizeCycleStartDay(profile.cycle_start_day);
+      monthlyBudgetLimit = Math.max(
+        0,
+        Math.round(Number(profile.monthly_budget_limit ?? 5_000_000))
+      );
     } else {
       onboardingCompleted = false;
     }
@@ -146,7 +186,10 @@ export default async function DashboardLayout({
         proExpiresAt,
         tingCoins,
         streakFreezes,
+        excelExportCredits,
         mascotAffection,
+        mascotXp,
+        mascotStage,
         equipped: {
           hat: equippedHat,
           eyewear: equippedEyewear,
@@ -155,6 +198,14 @@ export default async function DashboardLayout({
         mascotInventory,
         soundEnabled,
         onboardingCompleted,
+        prefs: {
+          userPersona,
+          financialGoal,
+          budgetMode,
+          cycleType,
+          cycleStartDay,
+          monthlyBudgetLimit,
+        },
       }}
     >
       {children}

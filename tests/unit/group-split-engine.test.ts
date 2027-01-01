@@ -1,0 +1,172 @@
+import { describe, expect, it } from "vitest";
+import {
+  calculateExpenseSplits,
+  simplifyGroupDebts,
+} from "@/src/lib/group-split-engine";
+
+describe("calculateExpenseSplits", () => {
+  it("chia đều có số lẻ (100.000đ / 3 người) vẫn khớp tổng 100.000đ tới từng đồng", () => {
+    const res = calculateExpenseSplits({
+      totalAmount: 100_000,
+      splitMethod: "equal",
+      participantUserIds: ["uA", "uB", "uC"],
+    });
+
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.splits).toEqual([
+        { user_id: "uA", share_amount: 33_334 },
+        { user_id: "uB", share_amount: 33_333 },
+        { user_id: "uC", share_amount: 33_333 },
+      ]);
+      const sum = res.splits.reduce((s, r) => s + r.share_amount, 0);
+      expect(sum).toBe(100_000);
+    }
+  });
+
+  it("chia đều chẵn (400.000đ / 4 người) và lọc trùng thành viên", () => {
+    const res = calculateExpenseSplits({
+      totalAmount: 400_000,
+      splitMethod: "equal",
+      participantUserIds: ["uA", "uB", "uC", "uD", "uA"],
+    });
+
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.splits).toHaveLength(4);
+      expect(res.splits.every((s) => s.share_amount === 100_000)).toBe(true);
+    }
+  });
+
+  it("chia tùy chỉnh hợp lệ khi đủ tổng và báo lỗi rõ khi lệch tổng", () => {
+    const okRes = calculateExpenseSplits({
+      totalAmount: 250_000,
+      splitMethod: "custom",
+      customShares: [
+        { user_id: "uA", amount: 150_000 },
+        { user_id: "uB", amount: 100_000 },
+      ],
+    });
+    expect(okRes.ok).toBe(true);
+    if (okRes.ok) {
+      expect(okRes.splits).toEqual([
+        { user_id: "uA", share_amount: 150_000 },
+        { user_id: "uB", share_amount: 100_000 },
+      ]);
+    }
+
+    const shortRes = calculateExpenseSplits({
+      totalAmount: 250_000,
+      splitMethod: "custom",
+      customShares: [
+        { user_id: "uA", amount: 100_000 },
+        { user_id: "uB", amount: 100_000 },
+      ],
+    });
+    expect(shortRes.ok).toBe(false);
+    if (!shortRes.ok) {
+      expect(shortRes.diff).toBe(50_000);
+      expect(shortRes.error).toContain("thiếu");
+    }
+
+    const overRes = calculateExpenseSplits({
+      totalAmount: 250_000,
+      splitMethod: "custom",
+      customShares: [
+        { user_id: "uA", amount: 200_000 },
+        { user_id: "uB", amount: 100_000 },
+      ],
+    });
+    expect(overRes.ok).toBe(false);
+    if (!overRes.ok) {
+      expect(overRes.diff).toBe(-50_000);
+      expect(overRes.error).toContain("dư");
+    }
+  });
+});
+
+describe("simplifyGroupDebts", () => {
+  it("tự rút gọn nợ chéo: A nợ B 50k, B nợ C 50k → còn đúng 1 lệnh A → C: 50k", () => {
+    const res = simplifyGroupDebts({
+      memberIds: ["A", "B", "C"],
+      expenses: [
+        { id: "e1", paid_by: "B", total_amount: 50_000, entry_type: "split_bill" },
+        { id: "e2", paid_by: "C", total_amount: 50_000, entry_type: "split_bill" },
+      ],
+      splits: [
+        { expense_id: "e1", user_id: "A", share_amount: 50_000 },
+        { expense_id: "e2", user_id: "B", share_amount: 50_000 },
+      ],
+      settlements: [],
+    });
+
+    expect(res.balances).toEqual({
+      A: -50_000,
+      B: 0,
+      C: 50_000,
+    });
+    expect(res.transfers).toEqual([
+      { from_user_id: "A", to_user_id: "C", amount: 50_000 },
+    ]);
+  });
+
+  it("giảm công nợ chính xác về 0 khi có settlement đã xác nhận (bỏ qua pending/rejected)", () => {
+    const res = simplifyGroupDebts({
+      memberIds: ["A", "B", "C", "D"],
+      expenses: [
+        {
+          id: "lau",
+          paid_by: "A",
+          total_amount: 400_000,
+          entry_type: "split_bill",
+        },
+      ],
+      splits: [
+        { expense_id: "lau", user_id: "A", share_amount: 100_000 },
+        { expense_id: "lau", user_id: "B", share_amount: 100_000 },
+        { expense_id: "lau", user_id: "C", share_amount: 100_000 },
+        { expense_id: "lau", user_id: "D", share_amount: 100_000 },
+      ],
+      settlements: [
+        // B đã trả 100k và được A xác nhận
+        { from_user_id: "B", to_user_id: "A", amount: 100_000, status: "confirmed" },
+        // C mới bấm đã chuyển (chờ xác nhận) -> chưa trừ nợ
+        { from_user_id: "C", to_user_id: "A", amount: 100_000, status: "pending" },
+        // D bị báo chưa thấy -> không trừ nợ
+        { from_user_id: "D", to_user_id: "A", amount: 100_000, status: "rejected" },
+      ],
+    });
+
+    expect(res.balances).toEqual({
+      A: 200_000,
+      B: 0,
+      C: -100_000,
+      D: -100_000,
+    });
+    expect(res.transfers).toEqual([
+      { from_user_id: "C", to_user_id: "A", amount: 100_000 },
+      { from_user_id: "D", to_user_id: "A", amount: 100_000 },
+    ]);
+  });
+
+  it("chốt sạch về 0 khi tất cả khoản nợ đã được xác nhận và bỏ qua giao dịch Quỹ chung", () => {
+    const res = simplifyGroupDebts({
+      memberIds: ["A", "B"],
+      expenses: [
+        { id: "e1", paid_by: "A", total_amount: 100_000, entry_type: "split_bill" },
+        { id: "f1", paid_by: "A", total_amount: 500_000, entry_type: "fund_deposit" },
+        { id: "f2", paid_by: "B", total_amount: 200_000, entry_type: "fund_spend" },
+      ],
+      splits: [
+        { expense_id: "e1", user_id: "A", share_amount: 50_000 },
+        { expense_id: "e1", user_id: "B", share_amount: 50_000 },
+      ],
+      settlements: [
+        { from_user_id: "B", to_user_id: "A", amount: 50_000, status: "confirmed" },
+      ],
+    });
+
+    expect(res.balances).toEqual({ A: 0, B: 0 });
+    expect(res.transfers).toEqual([]);
+  });
+});

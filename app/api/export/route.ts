@@ -39,13 +39,50 @@ export async function GET(request: Request) {
     const format = searchParams.get("format") === "csv" ? "csv" : "json";
     const today = getTodayInHoChiMinh();
 
+    let remainingCredits: number | null = null;
+
     if (format === "csv") {
       const admin = createAdminClient();
       const proStatus = await getServerUserProStatus(admin, user.id, user.email);
       if (!proStatus.isPro) {
-        return buildProRequiredResponse(
-          "Xuất báo cáo CSV là đặc quyền của TingVí Pro (chỉ từ 5.000đ).",
-          "recap_csv"
+        const { data: creditRow } = await admin
+          .from("profiles")
+          .select("excel_export_credits")
+          .eq("id", user.id)
+          .maybeSingle();
+
+        const currentCredits = Math.max(
+          0,
+          Number(creditRow?.excel_export_credits ?? 0)
+        );
+        if (currentCredits <= 0) {
+          return buildProRequiredResponse(
+            "Đổi bằng 100 Điểm Ting miễn phí hoặc nâng cấp Pro từ 2k để xuất bảng tính Excel!",
+            "recap_csv"
+          );
+        }
+
+        const { data: deducted } = await admin
+          .from("profiles")
+          .update({
+            excel_export_credits: currentCredits - 1,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", user.id)
+          .eq("excel_export_credits", currentCredits)
+          .gt("excel_export_credits", 0)
+          .select("excel_export_credits")
+          .maybeSingle();
+
+        if (!deducted) {
+          return NextResponse.json(
+            { error: "Lượt Xuất Excel vừa thay đổi, bạn thử lại nhé!" },
+            { status: 409 }
+          );
+        }
+        remainingCredits = Math.max(
+          0,
+          Number(deducted.excel_export_credits ?? 0)
         );
       }
     }
@@ -139,6 +176,9 @@ export async function GET(request: Request) {
         headers: {
           "Content-Type": "text/csv; charset=utf-8",
           "Content-Disposition": `attachment; filename="tingvi-${today}.csv"`,
+          ...(remainingCredits !== null
+            ? { "X-TingVi-Excel-Credits-Remaining": String(remainingCredits) }
+            : {}),
         },
       });
     }

@@ -117,9 +117,9 @@ export const PRO_COMPARISON_ROWS: ProComparisonRow[] = [
     proValue: "Không giới hạn",
   },
   {
-    label: "Tốc độ nhận Xu nuôi Bé Ví",
+    label: "Tốc độ tích Điểm Ting mỗi ngày",
     freeValue: "1x",
-    proValue: "x2 Xu mỗi ngày",
+    proValue: "x2 Điểm mỗi ngày",
   },
   {
     label: "Bộ Vương miện & Phụ kiện Hoàng gia",
@@ -128,7 +128,7 @@ export const PRO_COMPARISON_ROWS: ProComparisonRow[] = [
   },
   {
     label: "Khiên giữ chuỗi lửa",
-    freeValue: "Mua bằng Xu",
+    freeValue: "Đổi 80 Điểm Ting",
     proValue: "Tặng 2 khiên/tháng",
   },
   {

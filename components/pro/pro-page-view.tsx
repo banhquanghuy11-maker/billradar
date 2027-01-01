@@ -6,6 +6,7 @@ import {
   AlertCircle,
   Check,
   CheckCircle2,
+  Compass,
   Crown,
   Gift,
   History,
@@ -37,6 +38,7 @@ import {
 import type { ProPlanType } from "@/types/database";
 import { TingViMascot } from "@/components/brand/tingvi-mascot";
 import { usePro } from "@/components/pro/pro-context";
+import { useProTour } from "@/components/tour/pro-tour-context";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -89,6 +91,7 @@ interface ProPageViewProps {
 export function ProPageView({ initialDisplayName }: ProPageViewProps) {
   const router = useRouter();
   const { isPro, isAdmin, proExpiresAt, refreshProStatus } = usePro();
+  const { startTour, markCurrentProWelcomeSeen } = useProTour();
 
   const defaultAccount = React.useMemo<PaymentAccountDisplay>(() => {
     const cfg = getProPaymentConfig();
@@ -252,14 +255,16 @@ export function ProPageView({ initialDisplayName }: ProPageViewProps) {
         return;
       }
 
+      const nextExp = (json.pro_expires_at ?? null) as string | null;
       setAppliedVoucher(null);
       setVoucherInput("");
-      setCelebrationExpiry((json.pro_expires_at ?? null) as string | null);
+      setCelebrationExpiry(nextExp);
       setCelebrationSubtitle(
         json.added_days
           ? `Đã tặng +${json.added_days} ngày TingVí Pro miễn phí!`
           : null
       );
+      markCurrentProWelcomeSeen(nextExp);
       setCelebrationOpen(true);
       await refreshProStatus();
       await fetchProData();
@@ -315,11 +320,12 @@ export function ProPageView({ initialDisplayName }: ProPageViewProps) {
       setAppliedVoucher(null);
       setCelebrationSubtitle(null);
       setCelebrationExpiry(newExpiresAt);
+      markCurrentProWelcomeSeen(newExpiresAt);
       setCelebrationOpen(true);
       await refreshProStatus();
       await fetchProData();
     },
-    [refreshProStatus, fetchProData]
+    [refreshProStatus, fetchProData, markCurrentProWelcomeSeen]
   );
 
   // ==================== CHẾ ĐỘ THANH TOÁN VIETQR 1 MÀN HÌNH ====================
@@ -346,8 +352,14 @@ export function ProPageView({ initialDisplayName }: ProPageViewProps) {
           open={celebrationOpen}
           proExpiresAt={celebrationExpiry ?? proExpiresAt}
           customSubtitle={celebrationSubtitle}
+          onStartTour={() => {
+            setCelebrationOpen(false);
+            markCurrentProWelcomeSeen();
+            startTour("full_pro");
+          }}
           onExplore={() => {
             setCelebrationOpen(false);
+            markCurrentProWelcomeSeen();
             router.push("/");
           }}
         />
@@ -380,6 +392,18 @@ export function ProPageView({ initialDisplayName }: ProPageViewProps) {
           isAdmin={isAdmin}
           onRenewClick={() => setShowUpgradePlans(true)}
         />
+
+        {/* Nút bật lại chuyến hướng dẫn A–Z bất cứ lúc nào */}
+        <Button
+          type="button"
+          size="default"
+          variant="outline"
+          onClick={() => startTour("full_pro")}
+          className="w-full border-emerald-300 bg-[#E8FBF3]/60 text-emerald-800 hover:bg-[#E8FBF3] font-black dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"
+        >
+          <Compass className="size-4 text-emerald-600 dark:text-emerald-400" />
+          <span>Xem lại hướng dẫn dùng Pro (A–Z)</span>
+        </Button>
 
         {/* Ô nhập mã ưu đãi tặng ngày ngay cho thành viên Pro */}
         <Card className="border-amber-200/80 dark:border-amber-900/60">
@@ -548,7 +572,15 @@ export function ProPageView({ initialDisplayName }: ProPageViewProps) {
           open={celebrationOpen}
           proExpiresAt={celebrationExpiry ?? proExpiresAt}
           customSubtitle={celebrationSubtitle}
-          onExplore={() => setCelebrationOpen(false)}
+          onStartTour={() => {
+            setCelebrationOpen(false);
+            markCurrentProWelcomeSeen();
+            startTour("full_pro");
+          }}
+          onExplore={() => {
+            setCelebrationOpen(false);
+            markCurrentProWelcomeSeen();
+          }}
         />
       </div>
     );
@@ -906,9 +938,16 @@ export function ProPageView({ initialDisplayName }: ProPageViewProps) {
         open={celebrationOpen}
         proExpiresAt={celebrationExpiry ?? proExpiresAt}
         customSubtitle={celebrationSubtitle}
+        onStartTour={() => {
+          setCelebrationOpen(false);
+          setShowUpgradePlans(false);
+          markCurrentProWelcomeSeen();
+          startTour("full_pro");
+        }}
         onExplore={() => {
           setCelebrationOpen(false);
           setShowUpgradePlans(false);
+          markCurrentProWelcomeSeen();
         }}
       />
     </div>

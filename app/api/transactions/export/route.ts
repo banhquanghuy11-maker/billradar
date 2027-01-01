@@ -33,10 +33,55 @@ export async function GET(request: Request) {
 
     const admin = createAdminClient();
     const proStatus = await getServerUserProStatus(admin, user.id, user.email);
+    let remainingCredits: number | null = null;
+
     if (!proStatus.isPro) {
-      return NextResponse.json(buildProLimitReachedBody("excel_export"), {
-        status: 403,
-      });
+      const { data: creditRow } = await admin
+        .from("profiles")
+        .select("excel_export_credits")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      const currentCredits = Math.max(
+        0,
+        Number(creditRow?.excel_export_credits ?? 0)
+      );
+
+      if (currentCredits <= 0) {
+        return NextResponse.json(
+          {
+            ...buildProLimitReachedBody("excel_export"),
+            error:
+              "Đổi bằng 100 Điểm Ting miễn phí hoặc nâng cấp Pro từ 2k để xuất bảng tính Excel!",
+            can_redeem_points: true,
+            points_cost: 100,
+          },
+          { status: 403 }
+        );
+      }
+
+      const { data: deducted } = await admin
+        .from("profiles")
+        .update({
+          excel_export_credits: currentCredits - 1,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", user.id)
+        .eq("excel_export_credits", currentCredits)
+        .gt("excel_export_credits", 0)
+        .select("excel_export_credits")
+        .maybeSingle();
+
+      if (!deducted) {
+        return NextResponse.json(
+          {
+            error:
+              "Lượt Xuất Excel vừa được sử dụng, bạn kiểm tra lại số lượt nhé!",
+          },
+          { status: 409 }
+        );
+      }
+      remainingCredits = Math.max(0, Number(deducted.excel_export_credits ?? 0));
     }
 
     const { searchParams } = new URL(request.url);
@@ -102,6 +147,9 @@ export async function GET(request: Request) {
         "Content-Type": "text/csv; charset=utf-8",
         "Content-Disposition": `attachment; filename="${filename}"`,
         "Cache-Control": "no-store",
+        ...(remainingCredits !== null
+          ? { "X-TingVi-Excel-Credits-Remaining": String(remainingCredits) }
+          : {}),
       },
     });
   } catch (err) {

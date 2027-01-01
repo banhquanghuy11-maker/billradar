@@ -12,6 +12,7 @@ import {
   type MascotEquipped,
   type MascotSlot,
 } from "@/src/lib/mascot-items";
+import { getMascotStageForXp, type MascotStageLevel } from "@/src/lib/mascot-evolution";
 import { formatShortCompactVnd } from "@/src/lib/piggy";
 
 export interface BudgetAlertPayload {
@@ -42,23 +43,43 @@ export function notifyCoinReward(payload: CoinToastPayload | null | undefined) {
   );
 }
 
+export type RewardShopTabKey = "wheel" | "pro" | "mascot";
+
 interface MascotContextValue {
+  userId: string;
   tingCoins: number;
   dailyCoinEarned: number;
   streakFreezes: number;
+  excelExportCredits: number;
   mascotAffection: number;
+  mascotXp: number;
+  mascotStage: MascotStageLevel;
+  isMascotExcited: boolean;
+  triggerMascotExcited: () => void;
   petMascot: () => Promise<number>;
   claimableQuestsCount: number;
   allQuestsClaimed: boolean;
   equipped: MascotEquipped;
   inventory: string[];
   soundEnabled: boolean;
-  wardrobeOpen: boolean;
-  setWardrobeOpen: (open: boolean) => void;
+  rewardShopTab: RewardShopTabKey;
+  setRewardShopTab: (tab: RewardShopTabKey) => void;
   openWardrobe: () => void;
+  openLuckyWheel: () => void;
+  openDirectRewards: () => void;
+  rewardShopOpen: boolean;
+  setRewardShopOpen: (open: boolean) => void;
+  openRewardShop: () => void;
   questsOpen: boolean;
   setQuestsOpen: (open: boolean) => void;
   openQuests: () => void;
+  syncRewardBalances: (patch: {
+    tingCoins?: number;
+    streakFreezes?: number;
+    excelExportCredits?: number;
+    mascotXp?: number;
+    mascotStage?: number;
+  }) => void;
   refreshMascot: () => Promise<void>;
   refreshQuests: () => Promise<void>;
   equipItem: (slot: MascotSlot, itemKey: string | null) => Promise<void>;
@@ -86,11 +107,19 @@ export function useOptionalMascotEquipped(): MascotEquipped | null {
   return ctx ? ctx.equipped : null;
 }
 
+export function useOptionalMascotStage(): MascotStageLevel | null {
+  const ctx = React.useContext(MascotContext);
+  return ctx ? ctx.mascotStage : null;
+}
+
 interface MascotProviderProps {
   userId: string;
   initialCoins?: number;
   initialStreakFreezes?: number;
+  initialExcelExportCredits?: number;
   initialAffection?: number;
+  initialMascotXp?: number;
+  initialMascotStage?: number;
   initialEquipped?: MascotEquipped;
   initialInventory?: string[];
   initialSoundEnabled?: boolean;
@@ -101,7 +130,10 @@ export function MascotProvider({
   userId,
   initialCoins = 50,
   initialStreakFreezes = 1,
+  initialExcelExportCredits = 0,
   initialAffection = 10,
+  initialMascotXp = 0,
+  initialMascotStage,
   initialEquipped,
   initialInventory = [],
   initialSoundEnabled = true,
@@ -110,7 +142,18 @@ export function MascotProvider({
   const [tingCoins, setTingCoins] = React.useState(initialCoins);
   const [dailyCoinEarned, setDailyCoinEarned] = React.useState(0);
   const [streakFreezes, setStreakFreezes] = React.useState(initialStreakFreezes);
+  const [excelExportCredits, setExcelExportCredits] = React.useState(
+    initialExcelExportCredits
+  );
   const [mascotAffection, setMascotAffection] = React.useState(initialAffection);
+  const [mascotXp, setMascotXp] = React.useState(Math.max(0, initialMascotXp));
+  const [mascotStage, setMascotStage] = React.useState<MascotStageLevel>(() =>
+    initialMascotStage
+      ? (Math.max(1, Math.min(5, initialMascotStage)) as MascotStageLevel)
+      : getMascotStageForXp(initialMascotXp)
+  );
+  const [isMascotExcited, setIsMascotExcited] = React.useState(false);
+  const excitedTimerRef = React.useRef<number | null>(null);
   const [claimableQuestsCount, setClaimableQuestsCount] = React.useState(0);
   const [allQuestsClaimed, setAllQuestsClaimed] = React.useState(false);
   const [equipped, setEquipped] = React.useState<MascotEquipped>(
@@ -118,8 +161,22 @@ export function MascotProvider({
   );
   const [inventory, setInventory] = React.useState<string[]>(initialInventory);
   const [soundEnabled, setSoundEnabled] = React.useState(initialSoundEnabled);
-  const [wardrobeOpen, setWardrobeOpen] = React.useState(false);
+  const [rewardShopTab, setRewardShopTab] = React.useState<RewardShopTabKey>(
+    "wheel"
+  );
+  const [rewardShopOpen, setRewardShopOpen] = React.useState(false);
   const [questsOpen, setQuestsOpen] = React.useState(false);
+
+  const triggerMascotExcited = React.useCallback(() => {
+    setIsMascotExcited(true);
+    if (excitedTimerRef.current) {
+      window.clearTimeout(excitedTimerRef.current);
+    }
+    excitedTimerRef.current = window.setTimeout(() => {
+      setIsMascotExcited(false);
+      excitedTimerRef.current = null;
+    }, 6500);
+  }, []);
 
   // Floating coin reward toast & friendly category budget alert toast
   const [coinToast, setCoinToast] = React.useState<{
@@ -163,7 +220,7 @@ export function MascotProvider({
     }
     setCoinToast({
       id: Date.now(),
-      text: label || `+${granted} Xu cho Bé Ví!`,
+      text: label || `+${granted} Điểm Ting!`,
     });
     toastTimerRef.current = window.setTimeout(() => {
       setCoinToast(null);
@@ -189,6 +246,10 @@ export function MascotProvider({
       }
       if (typeof json.mascot_affection === "number") {
         setMascotAffection(json.mascot_affection);
+      }
+      if (typeof json.mascot_xp === "number") {
+        setMascotXp(Math.max(0, json.mascot_xp));
+        setMascotStage(getMascotStageForXp(json.mascot_xp));
       }
       if (json.just_granted_pro_freezes && Number(json.granted_freezes_amount) > 0) {
         showFreezeGiftToast(Number(json.granted_freezes_amount));
@@ -273,7 +334,7 @@ export function MascotProvider({
         if (granted > 0) {
           showCoinToast(
             granted,
-            json.coin_reward?.label || `+${granted} Xu điểm danh hôm nay!`
+            json.coin_reward?.label || `+${granted} Điểm Ting điểm danh!`
           );
         }
       })
@@ -300,7 +361,24 @@ export function MascotProvider({
       showCoinToast(detail.granted, detail.label);
     };
 
-    const onOpenWardrobe = () => setWardrobeOpen(true);
+    const onOpenWardrobe = () => {
+      setRewardShopTab("mascot");
+      setRewardShopOpen(true);
+    };
+    const onOpenRewardShop = () => {
+      setRewardShopTab("pro");
+      setRewardShopOpen(true);
+    };
+    const onOpenLuckyWheel = () => {
+      setRewardShopTab("wheel");
+      setRewardShopOpen(true);
+    };
+    const onTxOptimistic = (event: Event) => {
+      const tx = (event as CustomEvent<{ tx?: { type?: string } }>).detail?.tx;
+      if (tx?.type === "income") {
+        triggerMascotExcited();
+      }
+    };
     const onOpenQuests = () => setQuestsOpen(true);
     const onQuestRefresh = () => {
       void refreshQuests();
@@ -324,17 +402,23 @@ export function MascotProvider({
 
     window.addEventListener("tingvi:coin-reward", onCoinReward);
     window.addEventListener("tingvi:open-wardrobe", onOpenWardrobe);
+    window.addEventListener("tingvi:open-reward-shop", onOpenRewardShop);
+    window.addEventListener("tingvi:open-wheel", onOpenLuckyWheel);
+    window.addEventListener("tingvi:tx-optimistic", onTxOptimistic);
     window.addEventListener("tingvi:open-quests", onOpenQuests);
     window.addEventListener("tingvi:quest-refresh", onQuestRefresh);
     window.addEventListener("tingvi:budget-alert", onBudgetAlert);
     return () => {
       window.removeEventListener("tingvi:coin-reward", onCoinReward);
       window.removeEventListener("tingvi:open-wardrobe", onOpenWardrobe);
+      window.removeEventListener("tingvi:open-reward-shop", onOpenRewardShop);
+      window.removeEventListener("tingvi:open-wheel", onOpenLuckyWheel);
+      window.removeEventListener("tingvi:tx-optimistic", onTxOptimistic);
       window.removeEventListener("tingvi:open-quests", onOpenQuests);
       window.removeEventListener("tingvi:quest-refresh", onQuestRefresh);
       window.removeEventListener("tingvi:budget-alert", onBudgetAlert);
     };
-  }, [showCoinToast, refreshQuests]);
+  }, [showCoinToast, refreshQuests, triggerMascotExcited]);
 
   // Mặc / tháo đồ với Optimistic UI 0ms
   const equipItem = React.useCallback(
@@ -383,6 +467,10 @@ export function MascotProvider({
       }
       if (typeof json.mascot_affection === "number") {
         setMascotAffection(json.mascot_affection);
+      }
+      if (typeof json.mascot_xp === "number") {
+        setMascotXp(Math.max(0, json.mascot_xp));
+        setMascotStage(getMascotStageForXp(json.mascot_xp));
       }
       if (json.just_granted_pro_freezes && Number(json.granted_freezes_amount) > 0) {
         showFreezeGiftToast(Number(json.granted_freezes_amount));
@@ -446,24 +534,78 @@ export function MascotProvider({
     }
   }, []);
 
+  const syncRewardBalances = React.useCallback(
+    (patch: {
+      tingCoins?: number;
+      streakFreezes?: number;
+      excelExportCredits?: number;
+      mascotXp?: number;
+      mascotStage?: number;
+    }) => {
+      if (typeof patch.tingCoins === "number") {
+        setTingCoins(Math.max(0, patch.tingCoins));
+      }
+      if (typeof patch.streakFreezes === "number") {
+        setStreakFreezes(Math.max(0, patch.streakFreezes));
+      }
+      if (typeof patch.excelExportCredits === "number") {
+        setExcelExportCredits(Math.max(0, patch.excelExportCredits));
+      }
+      if (typeof patch.mascotXp === "number") {
+        const nextXp = Math.max(0, patch.mascotXp);
+        setMascotXp(nextXp);
+        setMascotStage(getMascotStageForXp(nextXp));
+      } else if (typeof patch.mascotStage === "number") {
+        setMascotStage(
+          Math.max(1, Math.min(5, patch.mascotStage)) as MascotStageLevel
+        );
+      }
+    },
+    []
+  );
+
   const value = React.useMemo<MascotContextValue>(
     () => ({
+      userId,
       tingCoins,
       dailyCoinEarned,
       streakFreezes,
+      excelExportCredits,
       mascotAffection,
+      mascotXp,
+      mascotStage,
+      isMascotExcited,
+      triggerMascotExcited,
       petMascot,
       claimableQuestsCount,
       allQuestsClaimed,
       equipped,
       inventory,
       soundEnabled,
-      wardrobeOpen,
-      setWardrobeOpen,
-      openWardrobe: () => setWardrobeOpen(true),
+      rewardShopTab,
+      setRewardShopTab,
+      openWardrobe: () => {
+        setRewardShopTab("mascot");
+        setRewardShopOpen(true);
+      },
+      openLuckyWheel: () => {
+        setRewardShopTab("wheel");
+        setRewardShopOpen(true);
+      },
+      openDirectRewards: () => {
+        setRewardShopTab("pro");
+        setRewardShopOpen(true);
+      },
+      rewardShopOpen,
+      setRewardShopOpen,
+      openRewardShop: () => {
+        setRewardShopTab("wheel");
+        setRewardShopOpen(true);
+      },
       questsOpen,
       setQuestsOpen,
       openQuests: () => setQuestsOpen(true),
+      syncRewardBalances,
       refreshMascot,
       refreshQuests,
       equipItem,
@@ -471,18 +613,26 @@ export function MascotProvider({
       toggleSound,
     }),
     [
+      userId,
       tingCoins,
       dailyCoinEarned,
       streakFreezes,
+      excelExportCredits,
       mascotAffection,
+      mascotXp,
+      mascotStage,
+      isMascotExcited,
+      triggerMascotExcited,
       petMascot,
       claimableQuestsCount,
       allQuestsClaimed,
       equipped,
       inventory,
       soundEnabled,
-      wardrobeOpen,
+      rewardShopTab,
+      rewardShopOpen,
       questsOpen,
+      syncRewardBalances,
       refreshMascot,
       refreshQuests,
       equipItem,

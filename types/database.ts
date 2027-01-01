@@ -39,6 +39,31 @@ export type WalletType = "cash" | "bank" | "ewallet" | "other";
 
 export type TransactionType = "expense" | "income";
 
+export type UserPersona = "student" | "worker" | "freelancer" | "family";
+
+export type FinancialGoal =
+  | "control_spending"
+  | "save_goal"
+  | "group_bills"
+  | "simple_track";
+
+export type BudgetMode = "wallet_dynamic" | "fixed_cap";
+
+export type CycleType = "weekly" | "monthly";
+
+export type GroupMode = "split" | "fund";
+
+export type WheelRewardType =
+  | "cash_bank"
+  | "phone_card"
+  | "pro_days"
+  | "shield"
+  | "points";
+
+export type PayoutType = "bank" | "phone_card";
+
+export type PayoutStatus = "pending" | "completed" | "rejected";
+
 export interface Database {
   public: {
     Tables: {
@@ -77,6 +102,15 @@ export interface Database {
           referred_by: string | null;
           mascot_affection: number;
           last_petted_at: string | null;
+          mascot_xp: number;
+          mascot_stage: number;
+          last_share_reward_date: string | null;
+          user_persona: string;
+          financial_goal: string;
+          budget_mode: string;
+          cycle_type: string;
+          cycle_start_day: number;
+          excel_export_credits: number;
           created_at: string;
           updated_at: string;
         };
@@ -114,6 +148,15 @@ export interface Database {
           referred_by?: string | null;
           mascot_affection?: number;
           last_petted_at?: string | null;
+          mascot_xp?: number;
+          mascot_stage?: number;
+          last_share_reward_date?: string | null;
+          user_persona?: string;
+          financial_goal?: string;
+          budget_mode?: string;
+          cycle_type?: string;
+          cycle_start_day?: number;
+          excel_export_credits?: number;
           created_at?: string;
           updated_at?: string;
         };
@@ -151,6 +194,15 @@ export interface Database {
           referred_by?: string | null;
           mascot_affection?: number;
           last_petted_at?: string | null;
+          mascot_xp?: number;
+          mascot_stage?: number;
+          last_share_reward_date?: string | null;
+          user_persona?: string;
+          financial_goal?: string;
+          budget_mode?: string;
+          cycle_type?: string;
+          cycle_start_day?: number;
+          excel_export_credits?: number;
           created_at?: string;
           updated_at?: string;
         };
@@ -180,6 +232,7 @@ export interface Database {
           group_id: string | null;
           sinking_saved_amount: number;
           default_wallet_id: string | null;
+          last_paid_amount: number | null;
           created_at: string;
           updated_at: string;
         };
@@ -206,6 +259,7 @@ export interface Database {
           group_id?: string | null;
           sinking_saved_amount?: number;
           default_wallet_id?: string | null;
+          last_paid_amount?: number | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -232,6 +286,7 @@ export interface Database {
           group_id?: string | null;
           sinking_saved_amount?: number;
           default_wallet_id?: string | null;
+          last_paid_amount?: number | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -360,6 +415,9 @@ export interface Database {
           icon: string;
           invite_code: string;
           created_by: string;
+          group_mode: string;
+          fund_balance: number;
+          low_fund_threshold: number;
           created_at: string;
           updated_at: string;
         };
@@ -370,6 +428,9 @@ export interface Database {
           icon?: string;
           invite_code: string;
           created_by: string;
+          group_mode?: string;
+          fund_balance?: number;
+          low_fund_threshold?: number;
           created_at?: string;
           updated_at?: string;
         };
@@ -380,6 +441,9 @@ export interface Database {
           icon?: string;
           invite_code?: string;
           created_by?: string;
+          group_mode?: string;
+          fund_balance?: number;
+          low_fund_threshold?: number;
           created_at?: string;
           updated_at?: string;
         };
@@ -633,6 +697,7 @@ export interface Database {
           category: string;
           note: string;
           occurred_at: string;
+          group_expense_id: string | null;
           created_at: string;
         };
         Insert: {
@@ -644,6 +709,7 @@ export interface Database {
           category?: string;
           note?: string;
           occurred_at?: string;
+          group_expense_id?: string | null;
           created_at?: string;
         };
         Update: {
@@ -655,6 +721,7 @@ export interface Database {
           category?: string;
           note?: string;
           occurred_at?: string;
+          group_expense_id?: string | null;
           created_at?: string;
         };
         Relationships: [
@@ -663,6 +730,13 @@ export interface Database {
             columns: ["wallet_id"];
             isOneToOne: false;
             referencedRelation: "wallets";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "transactions_group_expense_id_fkey";
+            columns: ["group_expense_id"];
+            isOneToOne: false;
+            referencedRelation: "group_expenses";
             referencedColumns: ["id"];
           },
         ];
@@ -986,6 +1060,512 @@ export interface Database {
           is_active?: boolean;
           created_at?: string;
           updated_at?: string;
+        };
+        Relationships: [];
+      };
+      reward_redemptions: {
+        Row: {
+          id: string;
+          user_id: string;
+          reward_code: string;
+          points_spent: number;
+          reward_label: string;
+          metadata: Json | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          reward_code: string;
+          points_spent: number;
+          reward_label: string;
+          metadata?: Json | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          reward_code?: string;
+          points_spent?: number;
+          reward_label?: string;
+          metadata?: Json | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      group_expenses: {
+        Row: {
+          id: string;
+          group_id: string;
+          paid_by: string;
+          entry_type: string;
+          title: string;
+          category: string;
+          total_amount: number;
+          split_method: string;
+          note: string | null;
+          expense_date: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          group_id: string;
+          paid_by: string;
+          entry_type?: string;
+          title: string;
+          category?: string;
+          total_amount: number;
+          split_method?: string;
+          note?: string | null;
+          expense_date?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          group_id?: string;
+          paid_by?: string;
+          entry_type?: string;
+          title?: string;
+          category?: string;
+          total_amount?: number;
+          split_method?: string;
+          note?: string | null;
+          expense_date?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "group_expenses_group_id_fkey";
+            columns: ["group_id"];
+            isOneToOne: false;
+            referencedRelation: "groups";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      group_expense_splits: {
+        Row: {
+          id: string;
+          expense_id: string;
+          group_id: string;
+          user_id: string;
+          share_amount: number;
+          is_settled: boolean;
+          settled_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          expense_id: string;
+          group_id: string;
+          user_id: string;
+          share_amount: number;
+          is_settled?: boolean;
+          settled_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          expense_id?: string;
+          group_id?: string;
+          user_id?: string;
+          share_amount?: number;
+          is_settled?: boolean;
+          settled_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "group_expense_splits_expense_id_fkey";
+            columns: ["expense_id"];
+            isOneToOne: false;
+            referencedRelation: "group_expenses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "group_expense_splits_group_id_fkey";
+            columns: ["group_id"];
+            isOneToOne: false;
+            referencedRelation: "groups";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      group_settlements: {
+        Row: {
+          id: string;
+          group_id: string;
+          from_user_id: string;
+          to_user_id: string;
+          amount: number;
+          status: string;
+          note: string | null;
+          confirmed_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          group_id: string;
+          from_user_id: string;
+          to_user_id: string;
+          amount: number;
+          status?: string;
+          note?: string | null;
+          confirmed_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          group_id?: string;
+          from_user_id?: string;
+          to_user_id?: string;
+          amount?: number;
+          status?: string;
+          note?: string | null;
+          confirmed_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "group_settlements_group_id_fkey";
+            columns: ["group_id"];
+            isOneToOne: false;
+            referencedRelation: "groups";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      wheel_prizes: {
+        Row: {
+          id: string;
+          code: string;
+          name: string;
+          short_label: string;
+          emoji: string;
+          color: string;
+          reward_type: string;
+          reward_value: number;
+          weight: number;
+          monthly_limit: number | null;
+          remaining_stock: number | null;
+          stock_month: string | null;
+          min_active_days: number;
+          sort_order: number;
+          is_active: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          code: string;
+          name: string;
+          short_label: string;
+          emoji?: string;
+          color?: string;
+          reward_type: string;
+          reward_value?: number;
+          weight?: number;
+          monthly_limit?: number | null;
+          remaining_stock?: number | null;
+          stock_month?: string | null;
+          min_active_days?: number;
+          sort_order?: number;
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          code?: string;
+          name?: string;
+          short_label?: string;
+          emoji?: string;
+          color?: string;
+          reward_type?: string;
+          reward_value?: number;
+          weight?: number;
+          monthly_limit?: number | null;
+          remaining_stock?: number | null;
+          stock_month?: string | null;
+          min_active_days?: number;
+          sort_order?: number;
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      wheel_spins: {
+        Row: {
+          id: string;
+          user_id: string;
+          prize_id: string | null;
+          prize_code: string;
+          prize_name: string;
+          reward_type: string;
+          reward_value: number;
+          cost_points: number;
+          spin_date: string;
+          requires_payout: boolean;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          prize_id?: string | null;
+          prize_code: string;
+          prize_name: string;
+          reward_type: string;
+          reward_value?: number;
+          cost_points?: number;
+          spin_date?: string;
+          requires_payout?: boolean;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          prize_id?: string | null;
+          prize_code?: string;
+          prize_name?: string;
+          reward_type?: string;
+          reward_value?: number;
+          cost_points?: number;
+          spin_date?: string;
+          requires_payout?: boolean;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "wheel_spins_prize_id_fkey";
+            columns: ["prize_id"];
+            isOneToOne: false;
+            referencedRelation: "wheel_prizes";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      reward_payout_requests: {
+        Row: {
+          id: string;
+          user_id: string;
+          spin_id: string;
+          prize_code: string;
+          prize_name: string;
+          payout_type: string;
+          amount: number;
+          bank_bin: string | null;
+          bank_name: string | null;
+          bank_account_no: string | null;
+          bank_account_name: string | null;
+          phone_number: string | null;
+          telco: string | null;
+          status: string;
+          admin_note: string | null;
+          points_refunded: boolean;
+          processed_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          spin_id: string;
+          prize_code: string;
+          prize_name: string;
+          payout_type: string;
+          amount: number;
+          bank_bin?: string | null;
+          bank_name?: string | null;
+          bank_account_no?: string | null;
+          bank_account_name?: string | null;
+          phone_number?: string | null;
+          telco?: string | null;
+          status?: string;
+          admin_note?: string | null;
+          points_refunded?: boolean;
+          processed_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          spin_id?: string;
+          prize_code?: string;
+          prize_name?: string;
+          payout_type?: string;
+          amount?: number;
+          bank_bin?: string | null;
+          bank_name?: string | null;
+          bank_account_no?: string | null;
+          bank_account_name?: string | null;
+          phone_number?: string | null;
+          telco?: string | null;
+          status?: string;
+          admin_note?: string | null;
+          points_refunded?: boolean;
+          processed_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reward_payout_requests_spin_id_fkey";
+            columns: ["spin_id"];
+            isOneToOne: true;
+            referencedRelation: "wheel_spins";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      referral_events: {
+        Row: {
+          id: string;
+          referrer_id: string;
+          referred_id: string;
+          referral_code: string;
+          referrer_signup_points: number;
+          referred_signup_points: number;
+          active_bonus_points: number;
+          active_bonus_awarded: boolean;
+          active_bonus_awarded_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          referrer_id: string;
+          referred_id: string;
+          referral_code: string;
+          referrer_signup_points?: number;
+          referred_signup_points?: number;
+          active_bonus_points?: number;
+          active_bonus_awarded?: boolean;
+          active_bonus_awarded_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          referrer_id?: string;
+          referred_id?: string;
+          referral_code?: string;
+          referrer_signup_points?: number;
+          referred_signup_points?: number;
+          active_bonus_points?: number;
+          active_bonus_awarded?: boolean;
+          active_bonus_awarded_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      in_app_notifications: {
+        Row: {
+          id: string;
+          user_id: string;
+          type: string;
+          title: string;
+          body: string;
+          action_url: string | null;
+          metadata: Json | null;
+          is_read: boolean;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          type?: string;
+          title: string;
+          body: string;
+          action_url?: string | null;
+          metadata?: Json | null;
+          is_read?: boolean;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          type?: string;
+          title?: string;
+          body?: string;
+          action_url?: string | null;
+          metadata?: Json | null;
+          is_read?: boolean;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      reward_economy_settings: {
+        Row: {
+          id: number;
+          monthly_budget_vnd: number;
+          emergency_pause_cash_prizes: boolean;
+          wheel_spin_cost: number;
+          wheel_max_daily_spins: number;
+          daily_checkin_points: number;
+          referral_signup_referrer_points: number;
+          referral_signup_referred_points: number;
+          referral_active_bonus_points: number;
+          weekly_share_points: number;
+          updated_at: string;
+        };
+        Insert: {
+          id?: number;
+          monthly_budget_vnd?: number;
+          emergency_pause_cash_prizes?: boolean;
+          wheel_spin_cost?: number;
+          wheel_max_daily_spins?: number;
+          daily_checkin_points?: number;
+          referral_signup_referrer_points?: number;
+          referral_signup_referred_points?: number;
+          referral_active_bonus_points?: number;
+          weekly_share_points?: number;
+          updated_at?: string;
+        };
+        Update: {
+          id?: number;
+          monthly_budget_vnd?: number;
+          emergency_pause_cash_prizes?: boolean;
+          wheel_spin_cost?: number;
+          wheel_max_daily_spins?: number;
+          daily_checkin_points?: number;
+          referral_signup_referrer_points?: number;
+          referral_signup_referred_points?: number;
+          referral_active_bonus_points?: number;
+          weekly_share_points?: number;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      admin_point_adjustments: {
+        Row: {
+          id: string;
+          user_id: string;
+          admin_email: string;
+          delta_points: number;
+          balance_before: number;
+          balance_after: number;
+          reason: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          admin_email: string;
+          delta_points: number;
+          balance_before: number;
+          balance_after: number;
+          reason: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          admin_email?: string;
+          delta_points?: number;
+          balance_before?: number;
+          balance_after?: number;
+          reason?: string;
+          created_at?: string;
         };
         Relationships: [];
       };

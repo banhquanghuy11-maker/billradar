@@ -1,5 +1,6 @@
-import type { GroupRole } from "@/types/database";
+import type { GroupMode, GroupRole } from "@/types/database";
 import { isReminderHourMatch } from "@/src/lib/billing-date";
+import type { SimplifiedTransfer } from "@/src/lib/group-split-engine";
 
 /**
  * Bảng chữ cái sinh mã mời 6 ký tự — loại bỏ hoàn toàn các ký tự dễ nhầm lẫn: 0, O, 1, I.
@@ -125,6 +126,9 @@ export interface GroupMemberDTO {
   joined_at: string;
   is_me: boolean;
   is_pro?: boolean;
+  bank_bin?: string | null;
+  bank_account_no?: string | null;
+  bank_account_name?: string | null;
 }
 
 export interface GroupDTO {
@@ -134,12 +138,68 @@ export interface GroupDTO {
   icon: string;
   invite_code: string;
   created_by: string;
+  group_mode: GroupMode;
+  fund_balance: number;
+  low_fund_threshold: number;
   my_role: GroupRole;
   member_count: number;
   max_members: number;
   members: GroupMemberDTO[];
+  /** Số dư ròng của bạn trong nhóm Chia tiền (+ dư / - nợ) */
+  my_net_balance?: number;
+  /** Số yêu cầu xác nhận đã chuyển đang chờ bạn duyệt */
+  pending_incoming_settlements_count?: number;
   created_at: string;
   updated_at: string;
+}
+
+export interface GroupExpenseSplitDTO {
+  id: string;
+  expense_id: string;
+  user_id: string;
+  share_amount: number;
+  is_settled: boolean;
+}
+
+export interface GroupExpenseDTO {
+  id: string;
+  group_id: string;
+  paid_by: string;
+  entry_type: "split_bill" | "fund_deposit" | "fund_spend";
+  title: string;
+  category: string;
+  total_amount: number;
+  split_method: "equal" | "custom";
+  note: string | null;
+  expense_date: string;
+  created_at: string;
+  splits: GroupExpenseSplitDTO[];
+}
+
+export interface GroupSettlementDTO {
+  id: string;
+  group_id: string;
+  from_user_id: string;
+  to_user_id: string;
+  amount: number;
+  status: "pending" | "confirmed" | "rejected";
+  note: string | null;
+  confirmed_at: string | null;
+  created_at: string;
+}
+
+export interface GroupDetailPayload {
+  group: GroupDTO;
+  expenses: GroupExpenseDTO[];
+  simplifiedDebts: {
+    balances: Record<string, number>;
+    transfers: SimplifiedTransfer[];
+  };
+  settlements: GroupSettlementDTO[];
+}
+
+export function normalizeGroupMode(raw: string | null | undefined): GroupMode {
+  return raw === "fund" ? "fund" : "split";
 }
 
 export interface GroupPreviewDTO {

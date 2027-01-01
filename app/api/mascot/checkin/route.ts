@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getUserMascotState, grantCoinsToUser } from "@/lib/coins/server";
 import { grantMonthlyProFreezesIfEligible } from "@/lib/pro/monthly-freezes";
+import { getRewardEconomySettings } from "@/lib/rewards/economy-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,8 +25,15 @@ export async function POST() {
     }
 
     const admin = createAdminClient();
+    const economySettings = await getRewardEconomySettings(admin);
     const [coinReward, monthlyFreezeGrant] = await Promise.all([
-      grantCoinsToUser(admin, user.id, "daily_checkin", user.email),
+      grantCoinsToUser(
+        admin,
+        user.id,
+        "daily_checkin",
+        user.email,
+        economySettings.daily_checkin_points
+      ),
       grantMonthlyProFreezesIfEligible(admin, user.id, user.email),
     ]);
     const state = await getUserMascotState(admin, user.id, user.email);

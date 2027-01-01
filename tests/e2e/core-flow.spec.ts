@@ -37,7 +37,7 @@ test.describe("TingVí Core Flow E2E", () => {
     ).toBeVisible();
   });
 
-  test("thêm gói Trial còn 2 ngày -> hiện ở nhóm Khẩn cấp trên Radar -> đánh dấu Đã hủy -> biến mất khỏi danh sách Active", async ({
+  test("thêm gói Dùng thử còn 2 ngày -> hiện trên tab Hóa đơn -> đánh dấu Đã hủy -> biến mất khỏi danh sách Active", async ({
     page,
   }) => {
     const email = process.env.E2E_TEST_EMAIL;
@@ -58,79 +58,68 @@ test.describe("TingVí Core Flow E2E", () => {
     await page.getByRole("button", { name: "Đăng nhập" }).click();
     await expect(page).toHaveURL(/\/$/);
 
-    // Đóng Onboarding Wizard nếu lần đầu mở trình duyệt sạch
+    // Đóng Onboarding 3 chạm nếu lần đầu mở trình duyệt sạch
     const skipOnboarding = page.getByRole("button", { name: "Bỏ qua" });
     if (await skipOnboarding.isVisible({ timeout: 3000 }).catch(() => false)) {
       await skipOnboarding.click();
     }
 
-    await expect(page.getByRole("heading", { name: "Radar" })).toBeVisible();
+    // 2. Chuyển sang tab "Hóa đơn" trên Trang chủ và bấm "+ Hóa đơn"
+    const billsTab = page.getByRole("tab", { name: /Hóa đơn/i });
+    await expect(billsTab).toBeVisible();
+    await billsTab.click();
 
-    // 2. Mở modal thêm nhanh 5 giây và tạo gói Trial còn 2 ngày
-    await page
-      .getByRole("button", { name: /Thêm nhanh|Thêm/i })
-      .first()
-      .click();
+    await page.getByRole("button", { name: "Hóa đơn" }).click();
 
     await expect(
-      page.getByRole("heading", { name: /Thêm khoản chi/i })
+      page.getByRole("heading", { name: "Thêm hóa đơn định kỳ" })
     ).toBeVisible();
 
     await page.locator("#item-name").fill(uniqueTrialName);
     await page.locator("#item-amount").fill("500000");
-    await page.getByRole("button", { name: "Dùng thử", exact: true }).click();
     await page.locator("#item-due-date").fill(dueInTwoDays);
 
-    // Mở mục Tùy chọn nâng cao để nhập nguồn tiền & link hủy
-    await page.getByRole("button", { name: /Tùy chọn nâng cao/i }).click();
+    // Mở mục Tùy chọn thêm để chọn loại Dùng thử & nhập link hủy
+    await page.getByRole("button", { name: /Tùy chọn thêm/i }).click();
+    await page.getByRole("button", { name: "Dùng thử", exact: true }).click();
     await page.locator("#item-category").fill("Học tập & Công việc");
-    await page.locator("#item-payment-source").fill("Visa MB");
     await page.locator("#item-cancel-url").fill("https://cursor.com/settings");
 
-    await page.getByRole("button", { name: "Thêm khoản chi" }).click();
+    await page.getByRole("button", { name: "Lưu hóa đơn" }).click();
 
-    // 3. Xác nhận gói Trial xuất hiện ở nhóm Khẩn cấp (0..2 ngày) trên Radar
-    const urgentGroup = page.getByTestId("radar-urgent-group");
-    await expect(urgentGroup).toBeVisible();
-
-    const trialCard = urgentGroup
+    // 3. Xác nhận gói Dùng thử xuất hiện trong danh sách Hóa đơn sắp tới
+    const trialCard = page
       .locator('[data-slot="card"]')
       .filter({ hasText: uniqueTrialName });
 
     await expect(trialCard).toBeVisible();
-    await expect(trialCard.getByText("Trial", { exact: true })).toBeVisible();
+    await expect(trialCard.getByText("Dùng thử")).toBeVisible();
     await expect(trialCard.getByText("Còn 2 ngày")).toBeVisible();
     await expect(
-      trialCard.getByRole("link", { name: /Hủy gói/i })
+      trialCard.getByRole("link", { name: /Hủy/i })
     ).toBeVisible();
 
-    // 4. Mở menu `...` của thẻ Trial và chọn Đánh dấu đã hủy
-    await trialCard
-      .getByRole("button", { name: "Tùy chọn khoản chi" })
-      .click();
-    await page.getByRole("menuitem", { name: "Đánh dấu đã hủy" }).click();
+    // 4. Chạm thẻ mở chi tiết và chọn Đánh dấu đã hủy
+    await trialCard.getByText(uniqueTrialName).click();
+    await page.getByRole("button", { name: "Đánh dấu đã hủy" }).click();
 
-    // 5. Xác nhận gói Trial biến mất khỏi Radar
+    // 5. Xác nhận gói Dùng thử biến mất khỏi danh sách Active
     await expect(page.getByText(uniqueTrialName)).toHaveCount(0);
 
-    // 6. Kiểm tra trên trang /items (bộ lọc mặc định "Hoạt động") cũng không còn xuất hiện
-    await page.goto("/items");
-    await expect(page.getByRole("heading", { name: "Khoản chi" })).toBeVisible();
-    await expect(page.getByText(uniqueTrialName)).toHaveCount(0);
-
-    // 7. Chuyển bộ lọc sang "Tất cả" để xác nhận trạng thái Đã hủy và dọn dẹp dữ liệu test
-    await page.getByRole("button", { name: "Tất cả" }).last().click();
-    const cancelledCard = page
-      .locator('[data-slot="card"]')
-      .filter({ hasText: uniqueTrialName });
-    await expect(cancelledCard).toBeVisible();
-    await expect(cancelledCard.getByText("Đã hủy")).toBeVisible();
-
-    page.once("dialog", (dialog) => dialog.accept());
-    await cancelledCard
-      .getByRole("button", { name: "Tùy chọn khoản chi" })
-      .click();
-    await page.getByRole("menuitem", { name: "Xóa khoản chi" }).click();
-    await expect(page.getByText(uniqueTrialName)).toHaveCount(0);
+    // 6. Dọn dẹp bản ghi đã hủy qua API
+    const cancelledRes = await page.request.get("/api/items?status=cancelled");
+    if (cancelledRes.ok()) {
+      const json = (await cancelledRes.json()) as {
+        items?: Array<{ id: string; name: string }>;
+      };
+      const created = (json.items ?? []).find(
+        (i) => i.name === uniqueTrialName
+      );
+      expect(created).toBeDefined();
+      if (created) {
+        const delRes = await page.request.delete(`/api/items/${created.id}`);
+        expect(delRes.ok()).toBe(true);
+      }
+    }
   });
 });

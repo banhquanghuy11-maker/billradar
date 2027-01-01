@@ -368,7 +368,7 @@ export function LoginForm() {
                     Quà mời bạn bè ({activeRefCode})
                   </AlertTitle>
                   <AlertDescription className="text-xs font-bold">
-                    Đăng nhập để cả hai cùng nhận +50 Xu mua đồ cho Bé Ví nhé!
+                    Đăng nhập để nhận +20 Điểm Ting quà chào mừng và thưởng điểm cho người mời nhé!
                   </AlertDescription>
                 </Alert>
               )}

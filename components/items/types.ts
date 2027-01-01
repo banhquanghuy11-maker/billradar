@@ -24,6 +24,7 @@ export interface RecurringItemDTO {
   notes: string | null;
   sinking_saved_amount: number;
   default_wallet_id?: string | null;
+  last_paid_amount?: number | null;
   group_id: string | null;
   group_name: string | null;
   group_icon: string | null;

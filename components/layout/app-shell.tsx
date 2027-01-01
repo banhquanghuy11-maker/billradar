@@ -21,15 +21,21 @@ import {
 } from "lucide-react";
 import { cn } from "cn";
 import { createClient } from "@/lib/supabase/client";
+import { invalidateClientCache } from "@/src/lib/client-cache";
 import { formatProExpiryDateVn } from "@/src/lib/subscription";
 import { SparkleBurstOverlay } from "@/components/brand/sparkle-burst";
 import { TingViLogo, TingViMascot } from "@/components/brand/tingvi-mascot";
 import { FeedbackDialog } from "@/components/feedback/feedback-dialog";
+import { SaveGoalNudgeBar } from "@/components/home/save-goal-nudge-bar";
 import {
   HelpCenterDialog,
   type HelpCenterTab,
 } from "@/components/help/help-center-dialog";
 import { ItemFormDialog } from "@/components/items/item-form-dialog";
+import {
+  UserPrefsProvider,
+  type UserPrefsState,
+} from "@/components/layout/user-prefs-context";
 import {
   OnboardingWizard,
 } from "@/components/onboarding/onboarding-wizard";
@@ -45,7 +51,8 @@ import {
   MascotProvider,
   useMascot,
 } from "@/components/mascot/mascot-context";
-import { MascotWardrobeDialog } from "@/components/mascot/mascot-wardrobe-dialog";
+import { RewardShopDialog } from "@/components/rewards/reward-shop-dialog";
+import { ProTourProvider } from "@/components/tour/pro-tour-context";
 import { QuickAddSheet } from "@/components/transactions/quick-add-sheet";
 import type { MascotEquipped } from "@/src/lib/mascot-items";
 import type { TransactionDTO } from "@/src/lib/wallets";
@@ -56,13 +63,24 @@ interface NavItem {
   icon: React.ComponentType<{ className?: string }>;
 }
 
-// 5 mục điều hướng siêu gọn (1-2 từ, không rớt dòng ở 360px)
-const NAV_ITEMS: NavItem[] = [
+// Desktop sidebar nav (5 mục)
+const DESKTOP_NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Trang chủ", icon: Home },
   { href: "/wallets", label: "Ví", icon: Wallet },
   { href: "/groups", label: "Nhóm", icon: Users },
   { href: "/calendar", label: "Lịch", icon: CalendarDays },
   { href: "/settings", label: "Cài đặt", icon: Settings },
+];
+
+// Mobile Bottom Nav: 4 tab 2 bên + nút [+] tròn nổi ở chính giữa
+const MOBILE_LEFT_TABS: NavItem[] = [
+  { href: "/", label: "Trang chủ", icon: Home },
+  { href: "/wallets", label: "Ví", icon: Wallet },
+];
+
+const MOBILE_RIGHT_TABS: NavItem[] = [
+  { href: "/groups", label: "Nhóm", icon: Users },
+  { href: "/profile", label: "Cá nhân", icon: UserCircle2 },
 ];
 
 function getShortGreetingName(
@@ -92,11 +110,15 @@ interface AppShellProps {
     proExpiresAt?: string | null;
     tingCoins?: number;
     streakFreezes?: number;
+    excelExportCredits?: number;
     mascotAffection?: number;
+    mascotXp?: number;
+    mascotStage?: number;
     equipped?: MascotEquipped;
     mascotInventory?: string[];
     soundEnabled?: boolean;
     onboardingCompleted?: boolean;
+    prefs?: Partial<UserPrefsState>;
   };
   children: React.ReactNode;
 }
@@ -109,19 +131,24 @@ export function AppShell({ user, children }: AppShellProps) {
       initialPlan={user?.plan ?? (user?.isPro ? "pro" : "free")}
       initialProExpiresAt={user?.proExpiresAt ?? null}
     >
-      <MascotProvider
-        userId={user?.id ?? ""}
-        initialCoins={user?.tingCoins ?? 50}
-        initialStreakFreezes={user?.streakFreezes ?? 1}
-        initialAffection={user?.mascotAffection ?? 10}
-        initialEquipped={user?.equipped}
-        initialInventory={user?.mascotInventory ?? []}
-        initialSoundEnabled={user?.soundEnabled ?? true}
-      >
-        <PrivacyProvider userId={user?.id ?? ""}>
-          <AppShellInner user={user}>{children}</AppShellInner>
-        </PrivacyProvider>
-      </MascotProvider>
+      <UserPrefsProvider initialPrefs={user?.prefs}>
+        <MascotProvider
+          userId={user?.id ?? ""}
+          initialCoins={user?.tingCoins ?? 50}
+          initialStreakFreezes={user?.streakFreezes ?? 1}
+          initialExcelExportCredits={user?.excelExportCredits ?? 0}
+          initialAffection={user?.mascotAffection ?? 10}
+          initialMascotXp={user?.mascotXp ?? 0}
+          initialMascotStage={user?.mascotStage}
+          initialEquipped={user?.equipped}
+          initialInventory={user?.mascotInventory ?? []}
+          initialSoundEnabled={user?.soundEnabled ?? true}
+        >
+          <PrivacyProvider userId={user?.id ?? ""}>
+            <AppShellInner user={user}>{children}</AppShellInner>
+          </PrivacyProvider>
+        </MascotProvider>
+      </UserPrefsProvider>
     </ProProvider>
   );
 }
@@ -130,7 +157,8 @@ function AppShellInner({ user, children }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { isPro, isAdmin: proIsAdmin, proExpiresAt } = usePro();
-  const { tingCoins, openWardrobe } = useMascot();
+  const { tingCoins, openRewardShop, openLuckyWheel, openDirectRewards } =
+    useMascot();
 
   const [signingOut, setSigningOut] = React.useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = React.useState(false);
@@ -144,6 +172,88 @@ function AppShellInner({ user, children }: AppShellProps) {
   const [editingTx, setEditingTx] = React.useState<TransactionDTO | null>(null);
   const [quickAddDate, setQuickAddDate] = React.useState<string | null>(null);
   const [recurringModalOpen, setRecurringModalOpen] = React.useState(false);
+  const [globalToast, setGlobalToast] = React.useState<string | null>(null);
+  const toastTimerRef = React.useRef<number | null>(null);
+
+  // Prefetch các tab chính để chuyển tab tức thì trên Mobile
+  React.useEffect(() => {
+    const routes = ["/", "/wallets", "/groups", "/profile", "/calendar", "/settings"];
+    for (const r of routes) {
+      try {
+        router.prefetch(r);
+      } catch {
+        // Bỏ qua
+      }
+    }
+  }, [router]);
+
+  // Xóa cache client mỗi khi dữ liệu thay đổi để chuyển tab không bị giữ số cũ
+  React.useEffect(() => {
+    const clearCache = () => invalidateClientCache("tingvi:");
+    const events = [
+      "tingvi:tx-changed",
+      "tingvi:tx-confirmed",
+      "tingvi:tx-rollback",
+      "tingvi:recurring-changed",
+      "tingvi:data-updated",
+      "tingvi:prefs-updated",
+      "tingvi:profile-updated",
+    ];
+    for (const evt of events) {
+      window.addEventListener(evt, clearCache);
+    }
+    return () => {
+      for (const evt of events) {
+        window.removeEventListener(evt, clearCache);
+      }
+    };
+  }, []);
+
+  // Mở thẳng Vòng quay / Đổi thẳng khi đi từ thông báo Push / Chuông (?open=wheel hoặc ?shop=wheel|direct)
+  React.useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const openParam = params.get("open");
+      const shopParam = params.get("shop");
+      if (openParam === "wheel" || shopParam === "wheel") {
+        openLuckyWheel();
+        params.delete("open");
+        params.delete("shop");
+        const nextUrl = params.toString()
+          ? `${window.location.pathname}?${params.toString()}`
+          : window.location.pathname;
+        window.history.replaceState({}, "", nextUrl);
+      } else if (shopParam === "direct") {
+        openDirectRewards();
+        params.delete("shop");
+        const nextUrl = params.toString()
+          ? `${window.location.pathname}?${params.toString()}`
+          : window.location.pathname;
+        window.history.replaceState({}, "", nextUrl);
+      }
+    } catch {
+      // Bỏ qua
+    }
+  }, [pathname, openLuckyWheel, openDirectRewards]);
+
+  // Toast toàn app cho chốt hóa đơn biến động, trích ống heo 1 chạm...
+  React.useEffect(() => {
+    const handleToast = (event: Event) => {
+      const custom = event as CustomEvent<{ text?: string }>;
+      const text = custom.detail?.text?.trim();
+      if (!text) return;
+      setGlobalToast(text);
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = window.setTimeout(() => {
+        setGlobalToast(null);
+      }, 3600);
+    };
+    window.addEventListener("tingvi:toast", handleToast);
+    return () => {
+      window.removeEventListener("tingvi:toast", handleToast);
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   const [liveFullName, setLiveFullName] = React.useState<string | null>(
     user?.fullName ?? null
@@ -291,6 +401,7 @@ function AppShellInner({ user, children }: AppShellProps) {
     setAccountMenuOpen(false);
     setSigningOut(true);
     try {
+      invalidateClientCache("tingvi:");
       const supabase = createClient();
       await supabase.auth.signOut();
       router.push("/login");
@@ -413,16 +524,16 @@ function AppShellInner({ user, children }: AppShellProps) {
             role="menuitem"
             onClick={() => {
               setAccountMenuOpen(false);
-              openWardrobe();
+              openRewardShop();
             }}
             className="flex min-h-10 w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-sm font-bold text-foreground transition-colors hover:bg-muted active:scale-[0.98] cursor-pointer"
           >
             <span className="flex items-center gap-2.5">
-              <Shirt className="size-4 shrink-0 text-rose-500" />
-              <span>Tủ đồ Bé Ví</span>
+              <Shirt className="size-4 shrink-0 text-amber-500" />
+              <span>Cửa hàng Điểm Ting</span>
             </span>
             <span className="rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-black text-amber-900 tabular-nums dark:bg-amber-950/70 dark:text-amber-200">
-              🪙 {tingCoins}
+              ✨ {tingCoins}
             </span>
           </button>
 
@@ -496,6 +607,7 @@ function AppShellInner({ user, children }: AppShellProps) {
   );
 
   return (
+    <ProTourProvider userId={safeUserId} isOnboardingOpen={onboardingOpen}>
     <div className="min-h-[100dvh] w-full max-w-full overflow-x-hidden bg-background md:flex">
       {/* Desktop Sidebar (đúng 4 mục) */}
       <aside className="hidden md:flex md:w-64 md:shrink-0 md:flex-col md:border-r-2 md:bg-sidebar md:sticky md:top-0 md:h-[100dvh]">
@@ -518,13 +630,14 @@ function AppShellInner({ user, children }: AppShellProps) {
             <span>Ghi nhanh 3 giây</span>
           </button>
 
-          {NAV_ITEMS.map((item) => {
+          {DESKTOP_NAV_ITEMS.map((item) => {
             const active = isActive(item.href);
             const Icon = item.icon;
             return (
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch
                 className={cn(
                   "flex items-center gap-3 rounded-2xl border-2 px-3.5 py-2.5 text-sm font-extrabold transition-all active:scale-[0.98]",
                   active
@@ -599,39 +712,27 @@ function AppShellInner({ user, children }: AppShellProps) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-3.5 py-4 pb-[calc(8.75rem+env(safe-area-inset-bottom,0px))] sm:px-4 sm:py-5 md:px-8 md:py-6 md:pb-8">
+        <main className="mx-auto w-full max-w-5xl flex-1 px-3.5 py-3.5 pb-[calc(6.75rem+env(safe-area-inset-bottom,0px))] sm:px-4 sm:py-5 md:px-8 md:py-6 md:pb-8">
           {/* Cảnh báo nếu mở từ trình duyệt nội bộ Zalo / Messenger / Facebook */}
           <InAppBrowserBanner />
           {children}
         </main>
       </div>
 
-      {/* Nút + nổi toàn app trên Mobile — mở nhanh Chi / Thu 3 giây */}
-      <button
-        type="button"
-        onClick={() => {
-          setEditingTx(null);
-          setQuickAddOpen(true);
-        }}
-        aria-label="Ghi chi tiêu hoặc thêm hóa đơn"
-        className="fixed right-4 bottom-[calc(5.15rem+env(safe-area-inset-bottom,0px))] z-40 flex h-[54px] w-[54px] items-center justify-center rounded-2xl border-2 border-emerald-600 border-b-4 border-b-emerald-700 bg-emerald-500 text-white shadow-lg transition-all hover:bg-emerald-400 active:border-b-0 active:translate-y-[3px] md:hidden cursor-pointer"
-      >
-        <Plus className="size-6 stroke-[2.75]" />
-      </button>
-
-      {/* Mobile Bottom Navigation Bar — 5 tab siêu gọn, chữ 1-2 từ không rớt dòng trên 360px */}
+      {/* Thanh đáy Mobile: đúng 4 tab + 1 nút [+] tròn nổi ở chính giữa */}
       <nav
         aria-label="Thanh điều hướng di động"
         className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-border bg-[#FFFDF9]/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-md dark:bg-[#171C2A]/95 md:hidden"
       >
-        <div className="grid min-h-[64px] grid-cols-5 items-center px-1 py-1.5">
-          {NAV_ITEMS.map((item) => {
+        <div className="grid min-h-[64px] grid-cols-5 items-center px-1.5 py-1">
+          {MOBILE_LEFT_TABS.map((item) => {
             const active = isActive(item.href);
             const Icon = item.icon;
             return (
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch
                 className={cn(
                   "group flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 py-1 text-[10px] font-extrabold transition-all active:scale-90",
                   active
@@ -641,18 +742,60 @@ function AppShellInner({ user, children }: AppShellProps) {
               >
                 <span
                   className={cn(
-                    "flex h-8 w-11 items-center justify-center rounded-full transition-all duration-150 group-active:scale-90",
+                    "flex h-8 w-11 items-center justify-center rounded-full transition-all duration-150",
                     active
                       ? "bg-[#E8FBF3] border-2 border-emerald-200 shadow-xs dark:bg-emerald-950/75 dark:border-emerald-800"
                       : "bg-transparent"
                   )}
                 >
-                  <Icon
-                    className={cn(
-                      "size-4.5 transition-transform duration-150",
-                      active && "scale-105"
-                    )}
-                  />
+                  <Icon className={cn("size-4.5", active && "scale-105")} />
+                </span>
+                <span className="whitespace-nowrap leading-none">
+                  {item.label}
+                </span>
+              </Link>
+            );
+          })}
+
+          {/* Nút [+] tròn nổi ở chính giữa thanh đáy */}
+          <div className="flex items-center justify-center">
+            <button
+              type="button"
+              onClick={() => {
+                setEditingTx(null);
+                setQuickAddOpen(true);
+              }}
+              aria-label="Ghi nhanh 3 giây"
+              className="-mt-6 flex size-14 items-center justify-center rounded-full border-4 border-background bg-gradient-to-b from-emerald-400 to-emerald-600 text-white shadow-[0_6px_16px_rgba(16,185,129,0.42)] ring-2 ring-emerald-500/30 transition-all hover:brightness-105 active:scale-90 cursor-pointer"
+            >
+              <Plus className="size-7 stroke-[3]" />
+            </button>
+          </div>
+
+          {MOBILE_RIGHT_TABS.map((item) => {
+            const active = isActive(item.href);
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                prefetch
+                className={cn(
+                  "group flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 py-1 text-[10px] font-extrabold transition-all active:scale-90",
+                  active
+                    ? "text-emerald-700 dark:text-emerald-300"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <span
+                  className={cn(
+                    "flex h-8 w-11 items-center justify-center rounded-full transition-all duration-150",
+                    active
+                      ? "bg-[#E8FBF3] border-2 border-emerald-200 shadow-xs dark:bg-emerald-950/75 dark:border-emerald-800"
+                      : "bg-transparent"
+                  )}
+                >
+                  <Icon className={cn("size-4.5", active && "scale-105")} />
                 </span>
                 <span className="whitespace-nowrap leading-none">
                   {item.label}
@@ -662,6 +805,19 @@ function AppShellInner({ user, children }: AppShellProps) {
           })}
         </div>
       </nav>
+
+      {/* Thanh gợi ý 1 chạm trích 10%/20% bỏ vào Ống heo (khi financial_goal === save_goal) */}
+      <SaveGoalNudgeBar />
+
+      {/* Toast ngắn toàn app */}
+      {globalToast && (
+        <div
+          role="status"
+          className="fixed inset-x-3 top-[calc(4rem+env(safe-area-inset-top,0px))] z-[86] mx-auto max-w-sm rounded-2xl border-2 border-emerald-400 bg-[#1A202B] px-4 py-2.5 text-center text-xs font-black text-white shadow-xl animate-in fade-in-0 slide-in-from-top-2 duration-150"
+        >
+          {globalToast}
+        </div>
+      )}
 
       {/* Bottom Sheet Ghi chi tiêu / thu nhập 3 giây dùng chung toàn app */}
       <QuickAddSheet
@@ -688,8 +844,8 @@ function AppShellInner({ user, children }: AppShellProps) {
         }}
       />
 
-      {/* Tủ đồ & Cửa hàng phụ kiện Bé Ví + Nhiệm vụ hôm nay */}
-      <MascotWardrobeDialog />
+      {/* Cửa hàng Điểm Ting (Đổi quyền lợi Pro + Phụ kiện Bé Ví) & Nhiệm vụ hôm nay */}
+      <RewardShopDialog />
       <DailyQuestsDialog />
 
       {/* Hiệu ứng lấp lánh / confetti pastel nhẹ khi bấm Đã đóng hoặc Lưu */}
@@ -725,5 +881,6 @@ function AppShellInner({ user, children }: AppShellProps) {
         />
       )}
     </div>
+    </ProTourProvider>
   );
 }

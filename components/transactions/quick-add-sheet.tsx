@@ -16,6 +16,7 @@ import {
 import { cn } from "cn";
 import { useVoiceInput } from "@/src/hooks/use-voice-input";
 import { formatVND } from "@/src/lib/billing-date";
+import { getPersonaConfig } from "@/src/lib/persona-config";
 import { parseQuickTransaction } from "@/src/lib/tx-quick-parse";
 import {
   EXPENSE_CATEGORIES,
@@ -26,6 +27,7 @@ import {
 } from "@/src/lib/wallets";
 import type { TransactionType } from "@/types/database";
 import { triggerSparkleBurst } from "@/components/brand/sparkle-burst";
+import { useUserPrefs } from "@/components/layout/user-prefs-context";
 import { notifyCoinReward } from "@/components/mascot/mascot-context";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -37,6 +39,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { MoneyInput } from "@/components/ui/money-input";
+import { SmartInputPanel } from "./smart-input-panel";
 
 const QUICK_AMOUNT_PICKS = [
   { value: 20_000, label: "20k" },
@@ -71,6 +74,14 @@ export function QuickAddSheet({
   onSwitchToRecurring,
   onSaved,
 }: QuickAddSheetProps) {
+  const { userPersona, financialGoal } = useUserPrefs();
+  const personaIncomeSources = React.useMemo(
+    () => getPersonaConfig(userPersona).incomeSources,
+    [userPersona]
+  );
+  const [selectedIncomeSourceId, setSelectedIncomeSourceId] = React.useState<
+    string | null
+  >(null);
   const [wallets, setWallets] = React.useState<WalletDTO[]>(
     externalWallets ?? []
   );
@@ -81,6 +92,7 @@ export function QuickAddSheet({
   const [note, setNote] = React.useState("");
   const [walletId, setWalletId] = React.useState<string>("");
   const [dateInput, setDateInput] = React.useState<string>("");
+  const [inputMode, setInputMode] = React.useState<"smart" | "manual">("smart");
   const [saving, setSaving] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
 
@@ -146,6 +158,7 @@ export function QuickAddSheet({
     manualCategoryRef.current = Boolean(editingTx);
 
     if (editingTx) {
+      setInputMode("manual");
       setQuickInput("");
       setTxType(editingTx.type);
       setAmountInput(String(editingTx.amount));
@@ -169,6 +182,7 @@ export function QuickAddSheet({
       setAmountInput("");
       setCategory("food");
       setNote("");
+      setSelectedIncomeSourceId(null);
       setDateInput(initialDate || "");
       setWalletId((prev) => {
         if (prev) return prev;
@@ -382,6 +396,17 @@ export function QuickAddSheet({
         detail: { tx: optimisticTx },
       })
     );
+    if (txType === "income" && financialGoal === "save_goal" && amount >= 10_000) {
+      window.dispatchEvent(
+        new CustomEvent("tingvi:income-saved", {
+          detail: {
+            amount,
+            walletId: selectedWallet?.id ?? null,
+            note: note.trim(),
+          },
+        })
+      );
+    }
 
     // Gửi lưu thật ở nền
     try {
@@ -457,38 +482,73 @@ export function QuickAddSheet({
             </DialogTitle>
           </DialogHeader>
 
-          {!editingTx && onSwitchToRecurring && (
-            <div
-              role="tablist"
-              aria-label="Chọn loại ghi chép"
-              className="grid grid-cols-2 gap-1.5 rounded-2xl border-2 border-border bg-muted/50 p-1"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected="true"
-                className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border-2 border-emerald-600 border-b-3 border-b-emerald-700 bg-emerald-500 px-2 text-xs font-black text-white cursor-pointer"
+          {!editingTx && (
+            <div className="flex items-center justify-between gap-2">
+              <div
+                role="tablist"
+                aria-label="Chế độ nhập nhanh"
+                className="grid flex-1 grid-cols-2 gap-1 rounded-2xl border-2 border-border bg-muted/50 p-1"
               >
-                <Zap className="size-3.5" />
-                <span>Chi / Thu</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected="false"
-                onClick={() => {
-                  onOpenChange(false);
-                  onSwitchToRecurring();
-                }}
-                className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-extrabold text-muted-foreground hover:text-foreground cursor-pointer"
-              >
-                <CalendarClock className="size-3.5" />
-                <span>Hóa đơn định kỳ</span>
-              </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={inputMode === "smart"}
+                  onClick={() => setInputMode("smart")}
+                  className={cn(
+                    "inline-flex min-h-8 items-center justify-center gap-1 rounded-xl px-2 text-xs font-black transition-all cursor-pointer",
+                    inputMode === "smart"
+                      ? "bg-emerald-500 text-white shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <Sparkles className="size-3.5" />
+                  <span>Ghi 1 dòng</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={inputMode === "manual"}
+                  onClick={() => setInputMode("manual")}
+                  className={cn(
+                    "inline-flex min-h-8 items-center justify-center gap-1 rounded-xl px-2 text-xs font-black transition-all cursor-pointer",
+                    inputMode === "manual"
+                      ? "bg-card text-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  <Zap className="size-3.5" />
+                  <span>Thủ công</span>
+                </button>
+              </div>
+
+              {onSwitchToRecurring && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenChange(false);
+                    onSwitchToRecurring();
+                  }}
+                  className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-2xl border-2 border-border bg-card px-2.5 text-[11px] font-black text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  <CalendarClock className="size-3.5 text-emerald-600" />
+                  <span>Định kỳ</span>
+                </button>
+              )}
             </div>
           )}
         </div>
 
+        {!editingTx && inputMode === "smart" ? (
+          <SmartInputPanel
+            open={open}
+            wallets={wallets}
+            walletId={walletId}
+            onSelectWallet={setWalletId}
+            occurredAtIso={resolveOccurredAtIso()}
+            onCloseSheet={() => onOpenChange(false)}
+            onError={setErrorMessage}
+          />
+        ) : (
         <form
           onSubmit={handleSubmit}
           className="flex min-h-0 flex-1 flex-col overflow-hidden"
@@ -633,38 +693,102 @@ export function QuickAddSheet({
               })}
             </div>
 
-            {/* Dải chip danh mục tròn dễ thương */}
-            <div className="space-y-1.5">
-              <p className="text-[11px] font-black uppercase tracking-wider text-muted-foreground">
-                Danh mục
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {categories.map((cat) => {
-                  const active = category === cat.id;
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => {
-                        manualCategoryRef.current = true;
-                        setCategory(cat.id);
-                      }}
-                      className={cn(
-                        "inline-flex min-h-9 items-center gap-1 rounded-full border-2 px-3 py-1 text-xs font-extrabold transition-all active:scale-95 cursor-pointer",
-                        active
-                          ? txType === "income"
-                            ? "border-emerald-500 bg-[#E8FBF3] text-emerald-800 dark:border-emerald-500 dark:bg-emerald-950/70 dark:text-emerald-200"
-                            : "border-rose-400 bg-[#FFE4EC] text-rose-800 dark:border-rose-500 dark:bg-rose-950/70 dark:text-rose-200"
-                          : "border-border bg-card text-foreground hover:bg-muted/50"
-                      )}
-                    >
-                      <span>{cat.emoji}</span>
-                      <span>{cat.label}</span>
-                    </button>
-                  );
-                })}
+            {/* Dải chip nguồn thu theo đối tượng (khi chọn Thu) hoặc danh mục chi */}
+            {txType === "income" ? (
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-black uppercase tracking-wider text-muted-foreground">
+                  Nguồn thu gợi ý
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {personaIncomeSources.map((src) => {
+                    const active =
+                      selectedIncomeSourceId === src.id ||
+                      note.trim().toLowerCase() === src.label.toLowerCase();
+                    return (
+                      <button
+                        key={src.id}
+                        type="button"
+                        onClick={() => {
+                          manualCategoryRef.current = true;
+                          setSelectedIncomeSourceId(src.id);
+                          setCategory(src.txCategory);
+                          setNote(src.label);
+                        }}
+                        className={cn(
+                          "inline-flex min-h-9 items-center gap-1.5 rounded-full border-2 border-b-3 px-3 py-1 text-xs font-extrabold transition-all active:border-b-0 active:translate-y-0.5 cursor-pointer",
+                          active
+                            ? "border-emerald-600 border-b-emerald-700 bg-emerald-500 text-white"
+                            : "border-emerald-200 border-b-emerald-300 bg-[#E8FBF3] text-emerald-900 dark:border-emerald-800 dark:border-b-emerald-950 dark:bg-emerald-950/60 dark:text-emerald-200"
+                        )}
+                      >
+                        <span>{src.emoji}</span>
+                        <span>{src.label}</span>
+                      </button>
+                    );
+                  })}
+                  {INCOME_CATEGORIES.filter((c) => c.id === "other_income").map(
+                    (cat) => {
+                      const active =
+                        selectedIncomeSourceId === null &&
+                        category === cat.id &&
+                        !personaIncomeSources.some(
+                          (s) => s.label.toLowerCase() === note.trim().toLowerCase()
+                        );
+                      return (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => {
+                            manualCategoryRef.current = true;
+                            setSelectedIncomeSourceId(null);
+                            setCategory(cat.id);
+                          }}
+                          className={cn(
+                            "inline-flex min-h-9 items-center gap-1 rounded-full border-2 px-3 py-1 text-xs font-extrabold transition-all active:scale-95 cursor-pointer",
+                            active
+                              ? "border-emerald-500 bg-[#E8FBF3] text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-200"
+                              : "border-border bg-card text-foreground hover:bg-muted/50"
+                          )}
+                        >
+                          <span>{cat.emoji}</span>
+                          <span>{cat.label}</span>
+                        </button>
+                      );
+                    }
+                  )}
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-black uppercase tracking-wider text-muted-foreground">
+                  Danh mục
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {categories.map((cat) => {
+                    const active = category === cat.id;
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => {
+                          manualCategoryRef.current = true;
+                          setCategory(cat.id);
+                        }}
+                        className={cn(
+                          "inline-flex min-h-9 items-center gap-1 rounded-full border-2 px-3 py-1 text-xs font-extrabold transition-all active:scale-95 cursor-pointer",
+                          active
+                            ? "border-rose-400 bg-[#FFE4EC] text-rose-800 dark:border-rose-500 dark:bg-rose-950/70 dark:text-rose-200"
+                            : "border-border bg-card text-foreground hover:bg-muted/50"
+                        )}
+                      >
+                        <span>{cat.emoji}</span>
+                        <span>{cat.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Dải chọn Ví 1 chạm */}
             {wallets.length > 0 && (
@@ -761,6 +885,7 @@ export function QuickAddSheet({
             </Button>
           </div>
         </form>
+        )}
       </DialogContent>
     </Dialog>
   );

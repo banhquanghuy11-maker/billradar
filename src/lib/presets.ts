@@ -25,7 +25,7 @@ export const STUDENT_PRESETS: StudentPreset[] = [
     category: "Nhà ở",
     item_type: "fixed_bill",
     billing_cycle: "monthly",
-    is_variable_amount: false,
+    is_variable_amount: true,
     split_count: 1,
     suggested_amount: 3000000,
     payment_source: "Chuyển khoản",

@@ -7,12 +7,64 @@ import {
   dissolveGroupSafely,
   formatGroupDbError,
   generateUniqueInviteCode,
+  loadGroupDetailPayload,
 } from "@/lib/groups/server";
 import { GROUP_ICON_KEYS } from "@/src/lib/groups";
 import { uuidSchema } from "@/src/lib/validators";
+import type { Database } from "@/types/database";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+export async function GET(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id: groupId } = await context.params;
+    if (!uuidSchema.safeParse(groupId).success) {
+      return NextResponse.json(
+        { error: "ID nhóm không hợp lệ." },
+        { status: 400 }
+      );
+    }
+
+    const supabase = await createClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return NextResponse.json(
+        { error: "Vui lòng đăng nhập." },
+        { status: 401 }
+      );
+    }
+
+    const admin = createAdminClient();
+    const detail = await loadGroupDetailPayload(admin, groupId, user.id);
+    if (!detail) {
+      return NextResponse.json(
+        { error: "Không tìm thấy nhóm hoặc bạn không thuộc nhóm này." },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json(detail);
+  } catch (err) {
+    console.error("[GET /api/groups/[id]] Error:", err);
+    return NextResponse.json(
+      {
+        error:
+          err instanceof Error
+            ? err.message
+            : "Đã xảy ra lỗi khi tải chi tiết nhóm.",
+      },
+      { status: 500 }
+    );
+  }
+}
 
 const updateGroupSchema = z.object({
   name: z
@@ -33,6 +85,12 @@ const updateGroupSchema = z.object({
     )
     .optional(),
   icon: z.enum(GROUP_ICON_KEYS).optional(),
+  group_mode: z.enum(["split", "fund"]).optional(),
+  low_fund_threshold: z.coerce
+    .number()
+    .refine((v) => Number.isFinite(v) && v >= 0, "Mức cảnh báo quỹ không hợp lệ.")
+    .max(1_000_000_000_000)
+    .optional(),
   regenerateCode: z.boolean().optional(),
 });
 
@@ -114,13 +172,7 @@ export async function PATCH(
       );
     }
 
-    const updatePayload: {
-      name?: string;
-      description?: string | null;
-      icon?: string;
-      invite_code?: string;
-      updated_at: string;
-    } = {
+    const updatePayload: Database["public"]["Tables"]["groups"]["Update"] = {
       updated_at: new Date().toISOString(),
     };
 
@@ -132,6 +184,14 @@ export async function PATCH(
     }
     if (parsed.data.icon !== undefined) {
       updatePayload.icon = parsed.data.icon;
+    }
+    if (parsed.data.group_mode !== undefined) {
+      updatePayload.group_mode = parsed.data.group_mode;
+    }
+    if (parsed.data.low_fund_threshold !== undefined) {
+      updatePayload.low_fund_threshold = Math.round(
+        parsed.data.low_fund_threshold
+      );
     }
     if (parsed.data.regenerateCode) {
       updatePayload.invite_code = await generateUniqueInviteCode(admin);

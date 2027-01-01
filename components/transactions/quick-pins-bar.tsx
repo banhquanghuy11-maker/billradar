@@ -5,10 +5,11 @@ import { Loader2, Pin, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { cn } from "cn";
 import { formatVND } from "@/src/lib/billing-date";
 import { playCoinTing } from "@/src/lib/chibi-sound";
-import { DEFAULT_QUICK_PINS } from "@/src/lib/debts";
+import { getPersonaConfig } from "@/src/lib/persona-config";
 import { formatShortCompactVnd } from "@/src/lib/piggy";
 import { EXPENSE_CATEGORIES, type TransactionDTO } from "@/src/lib/wallets";
 import { triggerSparkleBurst } from "@/components/brand/sparkle-burst";
+import { useUserPrefs } from "@/components/layout/user-prefs-context";
 import { notifyCoinReward } from "@/components/mascot/mascot-context";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,6 +35,7 @@ export interface QuickPinItem {
 const PIN_EMOJIS = ["☕", "🍜", "⛽", "🧋", "🥐", "🚌", "🛒", "🎬", "💊", "✨"];
 
 export function QuickPinsBar() {
+  const { userPersona } = useUserPrefs();
   const [customPins, setCustomPins] = React.useState<QuickPinItem[]>([]);
   const [loaded, setLoaded] = React.useState(false);
   const [busyKey, setBusyKey] = React.useState<string | null>(null);
@@ -71,6 +73,9 @@ export function QuickPinsBar() {
 
   React.useEffect(() => {
     void loadPins();
+    const onReload = () => void loadPins();
+    window.addEventListener("tingvi:pins-updated", onReload);
+    return () => window.removeEventListener("tingvi:pins-updated", onReload);
   }, [loadPins]);
 
   React.useEffect(() => {
@@ -81,16 +86,17 @@ export function QuickPinsBar() {
 
   const displayPins: QuickPinItem[] = React.useMemo(() => {
     if (customPins.length > 0) return customPins;
-    return DEFAULT_QUICK_PINS.map((d, idx) => ({
-      id: `default-${idx}`,
+    const personaPins = getPersonaConfig(userPersona).quickPins;
+    return personaPins.map((d, idx) => ({
+      id: `default-${userPersona}-${idx}`,
       title: d.title,
       amount: d.amount,
       category: d.category,
-      type: d.type,
+      type: "expense" as const,
       emoji: d.emoji,
       isDefault: true,
     }));
-  }, [customPins]);
+  }, [customPins, userPersona]);
 
   async function handleTapPin(pin: QuickPinItem) {
     if (busyKey) return;

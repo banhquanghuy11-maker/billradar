@@ -21,8 +21,6 @@ const PUBLIC_PATHS = [
   "/api/pro/quick-action",
   // Feed lịch động (.ics) có chữ ký HMAC — Apple Calendar / Google Calendar tự gọi không cần cookie
   "/api/calendar/feed",
-  // Webhook MacroDroid xác thực bằng secret riêng
-  "/api/webhooks/macrodroid",
 ];
 
 function isPublicPath(pathname: string): boolean {

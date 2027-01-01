@@ -31,10 +31,14 @@ export async function grantCoinsToUser(
   admin: AdminSupabaseClient,
   userId: string,
   reason: CoinRewardReason,
-  email?: string | null
+  email?: string | null,
+  overrideRequestedAmount?: number
 ): Promise<ServerCoinRewardResult> {
   const todayISO = getTodayInHoChiMinh();
-  const baseRequested = COIN_REWARD_AMOUNTS[reason];
+  const baseRequested =
+    overrideRequestedAmount !== undefined
+      ? Math.max(0, Math.floor(overrideRequestedAmount))
+      : COIN_REWARD_AMOUNTS[reason];
 
   const { data: profile } = await admin
     .from("profiles")
@@ -100,7 +104,7 @@ export async function grantCoinsToUser(
   );
 
   const label = isPro
-    ? `👑 +${calc.granted} Xu (x2 TingVí Pro!)`
+    ? `👑 +${calc.granted} Điểm Ting (x2 Pro!)`
     : undefined;
 
   return {
@@ -122,6 +126,8 @@ export interface UserMascotStateDTO {
   streak_freezes: number;
   max_streak_freezes: number;
   mascot_affection: number;
+  mascot_xp: number;
+  mascot_stage: number;
   equipped: MascotEquipped;
   inventory: string[];
   sound_enabled: boolean;
@@ -137,7 +143,7 @@ export async function getUserMascotState(
     admin
       .from("profiles")
       .select(
-        "ting_coins, daily_coin_earned, last_coin_reward_date, streak_freezes, mascot_affection, equipped_hat, equipped_eyewear, equipped_accessory, sound_enabled, plan, pro_expires_at"
+        "ting_coins, daily_coin_earned, last_coin_reward_date, streak_freezes, mascot_affection, mascot_xp, mascot_stage, equipped_hat, equipped_eyewear, equipped_accessory, sound_enabled, plan, pro_expires_at"
       )
       .eq("id", userId)
       .maybeSingle(),
@@ -154,6 +160,7 @@ export async function getUserMascotState(
     { plan: p?.plan, pro_expires_at: p?.pro_expires_at },
     email
   );
+  const mascotXp = Math.max(0, Number(p?.mascot_xp ?? 0));
 
   return {
     ting_coins: Number(p?.ting_coins ?? 50),
@@ -166,6 +173,8 @@ export async function getUserMascotState(
       ? PRO_LIMITS.maxStreakFreezes
       : FREE_LIMITS.maxStreakFreezes,
     mascot_affection: Math.max(0, Number(p?.mascot_affection ?? 10)),
+    mascot_xp: mascotXp,
+    mascot_stage: Math.max(1, Math.min(5, Number(p?.mascot_stage ?? 1))),
     equipped: {
       hat: p?.equipped_hat ?? null,
       eyewear: p?.equipped_eyewear ?? null,

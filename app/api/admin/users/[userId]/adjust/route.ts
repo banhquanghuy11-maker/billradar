@@ -109,12 +109,12 @@ export async function POST(
       upsertRow.ting_coins = nextCoins;
       message =
         payload.delta >= 0
-          ? `Đã tặng +${payload.delta} Xu (tổng ${nextCoins} Xu)!`
-          : `Đã điều chỉnh ${payload.delta} Xu (còn ${nextCoins} Xu).`;
+          ? `Đã tặng +${payload.delta} Điểm Ting (tổng ${nextCoins} điểm)!`
+          : `Đã điều chỉnh ${payload.delta} Điểm Ting (còn ${nextCoins} điểm).`;
     } else if (payload.action === "set_coins") {
       nextCoins = Math.max(0, payload.value);
       upsertRow.ting_coins = nextCoins;
-      message = `Đã đặt số Xu thành ${nextCoins} Xu!`;
+      message = `Đã đặt số Điểm Ting thành ${nextCoins} điểm!`;
     } else if (payload.action === "add_freezes") {
       nextFreezes = Math.max(0, Math.min(99, nextFreezes + payload.delta));
       upsertRow.streak_freezes = nextFreezes;

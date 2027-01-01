@@ -590,7 +590,7 @@ export function PiggyBankSection({
                 Nuôi chú heo mục tiêu đầu tiên!
               </p>
               <p className="text-xs font-semibold text-muted-foreground max-w-xs">
-                Mỗi lần đút xu nghe tiếng leng keng vui tai và tặng thêm +10 Xu cho Bé Ví.
+                Mỗi lần đút ống heo nghe tiếng leng keng vui tai và tặng thêm +10 Điểm Ting.
               </p>
             </div>
             <div className="grid w-full max-w-sm grid-cols-2 gap-2 pt-1">

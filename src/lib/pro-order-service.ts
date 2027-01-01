@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import { sendGroupPushTargets } from "@/lib/groups/notify";
 import { sendProApprovedUserEmail } from "@/lib/notifications/email";
 import { recordVoucherRedemption } from "@/lib/pro/voucher-server";
 import {
@@ -217,6 +218,21 @@ export async function approveProOrder(
     }
   } catch (mailErr) {
     console.warn("[pro-order-service] Lỗi gửi email chúc mừng:", mailErr);
+  }
+
+  // Gửi thêm Web Push chúc mừng mở thẳng trang /pro (không làm hỏng kết quả duyệt đơn)
+  try {
+    await sendGroupPushTargets([
+      {
+        userId: order.user_id,
+        title: "👑 TingVí Pro đã kích hoạt!",
+        body: `Đơn ${order.transfer_code} đã duyệt · ${planName} (${expiryDisplay}). Chạm để xem ngay!`,
+        url: "/pro",
+        tag: `tingvi-pro-approved-${order.id}`,
+      },
+    ]);
+  } catch (pushErr) {
+    console.warn("[pro-order-service] Gửi Web Push kích hoạt Pro thất bại:", pushErr);
   }
 
   return {

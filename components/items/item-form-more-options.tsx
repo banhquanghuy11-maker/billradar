@@ -26,7 +26,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { BILLING_CYCLE_LABELS, ITEM_STATUS_LABELS } from "./types";
 
@@ -495,20 +494,6 @@ export function ItemFormMoreOptions({
               />
             </div>
           )}
-
-          {/* Hóa đơn biến động */}
-          <div className="flex items-center justify-between gap-3 rounded-2xl border-2 border-border bg-card px-3 py-2">
-            <Label htmlFor="item-variable" className="text-xs font-extrabold">
-              Số tiền thay đổi mỗi tháng (Điện/Nước)
-            </Label>
-            <Switch
-              id="item-variable"
-              checked={form.is_variable_amount}
-              onCheckedChange={(checked) =>
-                setForm((prev) => ({ ...prev, is_variable_amount: checked }))
-              }
-            />
-          </div>
 
           {/* Ghi chú */}
           <div className="space-y-1">

@@ -5,10 +5,6 @@ import {
   verifyCalendarFeedToken,
 } from "@/src/lib/calendar-token";
 import { buildCalendarFeedIcs } from "@/src/lib/ics";
-import {
-  normalizeTransferCodeKey,
-  parseVcbNotificationText,
-} from "@/src/lib/vcb-parser";
 
 const ORIGINAL_ENV = {
   CALENDAR_FEED_SECRET: process.env.CALENDAR_FEED_SECRET,
@@ -176,30 +172,5 @@ describe("buildCalendarFeedIcs (RFC 5545 Feed)", () => {
     // SUMMARY chứa [TingVí] và số tiền phần bạn
     expect(ics).toContain("SUMMARY:[TingVí · Phòng 302] Tiền phòng trọ");
     expect(ics).toContain("1.500.000");
-  });
-});
-
-describe("parseVcbNotificationText (MacroDroid / VCB)", () => {
-  it("trích xuất chuẩn số tiền ghi có và mã chuyển khoản từ tin nhắn VCB", () => {
-    const parsed = parseVcbNotificationText(
-      "SD TK 1025765518 +10,000VND luc 10:15 01/05/2026. SD 5,200,000VND. ND: TINGVI PRO 8K4P2M"
-    );
-    expect(parsed.amount).toBe(10_000);
-    expect(parsed.transferCode).toBe("TINGVI PRO 8K4P2M");
-    expect(normalizeTransferCodeKey(parsed.transferCode)).toBe("TINGVIPRO8K4P2M");
-  });
-
-  it("nhận diện mã viết liền không dấu cách và số tiền ngăn cách dấu chấm", () => {
-    const parsed = parseVcbNotificationText(
-      "VCB: Tai khoan nhan +5.000 VND. Noi dung: TINGVIPRO9A2B3C"
-    );
-    expect(parsed.amount).toBe(5_000);
-    expect(parsed.transferCode).toBe("TINGVI PRO 9A2B3C");
-  });
-
-  it("trả về null an toàn khi nội dung không liên quan", () => {
-    const parsed = parseVcbNotificationText("Khuyen mai VCB Digibank thang 5");
-    expect(parsed.amount).toBeNull();
-    expect(parsed.transferCode).toBeNull();
   });
 });

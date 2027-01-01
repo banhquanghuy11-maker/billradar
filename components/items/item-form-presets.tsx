@@ -2,8 +2,10 @@
 
 import * as React from "react";
 import { cn } from "cn";
+import { getPersonaConfig } from "@/src/lib/persona-config";
 import { STUDENT_PRESETS, type StudentPreset } from "@/src/lib/presets";
 import { getServiceVisualByKey } from "@/src/lib/service-icons";
+import { useUserPrefs } from "@/components/layout/user-prefs-context";
 
 interface ItemFormPresetsProps {
   selectedPresetId: string | null;
@@ -11,16 +13,28 @@ interface ItemFormPresetsProps {
 }
 
 /**
- * Dải chip mẫu chọn nhanh 1 chạm cho hóa đơn định kỳ.
- * Mọi nút đều có `type="button"` để không kích hoạt submit nhầm trên Mobile.
+ * Dải chip mẫu chọn nhanh 1 chạm cho hóa đơn định kỳ,
+ * tự xếp các mẫu ưu tiên theo `user_persona` lên đầu.
  */
 export function ItemFormPresets({
   selectedPresetId,
   onSelect,
 }: ItemFormPresetsProps) {
+  const { userPersona } = useUserPrefs();
+
+  const orderedPresets = React.useMemo(() => {
+    const priority = getPersonaConfig(userPersona).priorityBillPresetIds;
+    const rank = new Map(priority.map((id, idx) => [id, idx]));
+    return [...STUDENT_PRESETS].sort((a, b) => {
+      const ra = rank.has(a.id) ? (rank.get(a.id) as number) : 99;
+      const rb = rank.has(b.id) ? (rank.get(b.id) as number) : 99;
+      return ra - rb;
+    });
+  }, [userPersona]);
+
   return (
     <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 -mx-0.5 px-0.5">
-      {STUDENT_PRESETS.map((preset) => {
+      {orderedPresets.map((preset) => {
         const active = selectedPresetId === preset.id;
         const visual = getServiceVisualByKey(preset.serviceKey);
         const PresetIcon = visual.icon;

@@ -17,6 +17,24 @@ export const billingCycleSchema = z.enum([
 
 export const itemStatusSchema = z.enum(["active", "paused", "cancelled"]);
 
+export const userPersonaSchema = z.enum([
+  "student",
+  "worker",
+  "freelancer",
+  "family",
+]);
+
+export const financialGoalSchema = z.enum([
+  "control_spending",
+  "save_goal",
+  "group_bills",
+  "simple_track",
+]);
+
+export const budgetModeSchema = z.enum(["wallet_dynamic", "fixed_cap"]);
+
+export const cycleTypeSchema = z.enum(["weekly", "monthly"]);
+
 export const uuidSchema = z.string().uuid("ID không đúng định dạng UUID");
 
 export const isoDateSchema = z
@@ -314,6 +332,16 @@ export const updateProfileSchema = z
     email_notifications: z.boolean().optional(),
     push_notifications: z.boolean().optional(),
     sound_enabled: z.boolean().optional(),
+    user_persona: userPersonaSchema.optional(),
+    financial_goal: financialGoalSchema.optional(),
+    budget_mode: budgetModeSchema.optional(),
+    cycle_type: cycleTypeSchema.optional(),
+    cycle_start_day: z.coerce
+      .number()
+      .int("Ngày bắt đầu chu kỳ phải là số nguyên")
+      .min(1, "Ngày bắt đầu chu kỳ từ 1 đến 31")
+      .max(31, "Ngày bắt đầu chu kỳ từ 1 đến 31")
+      .optional(),
     reminder_hour: z.coerce
       .number()
       .int("Khung giờ nhắc phải là số nguyên")

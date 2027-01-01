@@ -368,6 +368,7 @@ export function CalendarView() {
       {/* Thẻ nổi bật Đồng bộ Lịch điện thoại ngay đầu tab Lịch */}
       <button
         type="button"
+        data-tour-id="pro-calendar-sync"
         onClick={() => {
           if (isPro) {
             setCalendarSyncSheetOpen(true);

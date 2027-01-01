@@ -279,7 +279,7 @@ export function AdminUsersTab({
                   </div>
                   <div className="rounded-2xl border-2 border-border bg-muted/35 p-2.5">
                     <p className="text-[10px] font-bold text-muted-foreground">
-                      Xu &amp; Khiên
+                      Điểm Ting &amp; Khiên
                     </p>
                     <p className="mt-0.5 text-xs font-black text-foreground tabular-nums">
                       🪙 {selectedUser.ting_coins ?? 50} · 🛡️{" "}
@@ -369,11 +369,11 @@ export function AdminUsersTab({
                   </div>
                 </div>
 
-                {/* 2. Tặng / Chỉnh Xu */}
+                {/* 2. Tặng / Chỉnh Điểm Ting */}
                 <div className="space-y-2 rounded-2xl border-2 border-emerald-200/80 bg-[#E8FBF3]/40 p-3 dark:border-emerald-900/60 dark:bg-emerald-950/20">
                   <p className="flex items-center gap-1.5 text-xs font-black text-emerald-900 dark:text-emerald-200">
                     <Coins className="size-4 text-emerald-600 dark:text-emerald-400" />
-                    🪙 Tặng / Chỉnh Xu (hiện có {selectedUser.ting_coins ?? 50} Xu)
+                    ✨ Tặng / Chỉnh Điểm Ting (hiện có {selectedUser.ting_coins ?? 50} điểm)
                   </p>
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Button
@@ -388,7 +388,7 @@ export function AdminUsersTab({
                         )
                       }
                     >
-                      +50 Xu
+                      +50 điểm
                     </Button>
                     <Button
                       type="button"
@@ -402,7 +402,7 @@ export function AdminUsersTab({
                         )
                       }
                     >
-                      +200 Xu
+                      +200 điểm
                     </Button>
                     <div className="flex items-center gap-1.5">
                       <Input

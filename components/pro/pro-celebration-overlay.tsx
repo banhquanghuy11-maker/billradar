@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Crown, Sparkles } from "lucide-react";
+import { Crown, Rocket, Sparkles } from "lucide-react";
 import { playPiggyComplete } from "@/src/lib/chibi-sound";
 import { isLifetimeProExpiry } from "@/src/lib/pro-plans";
 import { formatProExpiryDateVn } from "@/src/lib/subscription";
@@ -24,6 +24,7 @@ interface ProCelebrationOverlayProps {
   open: boolean;
   proExpiresAt: string | null;
   customSubtitle?: string | null;
+  onStartTour?: () => void;
   onExplore: () => void;
 }
 
@@ -31,6 +32,7 @@ export function ProCelebrationOverlay({
   open,
   proExpiresAt,
   customSubtitle,
+  onStartTour,
   onExplore,
 }: ProCelebrationOverlayProps) {
   React.useEffect(() => {
@@ -104,15 +106,38 @@ export function ProCelebrationOverlay({
           Bé Ví đã sẵn sàng đồng hành cùng toàn bộ đặc quyền VIP rồi nè!
         </p>
 
-        <Button
-          type="button"
-          size="lg"
-          onClick={onExplore}
-          className="mt-5 w-full border-amber-500 border-b-amber-700 bg-gradient-to-r from-amber-400 via-yellow-400 to-emerald-500 text-slate-950 hover:brightness-105 text-base font-black"
-        >
-          <Sparkles className="size-5" />
-          <span>Khám phá ngay</span>
-        </Button>
+        {onStartTour ? (
+          <div className="mt-5 space-y-2">
+            <Button
+              type="button"
+              size="lg"
+              onClick={onStartTour}
+              className="w-full border-amber-500 border-b-amber-700 bg-gradient-to-r from-amber-400 via-yellow-400 to-emerald-500 text-slate-950 hover:brightness-105 text-sm font-black"
+            >
+              <Rocket className="size-4.5" />
+              <span>Dẫn đi hướng dẫn từng tính năng (A–Z)</span>
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={onExplore}
+              className="w-full text-xs font-extrabold text-muted-foreground"
+            >
+              Để sau
+            </Button>
+          </div>
+        ) : (
+          <Button
+            type="button"
+            size="lg"
+            onClick={onExplore}
+            className="mt-5 w-full border-amber-500 border-b-amber-700 bg-gradient-to-r from-amber-400 via-yellow-400 to-emerald-500 text-slate-950 hover:brightness-105 text-base font-black"
+          >
+            <Sparkles className="size-5" />
+            <span>Khám phá ngay</span>
+          </Button>
+        )}
       </div>
     </div>
   );
