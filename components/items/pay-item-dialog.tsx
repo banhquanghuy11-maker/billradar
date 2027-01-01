@@ -9,6 +9,7 @@ import {
   formatVND,
 } from "@/src/lib/billing-date";
 import { triggerSparkleBurst } from "@/components/brand/sparkle-burst";
+import { notifyCoinReward } from "@/components/mascot/mascot-context";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -97,6 +98,9 @@ export function PayItemDialog({
 
       onOpenChange(false);
       triggerSparkleBurst();
+      if (data.coin_reward?.granted > 0) {
+        notifyCoinReward(data.coin_reward);
+      }
       onPaid();
     } catch {
       setErrorMessage("Lỗi kết nối máy chủ. Vui lòng thử lại.");

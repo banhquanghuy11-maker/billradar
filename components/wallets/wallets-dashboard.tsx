@@ -11,8 +11,10 @@ import {
   EyeOff,
   Loader2,
   Pencil,
+  PiggyBank,
   Plus,
   Trash2,
+  Wallet,
 } from "lucide-react";
 import { cn } from "cn";
 import { formatVND } from "@/src/lib/billing-date";
@@ -24,9 +26,14 @@ import {
   type WalletColorKey,
   type WalletDTO,
 } from "@/src/lib/wallets";
+import { buildWeeklyInsight } from "@/src/lib/weekly-insights";
 import type { WalletType } from "@/types/database";
 import { triggerSparkleBurst } from "@/components/brand/sparkle-burst";
 import { TingViMascot } from "@/components/brand/tingvi-mascot";
+import type { RecurringItemDTO } from "@/components/items/types";
+import { useMascot } from "@/components/mascot/mascot-context";
+import { WeeklyInsightBubble } from "@/components/mascot/weekly-insight-bubble";
+import { PiggyBankSection } from "@/components/piggy/piggy-bank-section";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -83,9 +90,19 @@ function formatMonthTitle(monthKey: string): string {
 }
 
 export function WalletsDashboard() {
+  const { openWardrobe } = useMascot();
+  const [activeSubTab, setActiveSubTab] = React.useState<"wallets" | "piggy">(
+    "wallets"
+  );
   const [monthKey, setMonthKey] = React.useState<string>(() => getVnMonthKey());
   const [wallets, setWallets] = React.useState<WalletDTO[]>([]);
   const [summary, setSummary] = React.useState<MonthlyTxSummary | null>(null);
+  const [recentTxForInsight, setRecentTxForInsight] = React.useState<
+    TransactionDTO[]
+  >([]);
+  const [activeBillsForInsight, setActiveBillsForInsight] = React.useState<
+    RecurringItemDTO[]
+  >([]);
   const [loading, setLoading] = React.useState(true);
   const [loadingMonth, setLoadingMonth] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
@@ -123,6 +140,10 @@ export function WalletsDashboard() {
   React.useEffect(() => {
     try {
       setHideBalance(window.localStorage.getItem(HIDE_BALANCE_KEY) === "1");
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("tab") === "piggy") {
+        setActiveSubTab("piggy");
+      }
     } catch {
       // Bỏ qua
     }
@@ -154,17 +175,34 @@ export function WalletsDashboard() {
         setLoadingMonth(true);
       }
       try {
-        const res = await fetch(`/api/transactions?month=${targetMonth}`, {
-          cache: "no-store",
-        });
-        const json = await res.json().catch(() => ({}));
-        if (!res.ok) {
+        const [monthRes, recentRes, itemsRes] = await Promise.all([
+          fetch(`/api/transactions?month=${targetMonth}`, {
+            cache: "no-store",
+          }),
+          fetch("/api/transactions?limit=150", { cache: "no-store" }),
+          fetch("/api/items?status=active", { cache: "no-store" }),
+        ]);
+        const json = await monthRes.json().catch(() => ({}));
+        if (!monthRes.ok) {
           setErrorMessage(json.error || "Không thể tải dữ liệu ví & thống kê.");
           return;
         }
         setWallets((json.wallets ?? []) as WalletDTO[]);
         setSummary((json.summary ?? null) as MonthlyTxSummary | null);
         setSelectedCategory(null);
+
+        if (recentRes.ok) {
+          const recentJson = await recentRes.json().catch(() => ({}));
+          setRecentTxForInsight(
+            (recentJson.transactions ?? []) as TransactionDTO[]
+          );
+        }
+        if (itemsRes.ok) {
+          const itemsJson = await itemsRes.json().catch(() => ({}));
+          setActiveBillsForInsight(
+            (itemsJson.items ?? []) as RecurringItemDTO[]
+          );
+        }
       } catch {
         setErrorMessage("Lỗi kết nối máy chủ.");
       } finally {
@@ -370,15 +408,94 @@ export function WalletsDashboard() {
   const totalIncome = summary?.total_income ?? 0;
   const netAmount = totalIncome - totalExpense;
 
+  const weeklyInsight = React.useMemo(
+    () =>
+      buildWeeklyInsight({
+        transactions: recentTxForInsight.map((tx) => ({
+          type: tx.type,
+          amount: tx.amount,
+          category: tx.category,
+          occurred_at: tx.occurred_at,
+        })),
+        recurringItems: activeBillsForInsight.map((it) => ({
+          name: it.name,
+          amount: it.amount,
+          split_count: it.split_count,
+          days_left: it.days_left,
+          status: it.status,
+        })),
+      }),
+    [recentTxForInsight, activeBillsForInsight]
+  );
+
   return (
     <div className="space-y-4">
       {/* Đầu trang gọn có Bé Ví Chibi ôm đồng xu */}
       <div className="flex items-center gap-2.5">
-        <TingViMascot variant="piggy" animated className="size-11 shrink-0" />
+        <button
+          type="button"
+          onClick={openWardrobe}
+          aria-label="Mở Tủ đồ Bé Ví"
+          className="shrink-0 transition-transform active:scale-90 cursor-pointer"
+        >
+          <TingViMascot variant="piggy" animated className="size-11" />
+        </button>
         <h1 className="text-xl sm:text-2xl font-black tracking-tight">
-          Ví &amp; Thống kê
+          {activeSubTab === "piggy" ? "Ống heo mục tiêu" : "Ví & Thống kê"}
         </h1>
       </div>
+
+      {/* 2 tab con mượt ở trên cùng: Ví & Biểu đồ | Ống heo */}
+      <div
+        role="tablist"
+        aria-label="Chuyển Ví và Ống heo"
+        className="grid grid-cols-2 gap-1.5 rounded-2xl border-2 border-border bg-muted/50 p-1.5"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeSubTab === "wallets"}
+          onClick={() => setActiveSubTab("wallets")}
+          className={cn(
+            "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-2xl border-2 border-b-4 px-2.5 py-1.5 text-xs sm:text-sm font-black whitespace-nowrap transition-all active:border-b-0 active:translate-y-[3px] cursor-pointer",
+            activeSubTab === "wallets"
+              ? "border-emerald-600 border-b-emerald-700 bg-emerald-500 text-white"
+              : "border-transparent border-b-transparent text-muted-foreground hover:text-foreground"
+          )}
+        >
+          <Wallet className="size-4 shrink-0" />
+          <span>Ví &amp; Biểu đồ</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeSubTab === "piggy"}
+          onClick={() => setActiveSubTab("piggy")}
+          className={cn(
+            "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-2xl border-2 border-b-4 px-2.5 py-1.5 text-xs sm:text-sm font-black whitespace-nowrap transition-all active:border-b-0 active:translate-y-[3px] cursor-pointer",
+            activeSubTab === "piggy"
+              ? "border-rose-600 border-b-rose-700 bg-rose-500 text-white"
+              : "border-transparent border-b-transparent text-muted-foreground hover:text-foreground"
+          )}
+        >
+          <PiggyBank className="size-4 shrink-0" />
+          <span>Ống heo</span>
+        </button>
+      </div>
+
+      {activeSubTab === "piggy" ? (
+        <PiggyBankSection
+          wallets={wallets}
+          hideNumbers={hideBalance}
+          onWalletBalanceChanged={(updatedWallet) => {
+            setWallets((prev) =>
+              prev.map((w) => (w.id === updatedWallet.id ? updatedWallet : w))
+            );
+          }}
+        />
+      ) : (
+        <>
 
       {toastMessage && (
         <div
@@ -497,6 +614,14 @@ export function WalletsDashboard() {
             );
           })}
         </div>
+      )}
+
+      {/* Bong bóng Bé Ví nhắc khéo tuần này */}
+      {!loading && (
+        <WeeklyInsightBubble
+          insight={weeklyInsight}
+          onOpenWardrobe={openWardrobe}
+        />
       )}
 
       {/* ================================================================= */}
@@ -660,6 +785,8 @@ export function WalletsDashboard() {
           )}
         </CardContent>
       </Card>
+        </>
+      )}
 
       {/* ================================================================= */}
       {/* DIALOG THÊM / SỬA VÍ                                              */}

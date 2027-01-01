@@ -59,6 +59,13 @@ export interface Database {
           reminder_hour: number;
           plan: string;
           pro_expires_at: string | null;
+          ting_coins: number;
+          equipped_hat: string | null;
+          equipped_eyewear: string | null;
+          equipped_accessory: string | null;
+          sound_enabled: boolean;
+          last_coin_reward_date: string | null;
+          daily_coin_earned: number;
           created_at: string;
           updated_at: string;
         };
@@ -82,6 +89,13 @@ export interface Database {
           reminder_hour?: number;
           plan?: string;
           pro_expires_at?: string | null;
+          ting_coins?: number;
+          equipped_hat?: string | null;
+          equipped_eyewear?: string | null;
+          equipped_accessory?: string | null;
+          sound_enabled?: boolean;
+          last_coin_reward_date?: string | null;
+          daily_coin_earned?: number;
           created_at?: string;
           updated_at?: string;
         };
@@ -105,6 +119,13 @@ export interface Database {
           reminder_hour?: number;
           plan?: string;
           pro_expires_at?: string | null;
+          ting_coins?: number;
+          equipped_hat?: string | null;
+          equipped_eyewear?: string | null;
+          equipped_accessory?: string | null;
+          sound_enabled?: boolean;
+          last_coin_reward_date?: string | null;
+          daily_coin_earned?: number;
           created_at?: string;
           updated_at?: string;
         };
@@ -537,6 +558,117 @@ export interface Database {
             referencedColumns: ["id"];
           },
         ];
+      };
+      piggy_banks: {
+        Row: {
+          id: string;
+          user_id: string;
+          name: string;
+          target_amount: number;
+          current_amount: number;
+          icon: string;
+          color: string;
+          cover_url: string | null;
+          deadline_date: string | null;
+          is_completed: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          name: string;
+          target_amount: number;
+          current_amount?: number;
+          icon?: string;
+          color?: string;
+          cover_url?: string | null;
+          deadline_date?: string | null;
+          is_completed?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          name?: string;
+          target_amount?: number;
+          current_amount?: number;
+          icon?: string;
+          color?: string;
+          cover_url?: string | null;
+          deadline_date?: string | null;
+          is_completed?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      piggy_logs: {
+        Row: {
+          id: string;
+          piggy_bank_id: string;
+          user_id: string;
+          wallet_id: string | null;
+          amount: number;
+          note: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          piggy_bank_id: string;
+          user_id: string;
+          wallet_id?: string | null;
+          amount: number;
+          note?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          piggy_bank_id?: string;
+          user_id?: string;
+          wallet_id?: string | null;
+          amount?: number;
+          note?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "piggy_logs_piggy_bank_id_fkey";
+            columns: ["piggy_bank_id"];
+            isOneToOne: false;
+            referencedRelation: "piggy_banks";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "piggy_logs_wallet_id_fkey";
+            columns: ["wallet_id"];
+            isOneToOne: false;
+            referencedRelation: "wallets";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      mascot_inventory: {
+        Row: {
+          id: string;
+          user_id: string;
+          item_key: string;
+          purchased_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          item_key: string;
+          purchased_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          item_key?: string;
+          purchased_at?: string;
+        };
+        Relationships: [];
       };
     };
     Views: Record<string, never>;

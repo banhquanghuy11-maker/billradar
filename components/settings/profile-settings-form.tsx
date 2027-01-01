@@ -29,6 +29,7 @@ import {
   Smartphone,
   Trash2,
   User,
+  Volume2,
   Wallet,
 } from "lucide-react";
 import { cn } from "cn";
@@ -42,6 +43,7 @@ import { triggerSparkleBurst } from "@/components/brand/sparkle-burst";
 import { TingViMascot } from "@/components/brand/tingvi-mascot";
 import { CalendarSyncSheet } from "@/components/calendar/calendar-sync-sheet";
 import type { RecurringItemDTO } from "@/components/items/types";
+import { useMascot } from "@/components/mascot/mascot-context";
 import { ProCrownBadge } from "@/components/pro/pro-badge";
 import { usePro } from "@/components/pro/pro-context";
 import { ThemeModeSelector } from "@/components/theme/theme-toggle";
@@ -101,6 +103,7 @@ export function ProfileSettingsForm({
 }) {
   const router = useRouter();
   const { isPro, openUpgradeModal } = usePro();
+  const { soundEnabled, toggleSound } = useMascot();
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
@@ -559,8 +562,22 @@ export function ProfileSettingsForm({
             <TingViMascot variant="sleepy" animated className="size-11 shrink-0" />
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-3">
           <ThemeModeSelector />
+          <div className="flex items-center justify-between gap-3 rounded-2xl border-2 bg-muted/35 px-3.5 py-2.5">
+            <Label
+              htmlFor="settings-chibi-sound"
+              className="flex items-center gap-2 text-sm font-extrabold"
+            >
+              <Volume2 className="size-4 text-rose-500" />
+              <span>Âm thanh vui nhộn</span>
+            </Label>
+            <Switch
+              id="settings-chibi-sound"
+              checked={soundEnabled}
+              onCheckedChange={(checked) => void toggleSound(checked)}
+            />
+          </div>
         </CardContent>
       </Card>
 

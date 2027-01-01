@@ -252,6 +252,11 @@ export async function GET() {
         plan: isPro ? "pro" : "free",
         pro_expires_at: profileRow?.pro_expires_at ?? authProExpiresAt,
         is_pro: isPro,
+        ting_coins: Number(profileRow?.ting_coins ?? 50),
+        equipped_hat: profileRow?.equipped_hat ?? null,
+        equipped_eyewear: profileRow?.equipped_eyewear ?? null,
+        equipped_accessory: profileRow?.equipped_accessory ?? null,
+        sound_enabled: profileRow?.sound_enabled ?? true,
         created_at: profileRow?.created_at ?? user.created_at,
       },
       google_avatar_url: googleAvatarUrl,
@@ -348,6 +353,9 @@ export async function PATCH(request: Request) {
     }
     if (input.push_notifications !== undefined) {
       upsertPayload.push_notifications = input.push_notifications;
+    }
+    if (input.sound_enabled !== undefined) {
+      upsertPayload.sound_enabled = input.sound_enabled;
     }
     if (input.reminder_hour !== undefined) {
       upsertPayload.reminder_hour = input.reminder_hour;

@@ -21,6 +21,7 @@ import {
 } from "@/src/lib/wallets";
 import type { TransactionType } from "@/types/database";
 import { triggerSparkleBurst } from "@/components/brand/sparkle-burst";
+import { notifyCoinReward } from "@/components/mascot/mascot-context";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -280,6 +281,9 @@ export function QuickAddSheet({
       }
 
       const savedTx = json.transaction as TransactionDTO;
+      if (json.coin_reward?.granted > 0) {
+        notifyCoinReward(json.coin_reward);
+      }
       onSaved?.(savedTx);
       window.dispatchEvent(
         new CustomEvent("tingvi:tx-confirmed", {

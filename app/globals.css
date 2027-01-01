@@ -144,6 +144,55 @@
   }
 }
 
+@keyframes tingvi-coin-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-28px) scale(0.75) rotate(-18deg);
+  }
+  25% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+    transform: translateY(10px) scale(1.08) rotate(12deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.6) rotate(24deg);
+  }
+}
+
+@keyframes tingvi-plus-float {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.85);
+  }
+  25% {
+    opacity: 1;
+    transform: translateY(-6px) scale(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-30px) scale(0.95);
+  }
+}
+
+@keyframes tingvi-wiggle {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(-2.5deg) scale(1.015);
+  }
+  45% {
+    transform: rotate(2.5deg) scale(1.02);
+  }
+  70% {
+    transform: rotate(-1.5deg);
+  }
+}
+
 .animate-float {
   animation: tingvi-float 3.4s ease-in-out infinite;
 }

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { grantCoinsToUser } from "@/lib/coins/server";
 import {
   adjustWalletBalance,
   ensureDefaultWallets,
@@ -239,15 +240,18 @@ export async function POST(request: Request) {
       );
     }
 
-    // Tự động cập nhật số dư ví tương ứng
-    const updatedWallet = targetWallet
-      ? await adjustWalletBalance(
-          admin,
-          user.id,
-          targetWallet.id,
-          txBalanceDelta(input.type, amount)
-        )
-      : null;
+    // Tự động cập nhật số dư ví tương ứng & thưởng +5 Xu TingVí song song
+    const [updatedWallet, coinReward] = await Promise.all([
+      targetWallet
+        ? adjustWalletBalance(
+            admin,
+            user.id,
+            targetWallet.id,
+            txBalanceDelta(input.type, amount)
+          )
+        : Promise.resolve(null),
+      grantCoinsToUser(admin, user.id, "tx").catch(() => null),
+    ]);
 
     const dto: TransactionDTO = {
       id: inserted.id,
@@ -264,7 +268,7 @@ export async function POST(request: Request) {
     };
 
     return NextResponse.json(
-      { transaction: dto, wallet: updatedWallet },
+      { transaction: dto, wallet: updatedWallet, coin_reward: coinReward },
       { status: 201 }
     );
   } catch (err) {

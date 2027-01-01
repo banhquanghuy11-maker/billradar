@@ -10,6 +10,7 @@ import {
   NotebookPen,
   Pencil,
   Plus,
+  Shirt,
   Trash2,
   Zap,
 } from "lucide-react";
@@ -32,6 +33,7 @@ import {
   getVnMonthKey,
   type TransactionDTO,
 } from "@/src/lib/wallets";
+import { buildWeeklyInsight } from "@/src/lib/weekly-insights";
 import {
   TingViHealthMascot,
   TingViRelaxIllustration,
@@ -39,6 +41,8 @@ import {
 } from "@/components/brand/tingvi-illustrations";
 import { triggerSparkleBurst } from "@/components/brand/sparkle-burst";
 import { TingViMascot } from "@/components/brand/tingvi-mascot";
+import { useMascot } from "@/components/mascot/mascot-context";
+import { WeeklyInsightBubble } from "@/components/mascot/weekly-insight-bubble";
 import { CalendarSyncSheet } from "@/components/calendar/calendar-sync-sheet";
 import { BillCard } from "@/components/items/bill-card";
 import { ItemDetailDialog } from "@/components/items/item-detail-dialog";
@@ -197,8 +201,10 @@ function formatDayGroupHeader(dateKey: string, todayKey: string): string {
 
 export function RadarDashboard() {
   const { isPro, openUpgradeModal } = usePro();
+  const { openWardrobe } = useMascot();
   const currentMonthKey = React.useMemo(() => getVnMonthKey(), []);
   const todayKey = React.useMemo(() => getTodayInHoChiMinh(), []);
+  const [insightHidden, setInsightHidden] = React.useState(false);
 
   const [analytics, setAnalytics] = React.useState<AnalyticsDTO | null>(null);
   const [items, setItems] = React.useState<RecurringItemDTO[]>([]);
@@ -251,7 +257,7 @@ export function RadarDashboard() {
           fetch("/api/items?status=active", { cache: "no-store" }),
           fetch("/api/profile", { cache: "no-store" }),
           fetch("/api/groups", { cache: "no-store" }),
-          fetch(`/api/transactions?month=${currentMonthKey}`, {
+          fetch("/api/transactions?limit=200", {
             cache: "no-store",
           }),
         ]);
@@ -299,7 +305,7 @@ export function RadarDashboard() {
     } finally {
       setLoading(false);
     }
-  }, [currentMonthKey]);
+  }, []);
 
   const fetchRecentPayments = React.useCallback(async () => {
     setLoadingPaid(true);
@@ -579,13 +585,44 @@ export function RadarDashboard() {
     [items, detailItemId]
   );
 
+  // Giao dịch thuộc tháng hiện tại (cho chỉ số Hôm nay được tiêu & Sổ hôm nay)
+  const monthTransactions = React.useMemo(
+    () =>
+      transactions.filter(
+        (tx) => getVnMonthKey(tx.occurred_at) === currentMonthKey
+      ),
+    [transactions, currentMonthKey]
+  );
+
   // Tổng đã chi hằng ngày trong tháng này
   const dailyExpenseThisMonth = React.useMemo(
     () =>
-      transactions
+      monthTransactions
         .filter((tx) => tx.type === "expense")
         .reduce((sum, tx) => sum + tx.amount, 0),
-    [transactions]
+    [monthTransactions]
+  );
+
+  // Lời nhắc khéo hằng tuần của Bé Ví (so sánh 7 ngày qua vs 7 ngày trước đó)
+  const weeklyInsight = React.useMemo(
+    () =>
+      buildWeeklyInsight({
+        transactions: transactions.map((tx) => ({
+          type: tx.type,
+          amount: tx.amount,
+          category: tx.category,
+          occurred_at: tx.occurred_at,
+        })),
+        recurringItems: activeItems.map((it) => ({
+          name: it.name,
+          amount: it.amount,
+          split_count: it.split_count,
+          days_left: it.days_left,
+          status: it.status,
+        })),
+        todayISO: todayKey,
+      }),
+    [transactions, activeItems, todayKey]
   );
 
   const monthlyBudget =
@@ -659,7 +696,7 @@ export function RadarDashboard() {
       string,
       { dateKey: string; label: string; dayExpense: number; list: TransactionDTO[] }
     >();
-    for (const tx of transactions) {
+    for (const tx of monthTransactions) {
       const dateKey = getVnDateKey(tx.occurred_at);
       const existing = map.get(dateKey);
       if (existing) {
@@ -677,7 +714,7 @@ export function RadarDashboard() {
     return Array.from(map.values()).sort((a, b) =>
       b.dateKey.localeCompare(a.dateKey)
     );
-  }, [transactions, todayKey]);
+  }, [monthTransactions, todayKey]);
 
   const allowanceWalletMood: WalletMood =
     dailyAllowance.mood === "alarm" ? "alert" : dailyAllowance.mood;
@@ -813,10 +850,21 @@ export function RadarDashboard() {
                   </p>
                 </div>
 
-                <TingViHealthMascot
-                  mood={allowanceWalletMood}
-                  className="size-16 sm:size-20 shrink-0"
-                />
+                <button
+                  type="button"
+                  onClick={openWardrobe}
+                  title="Chạm Bé Ví để mở Tủ đồ"
+                  aria-label="Mở Tủ đồ Bé Ví"
+                  className="relative shrink-0 transition-transform active:scale-90 cursor-pointer"
+                >
+                  <TingViHealthMascot
+                    mood={allowanceWalletMood}
+                    className="size-16 sm:size-20"
+                  />
+                  <span className="absolute right-0 bottom-0 flex size-5 items-center justify-center rounded-full bg-rose-500 text-white shadow-xs ring-2 ring-card">
+                    <Shirt className="size-3" />
+                  </span>
+                </button>
               </div>
 
               {/* Thanh tiến độ ngân sách tháng */}
@@ -850,6 +898,17 @@ export function RadarDashboard() {
             </div>
           </CardContent>
         </Card>
+      )}
+
+      {/* Bong bóng Bé Ví nhắc khéo tuần này (bấm tắt gọn được) */}
+      {!loading && !insightHidden && (
+        <WeeklyInsightBubble
+          insight={weeklyInsight}
+          compact
+          dismissible
+          onDismiss={() => setInsightHidden(true)}
+          onOpenWardrobe={openWardrobe}
+        />
       )}
 
       {/* ================================================================= */}

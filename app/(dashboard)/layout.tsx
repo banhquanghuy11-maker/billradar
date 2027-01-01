@@ -41,6 +41,12 @@ export default async function DashboardLayout({
   let streakCount = 0;
   let plan: "free" | "pro" = "free";
   let proExpiresAt: string | null = null;
+  let tingCoins = 50;
+  let equippedHat: string | null = null;
+  let equippedEyewear: string | null = null;
+  let equippedAccessory: string | null = null;
+  let soundEnabled = true;
+  let mascotInventory: string[] = [];
   const isAdmin = isAdminEmail(user.email);
 
   try {
@@ -51,10 +57,12 @@ export default async function DashboardLayout({
       reader = supabase;
     }
 
-    const [profileRes, paymentsRes, itemsRes] = await Promise.all([
+    const [profileRes, paymentsRes, itemsRes, invRes] = await Promise.all([
       reader
         .from("profiles")
-        .select("display_name, full_name, avatar_url, plan, pro_expires_at")
+        .select(
+          "display_name, full_name, avatar_url, plan, pro_expires_at, ting_coins, equipped_hat, equipped_eyewear, equipped_accessory, sound_enabled"
+        )
         .eq("id", user.id)
         .maybeSingle(),
       reader
@@ -64,6 +72,10 @@ export default async function DashboardLayout({
       reader
         .from("recurring_items")
         .select("item_type, status, next_due_date")
+        .eq("user_id", user.id),
+      reader
+        .from("mascot_inventory")
+        .select("item_key")
         .eq("user_id", user.id),
     ]);
 
@@ -82,6 +94,16 @@ export default async function DashboardLayout({
       plan = "pro";
     }
     proExpiresAt = profile?.pro_expires_at ?? null;
+    if (typeof profile?.ting_coins === "number") {
+      tingCoins = profile.ting_coins;
+    }
+    equippedHat = profile?.equipped_hat ?? null;
+    equippedEyewear = profile?.equipped_eyewear ?? null;
+    equippedAccessory = profile?.equipped_accessory ?? null;
+    if (typeof profile?.sound_enabled === "boolean") {
+      soundEnabled = profile.sound_enabled;
+    }
+    mascotInventory = (invRes.data ?? []).map((r) => r.item_key);
 
     streakCount = computeGamification({
       payments: paymentsRes.data ?? [],
@@ -108,6 +130,14 @@ export default async function DashboardLayout({
         isPro,
         plan: isPro ? "pro" : "free",
         proExpiresAt,
+        tingCoins,
+        equipped: {
+          hat: equippedHat,
+          eyewear: equippedEyewear,
+          accessory: equippedAccessory,
+        },
+        mascotInventory,
+        soundEnabled,
       }}
     >
       {children}

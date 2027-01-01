@@ -303,6 +303,7 @@ export const updateProfileSchema = z
     bank_account_name: optionalNullableTrimmedString(100),
     email_notifications: z.boolean().optional(),
     push_notifications: z.boolean().optional(),
+    sound_enabled: z.boolean().optional(),
     reminder_hour: z.coerce
       .number()
       .int("Khung giờ nhắc phải là số nguyên")

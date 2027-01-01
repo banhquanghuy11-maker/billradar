@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { grantCoinsToUser } from "@/lib/coins/server";
 import { canUserAccessItem, enrichRecurringItems } from "@/lib/groups/server";
 import { calculateMyShare, calculateNextDueDate } from "@/src/lib/billing-date";
 import {
@@ -137,7 +138,10 @@ export async function POST(request: Request, context: RouteContext) {
       );
     }
 
-    const [enriched] = await enrichRecurringItems(admin, [updatedItem], user.id);
+    const [[enriched], coinReward] = await Promise.all([
+      enrichRecurringItems(admin, [updatedItem], user.id),
+      grantCoinsToUser(admin, user.id, "pay_bill").catch(() => null),
+    ]);
 
     return NextResponse.json({
       item: enriched,
@@ -148,6 +152,7 @@ export async function POST(request: Request, context: RouteContext) {
       },
       previous_due_date: dueDateSnapshot,
       next_due_date: nextDueDate,
+      coin_reward: coinReward,
     });
   } catch (err) {
     return NextResponse.json(

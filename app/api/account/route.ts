@@ -73,6 +73,9 @@ export async function DELETE(request: Request) {
     // 3. Dùng Service Role Client xóa sạch dữ liệu liên quan theo đúng thứ tự khóa ngoại
 
     const userOwnedTables = [
+      "piggy_logs",
+      "piggy_banks",
+      "mascot_inventory",
       "transactions",
       "wallets",
       "pro_orders",

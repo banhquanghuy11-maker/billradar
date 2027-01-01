@@ -16,6 +16,7 @@ import {
   Pencil,
   QrCode,
   ShieldCheck,
+  Shirt,
   Sparkles,
   Users,
 } from "lucide-react";
@@ -27,7 +28,9 @@ import {
 } from "@/src/lib/avatar-presets";
 import type { GamificationSummary } from "@/src/lib/gamification";
 import { formatProExpiryDateVn } from "@/src/lib/subscription";
+import { TingViMascot } from "@/components/brand/tingvi-mascot";
 import { GroupIconBadge } from "@/components/groups/group-icon";
+import { useMascot } from "@/components/mascot/mascot-context";
 import { ProCrownBadge } from "@/components/pro/pro-badge";
 import { usePro } from "@/components/pro/pro-context";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -100,6 +103,7 @@ function formatJoinedMonthYear(iso: string): string {
 
 export function ProfileView() {
   const { isPro, isAdmin, proExpiresAt, openUpgradeModal } = usePro();
+  const { tingCoins, openWardrobe } = useMascot();
   const [data, setData] = React.useState<ProfilePageResponse | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
@@ -438,6 +442,39 @@ export function ProfileView() {
               )}
             </div>
           </div>
+        </CardContent>
+      </Card>
+
+      {/* 1.5. TỦ ĐỒ BÉ VÍ CHIBI */}
+      <Card className="border-rose-200/90 bg-gradient-to-r from-[#FFE4EC]/75 via-card to-[#FEF3C7]/60 dark:border-rose-900/60 dark:from-rose-950/35 dark:via-card dark:to-amber-950/20">
+        <CardContent className="flex items-center justify-between gap-3 p-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <TingViMascot variant="happy" animated className="size-15 shrink-0" />
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <p className="text-sm sm:text-base font-black text-foreground">
+                  Tủ đồ Bé Ví
+                </p>
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-black text-amber-900 tabular-nums dark:bg-amber-950/80 dark:text-amber-200">
+                  🪙 {tingCoins} Xu
+                </span>
+              </div>
+              <p className="truncate text-xs font-bold text-muted-foreground">
+                Đổi mũ, kính &amp; phụ kiện cực xinh cho Bé Ví
+              </p>
+            </div>
+          </div>
+
+          <Button
+            type="button"
+            size="sm"
+            variant="accent"
+            onClick={openWardrobe}
+            className="shrink-0"
+          >
+            <Shirt className="size-4" />
+            <span>Phối đồ</span>
+          </Button>
         </CardContent>
       </Card>
 

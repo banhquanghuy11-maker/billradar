@@ -14,6 +14,7 @@ import {
   Plus,
   Settings,
   ShieldCheck,
+  Shirt,
   UserCircle2,
   Users,
   Wallet,
@@ -38,7 +39,13 @@ import { ProProvider, usePro } from "@/components/pro/pro-context";
 import { UserAvatar } from "@/components/profile/user-avatar";
 import { InAppBrowserBanner } from "@/components/pwa/in-app-browser-banner";
 import { ThemeQuickToggle } from "@/components/theme/theme-toggle";
+import {
+  MascotProvider,
+  useMascot,
+} from "@/components/mascot/mascot-context";
+import { MascotWardrobeDialog } from "@/components/mascot/mascot-wardrobe-dialog";
 import { QuickAddSheet } from "@/components/transactions/quick-add-sheet";
+import type { MascotEquipped } from "@/src/lib/mascot-items";
 import type { TransactionDTO } from "@/src/lib/wallets";
 
 interface NavItem {
@@ -81,6 +88,10 @@ interface AppShellProps {
     isPro?: boolean;
     plan?: "free" | "pro";
     proExpiresAt?: string | null;
+    tingCoins?: number;
+    equipped?: MascotEquipped;
+    mascotInventory?: string[];
+    soundEnabled?: boolean;
   };
   children: React.ReactNode;
 }
@@ -93,7 +104,15 @@ export function AppShell({ user, children }: AppShellProps) {
       initialPlan={user?.plan ?? (user?.isPro ? "pro" : "free")}
       initialProExpiresAt={user?.proExpiresAt ?? null}
     >
-      <AppShellInner user={user}>{children}</AppShellInner>
+      <MascotProvider
+        userId={user?.id ?? ""}
+        initialCoins={user?.tingCoins ?? 50}
+        initialEquipped={user?.equipped}
+        initialInventory={user?.mascotInventory ?? []}
+        initialSoundEnabled={user?.soundEnabled ?? true}
+      >
+        <AppShellInner user={user}>{children}</AppShellInner>
+      </MascotProvider>
     </ProProvider>
   );
 }
@@ -103,6 +122,7 @@ function AppShellInner({ user, children }: AppShellProps) {
   const router = useRouter();
   const { isPro, isAdmin: proIsAdmin, proExpiresAt, openUpgradeModal } =
     usePro();
+  const { tingCoins, openWardrobe } = useMascot();
 
   const [signingOut, setSigningOut] = React.useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = React.useState(false);
@@ -387,6 +407,24 @@ function AppShellInner({ user, children }: AppShellProps) {
             role="menuitem"
             onClick={() => {
               setAccountMenuOpen(false);
+              openWardrobe();
+            }}
+            className="flex min-h-10 w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-sm font-bold text-foreground transition-colors hover:bg-muted active:scale-[0.98] cursor-pointer"
+          >
+            <span className="flex items-center gap-2.5">
+              <Shirt className="size-4 shrink-0 text-rose-500" />
+              <span>Tủ đồ Bé Ví</span>
+            </span>
+            <span className="rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-black text-amber-900 tabular-nums dark:bg-amber-950/70 dark:text-amber-200">
+              🪙 {tingCoins}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setAccountMenuOpen(false);
               openUpgradeModal(null);
             }}
             className="flex min-h-10 w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-sm font-extrabold text-amber-700 transition-colors hover:bg-amber-50 active:scale-[0.98] cursor-pointer dark:text-amber-300 dark:hover:bg-amber-950/40"
@@ -533,7 +571,7 @@ function AppShellInner({ user, children }: AppShellProps) {
             className="inline-flex shrink-0 items-center gap-2 md:hidden focus:outline-none"
           >
             <div className="flex size-8 items-center justify-center rounded-xl bg-emerald-50 p-0.5 ring-2 ring-emerald-200/80 dark:bg-emerald-950/50 dark:ring-emerald-800">
-              <TingViMascot className="size-7" />
+              <TingViMascot equipped={null} className="size-7" />
             </div>
             <span className="text-base font-black tracking-tight text-foreground">
               Ting<span className="text-primary">Ví</span>
@@ -639,6 +677,9 @@ function AppShellInner({ user, children }: AppShellProps) {
           window.dispatchEvent(new CustomEvent("tingvi:recurring-changed"));
         }}
       />
+
+      {/* Tủ đồ & Cửa hàng phụ kiện Bé Ví */}
+      <MascotWardrobeDialog />
 
       {/* Hiệu ứng lấp lánh / confetti pastel nhẹ khi bấm Đã đóng hoặc Lưu */}
       <SparkleBurstOverlay />
