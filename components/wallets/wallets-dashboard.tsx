@@ -35,6 +35,7 @@ import type { RecurringItemDTO } from "@/components/items/types";
 import { useMascot } from "@/components/mascot/mascot-context";
 import { WeeklyInsightBubble } from "@/components/mascot/weekly-insight-bubble";
 import { PiggyBankSection } from "@/components/piggy/piggy-bank-section";
+import { usePrivacy } from "@/components/privacy/privacy-context";
 import { StoryShareDialog } from "@/components/recap/story-share-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -55,8 +56,6 @@ import {
   SpendingDonutSvg,
   type DonutSliceItem,
 } from "./spending-donut-svg";
-
-const HIDE_BALANCE_KEY = "tingvi_hide_wallet_balance";
 
 const WALLET_TYPE_OPTIONS: Array<{ value: WalletType; label: string; emoji: string }> = [
   { value: "cash", label: "Tiền mặt", emoji: "💵" },
@@ -94,6 +93,8 @@ function formatMonthTitle(monthKey: string): string {
 
 export function WalletsDashboard() {
   const { openWardrobe } = useMascot();
+  const { hideAmounts: hideBalance, toggleHideAmounts: toggleHideBalance } =
+    usePrivacy();
   const [activeSubTab, setActiveSubTab] = React.useState<"wallets" | "piggy">(
     "wallets"
   );
@@ -111,7 +112,6 @@ export function WalletsDashboard() {
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [toastMessage, setToastMessage] = React.useState<string | null>(null);
 
-  const [hideBalance, setHideBalance] = React.useState(false);
   const [selectedCategory, setSelectedCategory] = React.useState<string | null>(
     null
   );
@@ -143,7 +143,6 @@ export function WalletsDashboard() {
 
   React.useEffect(() => {
     try {
-      setHideBalance(window.localStorage.getItem(HIDE_BALANCE_KEY) === "1");
       const params = new URLSearchParams(window.location.search);
       if (params.get("tab") === "piggy") {
         setActiveSubTab("piggy");
@@ -152,18 +151,6 @@ export function WalletsDashboard() {
       // Bỏ qua
     }
   }, []);
-
-  function toggleHideBalance() {
-    setHideBalance((prev) => {
-      const next = !prev;
-      try {
-        window.localStorage.setItem(HIDE_BALANCE_KEY, next ? "1" : "0");
-      } catch {
-        // Bỏ qua
-      }
-      return next;
-    });
-  }
 
   const showToast = React.useCallback((msg: string) => {
     setToastMessage(msg);

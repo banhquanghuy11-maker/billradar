@@ -7,6 +7,8 @@ import {
   CalendarClock,
   CalendarSync,
   Crown,
+  Eye,
+  EyeOff,
   Gift,
   NotebookPen,
   Pencil,
@@ -56,6 +58,7 @@ import type { ProfileDTO, RecurringItemDTO } from "@/components/items/types";
 import { VietQRModal } from "@/components/items/vietqr-modal";
 import { ProCrownBadge } from "@/components/pro/pro-badge";
 import { usePro } from "@/components/pro/pro-context";
+import { usePrivacy } from "@/components/privacy/privacy-context";
 import {
   getGroupIdFromSpace,
   makeGroupSpaceFilter,
@@ -205,6 +208,7 @@ function formatDayGroupHeader(dateKey: string, todayKey: string): string {
 
 export function RadarDashboard() {
   const { isPro, openUpgradeModal } = usePro();
+  const { hideAmounts, toggleHideAmounts } = usePrivacy();
   const { openWardrobe, openQuests, claimableQuestsCount, allQuestsClaimed } =
     useMascot();
   const currentMonthKey = React.useMemo(() => getVnMonthKey(), []);
@@ -880,6 +884,19 @@ export function RadarDashboard() {
                     <span className="text-xs font-black text-muted-foreground">
                       Hôm nay được tiêu
                     </span>
+                    <button
+                      type="button"
+                      onClick={toggleHideAmounts}
+                      aria-label={hideAmounts ? "Hiện số tiền" : "Ẩn số tiền"}
+                      title={hideAmounts ? "Hiện số tiền" : "Ẩn số tiền"}
+                      className="inline-flex size-6 items-center justify-center rounded-full bg-card/85 text-muted-foreground hover:text-foreground active:scale-90 cursor-pointer"
+                    >
+                      {hideAmounts ? (
+                        <EyeOff className="size-3.5" />
+                      ) : (
+                        <Eye className="size-3.5" />
+                      )}
+                    </button>
                     <Badge
                       variant="outline"
                       className={cn(
@@ -899,7 +916,7 @@ export function RadarDashboard() {
                       allowanceTheme.amountClass
                     )}
                   >
-                    {formatVND(dailyAllowance.dailyAmount)}
+                    {hideAmounts ? "••••••" : formatVND(dailyAllowance.dailyAmount)}
                   </p>
                 </div>
 
@@ -937,13 +954,13 @@ export function RadarDashboard() {
                   <span className="truncate text-muted-foreground tabular-nums">
                     Đã chi tháng này:{" "}
                     <strong className="font-black text-foreground">
-                      {formatVND(dailyExpenseThisMonth)}
+                      {hideAmounts ? "••••••" : formatVND(dailyExpenseThisMonth)}
                     </strong>
                   </span>
                   <span className="shrink-0 text-muted-foreground tabular-nums whitespace-nowrap">
                     Sắp đến hạn:{" "}
                     <strong className="font-black text-foreground">
-                      {formatVND(due7dTotal)}
+                      {hideAmounts ? "••••••" : formatVND(due7dTotal)}
                     </strong>
                   </span>
                 </div>
@@ -1166,11 +1183,17 @@ export function RadarDashboard() {
                   {hasActiveTxFilter && (
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/50 px-3 py-1.5 text-xs font-extrabold tabular-nums">
                       <span className="text-rose-600 dark:text-rose-400">
-                        Chi: -{formatVND(filteredTotals.expense)}
+                        Chi:{" "}
+                        {hideAmounts
+                          ? "••••••"
+                          : `-${formatVND(filteredTotals.expense)}`}
                       </span>
                       {filteredTotals.income > 0 && (
                         <span className="text-emerald-600 dark:text-emerald-400">
-                          Thu: +{formatVND(filteredTotals.income)}
+                          Thu:{" "}
+                          {hideAmounts
+                            ? "••••••"
+                            : `+${formatVND(filteredTotals.income)}`}
                         </span>
                       )}
                       <button
@@ -1248,7 +1271,9 @@ export function RadarDashboard() {
                     </span>
                     {group.dayExpense > 0 && (
                       <span className="text-xs font-extrabold text-rose-600 dark:text-rose-400 tabular-nums">
-                        -{formatVND(group.dayExpense)}
+                        {hideAmounts
+                          ? "••••••"
+                          : `-${formatVND(group.dayExpense)}`}
                       </span>
                     )}
                   </div>
@@ -1309,8 +1334,9 @@ export function RadarDashboard() {
                                   : "text-rose-600 dark:text-rose-400"
                               )}
                             >
-                              {isIncome ? "+" : "-"}
-                              {formatVND(tx.amount)}
+                              {hideAmounts
+                                ? "••••••"
+                                : `${isIncome ? "+" : "-"}${formatVND(tx.amount)}`}
                             </span>
 
                             {!isPending && (
@@ -1488,7 +1514,7 @@ export function RadarDashboard() {
                         </div>
                       </div>
                       <p className="shrink-0 text-sm font-black text-emerald-600 dark:text-emerald-400 tabular-nums whitespace-nowrap">
-                        {formatVND(rec.my_share_amount)}
+                        {hideAmounts ? "••••••" : formatVND(rec.my_share_amount)}
                       </p>
                     </div>
                   );

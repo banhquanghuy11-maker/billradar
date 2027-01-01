@@ -67,6 +67,9 @@ export interface Database {
           last_coin_reward_date: string | null;
           daily_coin_earned: number;
           streak_freezes: number;
+          onboarding_completed: boolean;
+          referral_code: string | null;
+          referred_by: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -98,6 +101,9 @@ export interface Database {
           last_coin_reward_date?: string | null;
           daily_coin_earned?: number;
           streak_freezes?: number;
+          onboarding_completed?: boolean;
+          referral_code?: string | null;
+          referred_by?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -129,6 +135,9 @@ export interface Database {
           last_coin_reward_date?: string | null;
           daily_coin_earned?: number;
           streak_freezes?: number;
+          onboarding_completed?: boolean;
+          referral_code?: string | null;
+          referred_by?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -724,6 +733,30 @@ export interface Database {
           quest_key?: string;
           reward_coins?: number;
           claimed_at?: string;
+        };
+        Relationships: [];
+      };
+      referrals: {
+        Row: {
+          id: string;
+          referrer_id: string;
+          referred_id: string;
+          reward_coins: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          referrer_id: string;
+          referred_id: string;
+          reward_coins?: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          referrer_id?: string;
+          referred_id?: string;
+          reward_coins?: number;
+          created_at?: string;
         };
         Relationships: [];
       };

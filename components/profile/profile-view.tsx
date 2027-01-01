@@ -52,6 +52,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { RecapDialog } from "@/components/recap/recap-dialog";
 import { StoryShareDialog } from "@/components/recap/story-share-dialog";
+import { ReferralCard } from "@/components/referral/referral-card";
 import { AvatarPickerDialog } from "./avatar-picker-dialog";
 import { TrophyCabinet } from "./trophy-cabinet";
 import { UserAvatar } from "./user-avatar";
@@ -490,6 +491,9 @@ export function ProfileView() {
           </Button>
         </CardContent>
       </Card>
+
+      {/* 1.6. THẺ MỜI BẠN BÈ CÙNG NUÔI BÉ VÍ */}
+      <ReferralCard />
 
       {/* 2. HÀNG 4 CHỈ SỐ CÁ NHÂN NỔI BẬT (2x2 Mobile, 4 cột Desktop) */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

@@ -70,6 +70,25 @@ export async function DELETE(request: Request) {
       );
     }
 
+    // 2.6. Gỡ tham chiếu giới thiệu trước khi xóa hồ sơ để không vướng khóa ngoại
+    try {
+      await Promise.all([
+        admin
+          .from("referrals")
+          .delete()
+          .or(`referrer_id.eq.${userId},referred_id.eq.${userId}`),
+        admin
+          .from("profiles")
+          .update({ referred_by: null })
+          .eq("referred_by", userId),
+      ]);
+    } catch (refCleanErr) {
+      console.warn(
+        "[DELETE /api/account] Bỏ qua lỗi dọn referrals:",
+        refCleanErr
+      );
+    }
+
     // 3. Dùng Service Role Client xóa sạch dữ liệu liên quan theo đúng thứ tự khóa ngoại
 
     const userOwnedTables = [

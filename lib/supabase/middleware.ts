@@ -1,5 +1,9 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import {
+  normalizeReferralCode,
+  REFERRAL_COOKIE_NAME,
+} from "@/src/lib/referral";
 import type { Database } from "@/types/database";
 
 const PUBLIC_PATHS = [
@@ -73,7 +77,16 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const { pathname, search } = request.nextUrl;
+  const refCode = normalizeReferralCode(request.nextUrl.searchParams.get("ref"));
   const publicRoute = isPublicPath(pathname);
+
+  if (refCode) {
+    supabaseResponse.cookies.set(REFERRAL_COOKIE_NAME, refCode, {
+      path: "/",
+      maxAge: 60 * 60 * 24 * 7,
+      sameSite: "lax",
+    });
+  }
 
   if (!user && !publicRoute) {
     if (pathname.startsWith("/api/")) {
@@ -87,17 +100,38 @@ export async function updateSession(request: NextRequest) {
     loginUrl.pathname = "/login";
     if (pathname !== "/") {
       loginUrl.searchParams.set("next", `${pathname}${search}`);
+      if (refCode) {
+        loginUrl.searchParams.set("ref", refCode);
+      }
+    } else if (refCode) {
+      loginUrl.search = `?ref=${encodeURIComponent(refCode)}`;
     } else {
       loginUrl.search = "";
     }
-    return NextResponse.redirect(loginUrl);
+    const redirectRes = NextResponse.redirect(loginUrl);
+    if (refCode) {
+      redirectRes.cookies.set(REFERRAL_COOKIE_NAME, refCode, {
+        path: "/",
+        maxAge: 60 * 60 * 24 * 7,
+        sameSite: "lax",
+      });
+    }
+    return redirectRes;
   }
 
   if (user && pathname === "/login") {
     const dashboardUrl = request.nextUrl.clone();
     dashboardUrl.pathname = "/";
-    dashboardUrl.search = "";
-    return NextResponse.redirect(dashboardUrl);
+    dashboardUrl.search = refCode ? `?ref=${encodeURIComponent(refCode)}` : "";
+    const redirectRes = NextResponse.redirect(dashboardUrl);
+    if (refCode) {
+      redirectRes.cookies.set(REFERRAL_COOKIE_NAME, refCode, {
+        path: "/",
+        maxAge: 60 * 60 * 24 * 7,
+        sameSite: "lax",
+      });
+    }
+    return redirectRes;
   }
 
   return supabaseResponse;

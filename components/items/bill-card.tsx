@@ -13,6 +13,7 @@ import type { ItemStatus } from "@/types/database";
 import { formatVND } from "@/src/lib/billing-date";
 import { resolveServiceVisual } from "@/src/lib/service-icons";
 import { GroupMemberAvatar } from "@/components/groups/group-icon";
+import { useOptionalPrivacy } from "@/components/privacy/privacy-context";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ITEM_STATUS_LABELS, type RecurringItemDTO } from "./types";
 
@@ -81,6 +82,7 @@ export function BillCard({
   onToggleContribution,
   onOpenQR,
 }: BillCardProps) {
+  const { hideAmounts } = useOptionalPrivacy();
   const visual = resolveServiceVisual({
     name: item.name,
     category: item.category,
@@ -193,7 +195,7 @@ export function BillCard({
             className="text-right cursor-pointer focus:outline-none"
           >
             <span className="block text-sm sm:text-[15px] font-black tracking-tight text-foreground tabular-nums whitespace-nowrap">
-              {formatVND(item.my_share)}
+              {hideAmounts ? "••••••" : formatVND(item.my_share)}
             </span>
           </button>
 

@@ -31,13 +31,14 @@ import {
 } from "@/components/help/help-center-dialog";
 import { ItemFormDialog } from "@/components/items/item-form-dialog";
 import {
-  getOnboardingStorageKey,
   OnboardingWizard,
 } from "@/components/onboarding/onboarding-wizard";
+import { PrivacyProvider } from "@/components/privacy/privacy-context";
 import { ProCrownBadge } from "@/components/pro/pro-badge";
 import { ProProvider, usePro } from "@/components/pro/pro-context";
 import { UserAvatar } from "@/components/profile/user-avatar";
 import { InAppBrowserBanner } from "@/components/pwa/in-app-browser-banner";
+import { ReferralAutoClaim } from "@/components/referral/referral-auto-claim";
 import { ThemeQuickToggle } from "@/components/theme/theme-toggle";
 import { DailyQuestsDialog } from "@/components/mascot/daily-quests-dialog";
 import {
@@ -94,6 +95,7 @@ interface AppShellProps {
     equipped?: MascotEquipped;
     mascotInventory?: string[];
     soundEnabled?: boolean;
+    onboardingCompleted?: boolean;
   };
   children: React.ReactNode;
 }
@@ -114,7 +116,9 @@ export function AppShell({ user, children }: AppShellProps) {
         initialInventory={user?.mascotInventory ?? []}
         initialSoundEnabled={user?.soundEnabled ?? true}
       >
-        <AppShellInner user={user}>{children}</AppShellInner>
+        <PrivacyProvider userId={user?.id ?? ""}>
+          <AppShellInner user={user}>{children}</AppShellInner>
+        </PrivacyProvider>
       </MascotProvider>
     </ProProvider>
   );
@@ -221,21 +225,15 @@ function AppShellInner({ user, children }: AppShellProps) {
   const shortName = getShortGreetingName(liveFullName, safeEmail);
   const safeStreak = Number(user?.streakCount ?? 0) || 0;
   const isAdmin = Boolean(user?.isAdmin || proIsAdmin);
+  const onboardingCompleted = user?.onboardingCompleted !== false;
 
-  // Tự động bật Onboarding Wizard cho người mới đăng nhập lần đầu
+  // Tự động bật màn hình Chào tân thủ Chibi 30 giây khi tài khoản có onboarding_completed = false
   React.useEffect(() => {
     if (!safeUserId) return;
-    try {
-      const done = window.localStorage.getItem(
-        getOnboardingStorageKey(safeUserId)
-      );
-      if (done !== "true") {
-        setOnboardingOpen(true);
-      }
-    } catch {
-      // Bỏ qua nếu trình duyệt chặn localStorage
+    if (!onboardingCompleted) {
+      setOnboardingOpen(true);
     }
-  }, [safeUserId]);
+  }, [safeUserId, onboardingCompleted]);
 
   // Cho phép trang Cài đặt hoặc các thành phần con mở Trung tâm Hướng dẫn / Onboarding / Góp ý
   React.useEffect(() => {
@@ -596,7 +594,7 @@ function AppShellInner({ user, children }: AppShellProps) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-3.5 py-4 pb-[calc(7.5rem+env(safe-area-inset-bottom,0px))] sm:px-4 sm:py-5 md:px-8 md:py-6 md:pb-8">
+        <main className="mx-auto w-full max-w-5xl flex-1 px-3.5 py-4 pb-[calc(8.75rem+env(safe-area-inset-bottom,0px))] sm:px-4 sm:py-5 md:px-8 md:py-6 md:pb-8">
           {/* Cảnh báo nếu mở từ trình duyệt nội bộ Zalo / Messenger / Facebook */}
           <InAppBrowserBanner />
           {children}
@@ -700,10 +698,19 @@ function AppShellInner({ user, children }: AppShellProps) {
       {/* Hộp thoại Góp ý / Báo lỗi */}
       <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
 
-      {/* Onboarding Wizard 3 bước cho người mới */}
+      {/* Tự động lưu mã mời ?ref=... và nhận thưởng giới thiệu */}
+      {safeUserId && (
+        <ReferralAutoClaim
+          userId={safeUserId}
+          onboardingCompleted={onboardingCompleted}
+        />
+      )}
+
+      {/* Màn hình Chào tân thủ Chibi 30 giây */}
       {safeUserId && (
         <OnboardingWizard
           userId={safeUserId}
+          initialDisplayName={liveFullName || displayName}
           open={onboardingOpen}
           onOpenChange={setOnboardingOpen}
         />

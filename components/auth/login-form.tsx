@@ -18,6 +18,11 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { loginSchema, registerSchema } from "@/lib/validations/auth";
+import {
+  normalizeReferralCode,
+  readPendingReferralCode,
+  savePendingReferralCode,
+} from "@/src/lib/referral";
 import { TingViMascot } from "@/components/brand/tingvi-mascot";
 import { HelpCenterDialog } from "@/components/help/help-center-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -113,6 +118,20 @@ export function LoginForm() {
   const isJoinInviteRedirect = safeNextPath.startsWith("/join/");
   const callbackError = searchParams.get("error");
   const accountDeleted = searchParams.get("account_deleted") === "1";
+  const urlRefCode = normalizeReferralCode(searchParams.get("ref"));
+  const [activeRefCode, setActiveRefCode] = React.useState<string | null>(
+    urlRefCode
+  );
+
+  React.useEffect(() => {
+    if (urlRefCode) {
+      savePendingReferralCode(urlRefCode);
+      setActiveRefCode(urlRefCode);
+    } else {
+      const saved = readPendingReferralCode();
+      if (saved) setActiveRefCode(saved);
+    }
+  }, [urlRefCode]);
 
   const [activeTab, setActiveTab] = React.useState<"login" | "register">("login");
   const [installGuideOpen, setInstallGuideOpen] = React.useState(false);
@@ -338,6 +357,18 @@ export function LoginForm() {
                   </AlertTitle>
                   <AlertDescription className="text-xs font-semibold">
                     Đăng nhập (hoặc tạo tài khoản mới) để tự động quay lại trang gia nhập nhóm ngay nhé!
+                  </AlertDescription>
+                </Alert>
+              )}
+
+              {activeRefCode && !isJoinInviteRedirect && (
+                <Alert className="rounded-2xl border-2 border-amber-200 bg-[#FEF3C7]/90 text-amber-950 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-100">
+                  <Sparkles className="size-4 text-amber-600 dark:text-amber-400" />
+                  <AlertTitle className="font-black">
+                    Quà mời bạn bè ({activeRefCode})
+                  </AlertTitle>
+                  <AlertDescription className="text-xs font-bold">
+                    Đăng nhập để cả hai cùng nhận +50 Xu mua đồ cho Bé Ví nhé!
                   </AlertDescription>
                 </Alert>
               )}
@@ -579,7 +610,7 @@ export function LoginForm() {
           <span>•</span>
           <span className="inline-flex items-center gap-1">
             <ShieldCheck className="size-3.5 text-primary" />
-            Bảo vệ dữ liệu riêng tư bằng Supabase RLS
+            Dữ liệu của bạn luôn được bảo vệ riêng tư
           </span>
         </div>
 

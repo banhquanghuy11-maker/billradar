@@ -26,7 +26,7 @@ const PRIVACY_SECTIONS = [
     title: "1. Dữ liệu TingVí lưu trữ",
     accent: "text-emerald-600 dark:text-emerald-400",
     points: [
-      "Thông tin tài khoản cơ bản: địa chỉ email, tên hiển thị và ảnh đại diện (nếu bạn đăng nhập bằng Google OAuth).",
+      "Thông tin tài khoản cơ bản: địa chỉ email, tên hiển thị và ảnh đại diện (nếu bạn đăng nhập bằng Google).",
       "Dữ liệu chi tiêu do bạn tự nhập: danh sách khoản chi định kỳ, gói đăng ký, gói dùng thử, hạn mức ví tháng và lịch sử các lần bạn bấm \"Đã đóng\".",
       "Thông tin tạo mã VietQR (tùy chọn): mã ngân hàng, số tài khoản và tên chủ tài khoản do bạn chủ động điền để tạo ảnh QR chia tiền với bạn bè.",
       "Cấu hình thông báo: giờ nhận chuông nhắc, trạng thái bật/tắt Email và thông báo trên thiết bị (khi bạn chủ động cho phép).",
@@ -47,7 +47,7 @@ const PRIVACY_SECTIONS = [
     title: "3. Cách dữ liệu của bạn được bảo vệ",
     accent: "text-sky-600 dark:text-sky-400",
     points: [
-      "Toàn bộ dữ liệu được lưu trữ bảo mật trên Supabase và bảo vệ bằng cơ chế phân quyền theo từng dòng dữ liệu (Row Level Security — RLS).",
+      "Toàn bộ dữ liệu được lưu trữ an toàn trên máy chủ đám mây và tách biệt hoàn toàn theo từng tài khoản riêng tư.",
       "Chỉ tài khoản đã đăng nhập của chính bạn mới có quyền xem, chỉnh sửa hoặc xóa các khoản chi và lịch sử thanh toán của mình.",
       "TingVí không bán, cho thuê hay chia sẻ dữ liệu cá nhân của bạn cho bên thứ ba vì mục đích quảng cáo.",
     ],

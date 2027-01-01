@@ -111,7 +111,7 @@ export function RecapDialog({ open, onOpenChange }: RecapDialogProps) {
       triggerPngDownload(blob, data.selectedMonth);
     } catch (err) {
       setErrorMessage(
-        err instanceof Error ? err.message : "Không thể xuất ảnh PNG."
+        err instanceof Error ? err.message : "Không thể tạo ảnh để lưu."
       );
     } finally {
       setExporting(null);
@@ -171,7 +171,7 @@ export function RecapDialog({ open, onOpenChange }: RecapDialogProps) {
               <span>Tổng kết tháng</span>
             </DialogTitle>
             <DialogDescription className="text-xs font-semibold">
-              Thẻ tổng kết cuối tháng tỷ lệ 9:16 sẵn sàng tải ảnh PNG sắc nét (1080×1920) để khoe Story hoặc lưu kỷ niệm!
+              Thẻ tổng kết cuối tháng sắc nét, sẵn sàng lưu về máy hoặc chia sẻ cùng bạn bè!
             </DialogDescription>
           </DialogHeader>
         </div>

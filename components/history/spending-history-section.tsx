@@ -269,7 +269,7 @@ export function SpendingHistorySection() {
               <span>Tổng kết tháng</span>
             </p>
             <p className="text-xs font-semibold text-muted-foreground">
-              Xem tổng chi tháng, khoản tốn nhất, tiền cứu từ gói Dùng thử &amp; tải ảnh PNG 9:16.
+              Xem tổng chi tháng, khoản tốn nhất, tiền cứu từ gói Dùng thử và lưu ảnh đẹp chia sẻ.
             </p>
           </div>
           <Button

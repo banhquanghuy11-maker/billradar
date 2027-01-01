@@ -155,7 +155,7 @@ export function AvatarPickerDialog({
     setErrorMessage(null);
     if (!ALLOWED_INPUT_TYPES.includes(file.type)) {
       setErrorMessage(
-        "Vui lòng chọn ảnh định dạng JPG, PNG hoặc WebP."
+        "Vui lòng chọn tệp ảnh chụp hợp lệ nhé!"
       );
       return;
     }
@@ -285,7 +285,7 @@ export function AvatarPickerDialog({
                   Tải ảnh từ máy của bạn
                 </p>
                 <p className="text-[11px] font-semibold text-muted-foreground leading-snug">
-                  Tự động cắt vuông chính giữa và nén gọn nhẹ (&lt; 2MB), hỗ trợ JPG, PNG, WebP.
+                  Tự động cắt vuông chính giữa và thu gọn nhẹ nhàng cho bạn.
                 </p>
 
                 <input

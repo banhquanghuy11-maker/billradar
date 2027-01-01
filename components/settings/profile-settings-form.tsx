@@ -14,11 +14,13 @@ import {
   ChevronRight,
   Clock,
   Compass,
+  EyeOff,
   FileSpreadsheet,
   FileText,
   HelpCircle,
   Landmark,
   Loader2,
+  Lock,
   Mail,
   MessageSquareHeart,
   Moon,
@@ -44,8 +46,11 @@ import { TingViMascot } from "@/components/brand/tingvi-mascot";
 import { CalendarSyncSheet } from "@/components/calendar/calendar-sync-sheet";
 import type { RecurringItemDTO } from "@/components/items/types";
 import { useMascot } from "@/components/mascot/mascot-context";
+import { PinSetupDialog } from "@/components/privacy/pin-setup-dialog";
+import { usePrivacy } from "@/components/privacy/privacy-context";
 import { ProCrownBadge } from "@/components/pro/pro-badge";
 import { usePro } from "@/components/pro/pro-context";
+import { ReferralCard } from "@/components/referral/referral-card";
 import { ThemeModeSelector } from "@/components/theme/theme-toggle";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -104,6 +109,18 @@ export function ProfileSettingsForm({
   const router = useRouter();
   const { isPro, openUpgradeModal } = usePro();
   const { soundEnabled, toggleSound } = useMascot();
+  const {
+    hideAmounts,
+    setHideAmounts,
+    pinEnabled,
+    enablePin,
+    disablePin,
+    verifyPin,
+  } = usePrivacy();
+  const [pinDialogOpen, setPinDialogOpen] = React.useState(false);
+  const [pinDialogMode, setPinDialogMode] = React.useState<"setup" | "disable">(
+    "setup"
+  );
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
@@ -578,6 +595,39 @@ export function ProfileSettingsForm({
               onCheckedChange={(checked) => void toggleSound(checked)}
             />
           </div>
+
+          <div className="flex items-center justify-between gap-3 rounded-2xl border-2 bg-muted/35 px-3.5 py-2.5">
+            <Label
+              htmlFor="settings-hide-amounts"
+              className="flex items-center gap-2 text-sm font-extrabold"
+            >
+              <EyeOff className="size-4 text-sky-500" />
+              <span>Ẩn số tiền toàn app</span>
+            </Label>
+            <Switch
+              id="settings-hide-amounts"
+              checked={hideAmounts}
+              onCheckedChange={(checked) => setHideAmounts(checked)}
+            />
+          </div>
+
+          <div className="flex items-center justify-between gap-3 rounded-2xl border-2 bg-muted/35 px-3.5 py-2.5">
+            <Label
+              htmlFor="settings-pin-lock"
+              className="flex items-center gap-2 text-sm font-extrabold"
+            >
+              <Lock className="size-4 text-amber-500" />
+              <span>Khóa mã PIN</span>
+            </Label>
+            <Switch
+              id="settings-pin-lock"
+              checked={pinEnabled}
+              onCheckedChange={(checked) => {
+                setPinDialogMode(checked ? "setup" : "disable");
+                setPinDialogOpen(true);
+              }}
+            />
+          </div>
         </CardContent>
       </Card>
 
@@ -996,6 +1046,9 @@ export function ProfileSettingsForm({
         </CardContent>
       </Card>
 
+      {/* 4.5. MỜI BẠN BÈ CÙNG NUÔI BÉ VÍ */}
+      <ReferralCard />
+
       {/* 5. GÓP Ý & HƯỚNG DẪN */}
       <Card className="border-rose-200/80 bg-gradient-to-r from-[#FFE4EC]/60 via-card to-[#E8FBF3]/60 dark:border-rose-900/50 dark:from-[#371F33]/50 dark:via-card dark:to-[#14362C]/40">
         <CardHeader className="pb-2">
@@ -1146,6 +1199,17 @@ export function ProfileSettingsForm({
         items={activeItems}
         reminderHour={reminderHour}
         onToast={(msg) => setSuccessMessage(msg)}
+      />
+
+      {/* Hộp thoại tạo / tắt Khóa mã PIN 4 số */}
+      <PinSetupDialog
+        open={pinDialogOpen}
+        mode={pinDialogMode}
+        onOpenChange={setPinDialogOpen}
+        onEnablePin={enablePin}
+        onDisablePin={disablePin}
+        onVerifyPin={verifyPin}
+        onSuccessToast={(msg) => setSuccessMessage(msg)}
       />
 
       {/* Hộp thoại xác nhận xóa tài khoản */}

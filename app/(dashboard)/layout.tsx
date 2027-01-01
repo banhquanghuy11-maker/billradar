@@ -47,6 +47,7 @@ export default async function DashboardLayout({
   let equippedEyewear: string | null = null;
   let equippedAccessory: string | null = null;
   let soundEnabled = true;
+  let onboardingCompleted = true;
   let mascotInventory: string[] = [];
   const isAdmin = isAdminEmail(user.email);
 
@@ -62,7 +63,7 @@ export default async function DashboardLayout({
       reader
         .from("profiles")
         .select(
-          "display_name, full_name, avatar_url, plan, pro_expires_at, ting_coins, streak_freezes, equipped_hat, equipped_eyewear, equipped_accessory, sound_enabled"
+          "display_name, full_name, avatar_url, plan, pro_expires_at, ting_coins, streak_freezes, equipped_hat, equipped_eyewear, equipped_accessory, sound_enabled, onboarding_completed"
         )
         .eq("id", user.id)
         .maybeSingle(),
@@ -107,6 +108,11 @@ export default async function DashboardLayout({
     if (typeof profile?.sound_enabled === "boolean") {
       soundEnabled = profile.sound_enabled;
     }
+    if (profile) {
+      onboardingCompleted = Boolean(profile.onboarding_completed);
+    } else {
+      onboardingCompleted = false;
+    }
     mascotInventory = (invRes.data ?? []).map((r) => r.item_key);
 
     streakCount = computeGamification({
@@ -143,6 +149,7 @@ export default async function DashboardLayout({
         },
         mascotInventory,
         soundEnabled,
+        onboardingCompleted,
       }}
     >
       {children}
