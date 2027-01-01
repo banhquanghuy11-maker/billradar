@@ -18,6 +18,7 @@ import { formatVND } from "@/src/lib/billing-date";
 import { playCoinTing } from "@/src/lib/chibi-sound";
 import type { ProOrderDTO } from "@/src/lib/subscription";
 import { triggerSparkleBurst } from "@/components/brand/sparkle-burst";
+import { usePro } from "@/components/pro/pro-context";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 
@@ -52,11 +53,13 @@ export function ProCheckoutPanel({
   onOrderUpdated,
   onApproved,
 }: ProCheckoutPanelProps) {
+  const { refreshProStatus } = usePro();
   const [secondsLeft, setSecondsLeft] = React.useState(COUNTDOWN_SECONDS);
   const [markedPaid, setMarkedPaid] = React.useState(
     Boolean(order.user_marked_paid_at) || order.status === "confirmed_by_user"
   );
   const [markingPaid, setMarkingPaid] = React.useState(false);
+  const [graceMessage, setGraceMessage] = React.useState<string | null>(null);
   const [savingQr, setSavingQr] = React.useState(false);
   const [copiedField, setCopiedField] = React.useState<string | null>(null);
   const [qrImgError, setQrImgError] = React.useState(false);
@@ -188,6 +191,15 @@ export function ProCheckoutPanel({
       }
 
       setMarkedPaid(true);
+      if (json.graceActivated) {
+        setGraceMessage(
+          json.message ||
+            "Đã mở khóa tạm TingVí Pro 24h để bạn dùng ngay! Admin sẽ đối chiếu và kích hoạt chính thức trong khung giờ 8h–22h."
+        );
+        await refreshProStatus();
+      } else if (json.message) {
+        setGraceMessage(String(json.message));
+      }
       if (json.order) {
         onOrderUpdated?.(json.order as ProOrderDTO);
       }
@@ -245,6 +257,15 @@ export function ProCheckoutPanel({
           <AlertCircle className="size-4" />
           <AlertDescription className="text-xs font-bold">
             {rejectedNote}
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {graceMessage && !rejectedNote && (
+        <Alert className="rounded-2xl border-2 border-emerald-300 bg-[#E8FBF3] text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-100">
+          <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />
+          <AlertDescription className="text-xs font-extrabold leading-relaxed">
+            {graceMessage}
           </AlertDescription>
         </Alert>
       )}
@@ -408,8 +429,8 @@ export function ProCheckoutPanel({
 
         <p className="text-center text-[11px] font-bold text-muted-foreground leading-relaxed">
           {markedPaid
-            ? "Yêu cầu đã gửi tới Admin để duyệt nhanh. Gói Pro sẽ tự bật ngay khi được xác nhận ✨"
-            : "Quét VietQR chuyển khoản → bấm \"Tôi đã chuyển khoản\" để gửi yêu cầu duyệt nhanh tới Admin ✨"}
+            ? "Admin sẽ đối chiếu và kích hoạt chính thức trong khung giờ 8h–22h."
+            : "Quét VietQR chuyển khoản → bấm \"Tôi đã chuyển khoản\" để mở khóa tạm Pro 24h dùng ngay!"}
         </p>
       </div>
     </div>

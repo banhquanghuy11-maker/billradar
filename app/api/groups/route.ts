@@ -20,7 +20,11 @@ import {
   type GroupDTO,
   type GroupMemberDTO,
 } from "@/src/lib/groups";
-import { simplifyGroupDebts } from "@/src/lib/group-split-engine";
+import {
+  simplifyGroupDebts,
+  toGuestParticipantId,
+  toUserParticipantId,
+} from "@/src/lib/group-split-engine";
 import { FREE_MAX_OWNED_GROUPS } from "@/src/lib/subscription";
 
 export const runtime = "nodejs";
@@ -101,33 +105,46 @@ export async function GET() {
       myMemberships.map((m) => [m.group_id, normalizeGroupRole(m.role)])
     );
 
-    // 2. Song song tải chi tiết nhóm, thành viên, hóa đơn chia tiền, phân bổ & tất toán (0 N+1)
-    const [groupsRes, allMembersRes, expensesRes, splitsRes, settlementsRes] =
-      await Promise.all([
-        admin
-          .from("groups")
-          .select("*")
-          .in("id", groupIds)
-          .order("created_at", { ascending: false }),
-        admin
-          .from("group_members")
-          .select("*")
-          .in("group_id", groupIds)
-          .order("joined_at", { ascending: true }),
-        admin
-          .from("group_expenses")
-          .select("id, group_id, paid_by, total_amount, entry_type")
-          .in("group_id", groupIds)
-          .eq("entry_type", "split_bill"),
-        admin
-          .from("group_expense_splits")
-          .select("group_id, expense_id, user_id, share_amount")
-          .in("group_id", groupIds),
-        admin
-          .from("group_settlements")
-          .select("group_id, from_user_id, to_user_id, amount, status")
-          .in("group_id", groupIds),
-      ]);
+    // 2. Song song tải chi tiết nhóm, thành viên thật, thành viên ảo, hóa đơn chia tiền, phân bổ & tất toán (0 N+1)
+    const [
+      groupsRes,
+      allMembersRes,
+      allGuestsRes,
+      expensesRes,
+      splitsRes,
+      settlementsRes,
+    ] = await Promise.all([
+      admin
+        .from("groups")
+        .select("*")
+        .in("id", groupIds)
+        .order("created_at", { ascending: false }),
+      admin
+        .from("group_members")
+        .select("*")
+        .in("group_id", groupIds)
+        .order("joined_at", { ascending: true }),
+      admin
+        .from("group_guests")
+        .select("*")
+        .in("group_id", groupIds)
+        .order("created_at", { ascending: true }),
+      admin
+        .from("group_expenses")
+        .select("id, group_id, paid_by, paid_by_guest_id, total_amount, entry_type")
+        .in("group_id", groupIds)
+        .eq("entry_type", "split_bill"),
+      admin
+        .from("group_expense_splits")
+        .select("group_id, expense_id, user_id, guest_id, share_amount")
+        .in("group_id", groupIds),
+      admin
+        .from("group_settlements")
+        .select(
+          "group_id, from_user_id, to_user_id, from_guest_id, to_guest_id, amount, status"
+        )
+        .in("group_id", groupIds),
+    ]);
 
     if (groupsRes.error || allMembersRes.error) {
       const dbErr = groupsRes.error ?? allMembersRes.error;
@@ -141,6 +158,7 @@ export async function GET() {
     }
 
     const allMembers = allMembersRes.data ?? [];
+    const allGuests = allGuestsRes.error ? [] : (allGuestsRes.data ?? []);
     const profileMap = await resolvePublicMemberProfiles(
       admin,
       allMembers.map((m) => m.user_id)
@@ -151,7 +169,9 @@ export async function GET() {
       const info = profileMap.get(m.user_id);
       const list = membersByGroup.get(m.group_id) ?? [];
       list.push({
+        participant_id: toUserParticipantId(m.user_id),
         user_id: m.user_id,
+        is_guest: false,
         full_name: info?.full_name ?? "Thành viên TingVí",
         avatar_url: info?.avatar_url ?? null,
         role: normalizeGroupRole(m.role),
@@ -165,6 +185,25 @@ export async function GET() {
       membersByGroup.set(m.group_id, list);
     }
 
+    for (const g of allGuests) {
+      const list = membersByGroup.get(g.group_id) ?? [];
+      list.push({
+        participant_id: toGuestParticipantId(g.id),
+        user_id: g.id,
+        is_guest: true,
+        full_name: g.display_name.trim() || "Khách",
+        avatar_url: null,
+        role: "member",
+        joined_at: g.created_at,
+        is_me: false,
+        is_pro: false,
+        bank_bin: null,
+        bank_account_no: null,
+        bank_account_name: null,
+      });
+      membersByGroup.set(g.group_id, list);
+    }
+
     const expensesByGroup = new Map<
       string,
       Array<{
@@ -175,10 +214,16 @@ export async function GET() {
       }>
     >();
     for (const e of expensesRes.data ?? []) {
+      const paidByKey = e.paid_by_guest_id
+        ? toGuestParticipantId(e.paid_by_guest_id)
+        : e.paid_by
+          ? toUserParticipantId(e.paid_by)
+          : "";
+      if (!paidByKey) continue;
       const list = expensesByGroup.get(e.group_id) ?? [];
       list.push({
         id: e.id,
-        paid_by: e.paid_by,
+        paid_by: paidByKey,
         total_amount: Math.round(Number(e.total_amount ?? 0)),
         entry_type: e.entry_type,
       });
@@ -190,10 +235,16 @@ export async function GET() {
       Array<{ expense_id: string; user_id: string; share_amount: number }>
     >();
     for (const s of splitsRes.data ?? []) {
+      const partKey = s.guest_id
+        ? toGuestParticipantId(s.guest_id)
+        : s.user_id
+          ? toUserParticipantId(s.user_id)
+          : "";
+      if (!partKey) continue;
       const list = splitsByGroup.get(s.group_id) ?? [];
       list.push({
         expense_id: s.expense_id,
-        user_id: s.user_id,
+        user_id: partKey,
         share_amount: Math.round(Number(s.share_amount ?? 0)),
       });
       splitsByGroup.set(s.group_id, list);
@@ -209,31 +260,45 @@ export async function GET() {
       }>
     >();
     for (const st of settlementsRes.data ?? []) {
+      const fromKey = st.from_guest_id
+        ? toGuestParticipantId(st.from_guest_id)
+        : st.from_user_id
+          ? toUserParticipantId(st.from_user_id)
+          : "";
+      const toKey = st.to_guest_id
+        ? toGuestParticipantId(st.to_guest_id)
+        : st.to_user_id
+          ? toUserParticipantId(st.to_user_id)
+          : "";
+      if (!fromKey || !toKey) continue;
       const list = settlementsByGroup.get(st.group_id) ?? [];
       list.push({
-        from_user_id: st.from_user_id,
-        to_user_id: st.to_user_id,
+        from_user_id: fromKey,
+        to_user_id: toKey,
         amount: Math.round(Number(st.amount ?? 0)),
         status: st.status,
       });
       settlementsByGroup.set(st.group_id, list);
     }
 
+    const myParticipantKey = toUserParticipantId(user.id);
+
     const groups: GroupDTO[] = (groupsRes.data ?? []).map((g) => {
       const members = (membersByGroup.get(g.id) ?? []).sort((a, b) => {
+        if (a.is_guest !== b.is_guest) return a.is_guest ? 1 : -1;
         if (a.role !== b.role) return a.role === "owner" ? -1 : 1;
         return Date.parse(a.joined_at) - Date.parse(b.joined_at);
       });
 
       const gSettlements = settlementsByGroup.get(g.id) ?? [];
       const debts = simplifyGroupDebts({
-        memberIds: members.map((m) => m.user_id),
+        memberIds: members.map((m) => m.participant_id),
         expenses: expensesByGroup.get(g.id) ?? [],
         splits: splitsByGroup.get(g.id) ?? [],
         settlements: gSettlements,
       });
       const pendingIncoming = gSettlements.filter(
-        (st) => st.status === "pending" && st.to_user_id === user.id
+        (st) => st.status === "pending" && st.to_user_id === myParticipantKey
       ).length;
 
       return {
@@ -250,7 +315,7 @@ export async function GET() {
         member_count: members.length,
         max_members: MAX_GROUP_MEMBERS,
         members,
-        my_net_balance: debts.balances[user.id] ?? 0,
+        my_net_balance: debts.balances[myParticipantKey] ?? 0,
         pending_incoming_settlements_count: pendingIncoming,
         created_at: g.created_at,
         updated_at: g.updated_at,

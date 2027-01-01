@@ -84,9 +84,9 @@ export function AddGroupExpenseDialog({
     setTitle("");
     setCategory(entryType === "fund_deposit" ? "home" : "food");
     setAmountInput("");
-    setPaidBy(me?.user_id ?? "");
+    setPaidBy(me?.participant_id ?? "");
     setSplitMethod("equal");
-    setSelectedIds(group.members.map((m) => m.user_id));
+    setSelectedIds(group.members.map((m) => m.participant_id));
     setCustomMap({});
     setDeductWallet(entryType === "fund_deposit");
 
@@ -104,7 +104,7 @@ export function AddGroupExpenseDialog({
     return () => {
       active = false;
     };
-  }, [open, entryType, group.members, me?.user_id]);
+  }, [open, entryType, group.members, me?.participant_id]);
 
   const totalAmount = Math.round(Number(amountInput || "0"));
   const splitPreview = React.useMemo(() => {
@@ -114,8 +114,8 @@ export function AddGroupExpenseDialog({
       splitMethod,
       participantUserIds: selectedIds,
       customShares: group.members.map((m) => ({
-        user_id: m.user_id,
-        amount: Math.round(Number(customMap[m.user_id] || "0")),
+        user_id: m.participant_id,
+        amount: Math.round(Number(customMap[m.participant_id] || "0")),
       })),
     });
   }, [entryType, totalAmount, splitMethod, selectedIds, group.members, customMap]);
@@ -167,22 +167,24 @@ export function AddGroupExpenseDialog({
           title: title.trim(),
           category,
           total_amount: totalAmount,
-          paid_by: paidBy || me?.user_id,
+          paid_by: paidBy || me?.participant_id,
           split_method: splitMethod,
           participant_user_ids: selectedIds,
           custom_shares:
             splitMethod === "custom"
               ? group.members.map((m) => ({
-                  user_id: m.user_id,
-                  amount: Math.round(Number(customMap[m.user_id] || "0")),
+                  user_id: m.participant_id,
+                  amount: Math.round(Number(customMap[m.participant_id] || "0")),
                 }))
               : undefined,
           deduct_personal_wallet:
             entryType === "fund_deposit"
               ? Boolean(walletId && deductWallet)
-              : Boolean(deductWallet && paidBy === me?.user_id && walletId),
+              : Boolean(
+                  deductWallet && paidBy === me?.participant_id && walletId
+                ),
           wallet_id:
-            deductWallet && paidBy === me?.user_id && walletId
+            deductWallet && paidBy === me?.participant_id && walletId
               ? walletId
               : null,
         }),
@@ -303,12 +305,12 @@ export function AddGroupExpenseDialog({
               </Label>
               <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                 {group.members.map((m) => {
-                  const active = paidBy === m.user_id;
+                  const active = paidBy === m.participant_id;
                   return (
                     <button
-                      key={m.user_id}
+                      key={m.participant_id}
                       type="button"
-                      onClick={() => setPaidBy(m.user_id)}
+                      onClick={() => setPaidBy(m.participant_id)}
                       className={cn(
                         "min-h-9 shrink-0 rounded-full border-2 px-3 text-xs font-extrabold whitespace-nowrap cursor-pointer",
                         active
@@ -316,7 +318,11 @@ export function AddGroupExpenseDialog({
                           : "border-border bg-card text-foreground"
                       )}
                     >
-                      {m.is_me ? `${m.full_name} (Bạn)` : m.full_name}
+                      {m.is_me
+                        ? `${m.full_name} (Bạn)`
+                        : m.is_guest
+                          ? `${m.full_name} (Khách)`
+                          : m.full_name}
                     </button>
                   );
                 })}
@@ -355,13 +361,13 @@ export function AddGroupExpenseDialog({
                 {splitMethod === "equal" ? (
                   <div className="space-y-1.5">
                     {group.members.map((m) => {
-                      const checked = selectedIds.includes(m.user_id);
-                      const share = shareByUserId.get(m.user_id) ?? 0;
+                      const checked = selectedIds.includes(m.participant_id);
+                      const share = shareByUserId.get(m.participant_id) ?? 0;
                       return (
                         <button
-                          key={m.user_id}
+                          key={m.participant_id}
                           type="button"
-                          onClick={() => toggleParticipant(m.user_id)}
+                          onClick={() => toggleParticipant(m.participant_id)}
                           className={cn(
                             "flex w-full items-center justify-between gap-2 rounded-xl border-2 px-3 py-2 text-xs font-extrabold cursor-pointer",
                             checked
@@ -381,7 +387,11 @@ export function AddGroupExpenseDialog({
                               {checked && <Check className="size-3 stroke-[3]" />}
                             </span>
                             <span className="truncate">
-                              {m.is_me ? `${m.full_name} (Bạn)` : m.full_name}
+                              {m.is_me
+                                ? `${m.full_name} (Bạn)`
+                                : m.is_guest
+                                  ? `${m.full_name} (Khách)`
+                                  : m.full_name}
                             </span>
                           </span>
                           <span className="shrink-0 font-black tabular-nums text-emerald-700 dark:text-emerald-300">
@@ -397,19 +407,23 @@ export function AddGroupExpenseDialog({
                   <div className="space-y-2">
                     {group.members.map((m) => (
                       <div
-                        key={m.user_id}
+                        key={m.participant_id}
                         className="flex items-center justify-between gap-2"
                       >
                         <span className="truncate text-xs font-extrabold text-foreground">
-                          {m.is_me ? `${m.full_name} (Bạn)` : m.full_name}
+                          {m.is_me
+                            ? `${m.full_name} (Bạn)`
+                            : m.is_guest
+                              ? `${m.full_name} (Khách)`
+                              : m.full_name}
                         </span>
                         <MoneyInput
                           autoComplete="off"
-                          value={customMap[m.user_id] ?? ""}
+                          value={customMap[m.participant_id] ?? ""}
                           onValueChange={(val) =>
                             setCustomMap((prev) => ({
                               ...prev,
-                              [m.user_id]: val,
+                              [m.participant_id]: val,
                             }))
                           }
                           placeholder="0"
@@ -429,7 +443,7 @@ export function AddGroupExpenseDialog({
 
             {/* Tùy chọn trừ ví cá nhân (khi mình là người trả / người góp) */}
             {entryType !== "fund_spend" &&
-              paidBy === me?.user_id &&
+              paidBy === me?.participant_id &&
               wallets.length > 0 && (
                 <div className="space-y-2 rounded-2xl border-2 border-border bg-card p-3">
                   <label className="flex cursor-pointer items-center gap-2 text-xs font-extrabold">

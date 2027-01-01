@@ -8,6 +8,7 @@ import {
   Eye,
   EyeOff,
   Plus,
+  Scale,
 } from "lucide-react";
 import { cn } from "cn";
 import { formatVND } from "@/src/lib/billing-date";
@@ -30,6 +31,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CategoryBudgetsSection } from "./category-budgets-section";
 import { DebtsSection } from "./debts-section";
+import { ReconcileWalletDialog } from "./reconcile-wallet-dialog";
 import type { SixMonthTrendPoint } from "./six-month-trend-chart";
 import { WalletFormDialog, WalletTransferDialog } from "./wallet-dialogs";
 import { WalletStatsTab, type MonthlyTxSummary } from "./wallet-stats-tab";
@@ -98,6 +100,9 @@ export function WalletsDashboard() {
     null
   );
   const [transferOpen, setTransferOpen] = React.useState(false);
+  const [reconcileWalletId, setReconcileWalletId] = React.useState<string | null>(
+    null
+  );
   const [storyOpen, setStoryOpen] = React.useState(false);
   const [weeklyOpen, setWeeklyOpen] = React.useState(false);
 
@@ -336,16 +341,18 @@ export function WalletsDashboard() {
               {wallets.map((w) => {
                 const vis = getWalletVisual(w.color, w.type);
                 return (
-                  <button
+                  <div
                     key={w.id}
-                    type="button"
-                    onClick={() => {
-                      setEditingWallet(w);
-                      setWalletDialogOpen(true);
-                    }}
-                    className="flex w-full items-center justify-between gap-3 rounded-2xl border-2 border-border bg-card px-3.5 py-3 text-left transition-all hover:border-emerald-300 active:scale-[0.99] cursor-pointer dark:hover:border-emerald-800"
+                    className="flex w-full items-center justify-between gap-2.5 rounded-2xl border-2 border-border bg-card px-3.5 py-3 transition-all hover:border-emerald-300 dark:hover:border-emerald-800"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingWallet(w);
+                        setWalletDialogOpen(true);
+                      }}
+                      className="flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer"
+                    >
                       <span
                         className={cn(
                           "flex size-10 shrink-0 items-center justify-center rounded-2xl text-lg shadow-xs",
@@ -365,16 +372,21 @@ export function WalletsDashboard() {
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] font-semibold text-muted-foreground">
-                          Chạm để chỉnh sửa
+                        <p className="text-sm font-black text-foreground tabular-nums whitespace-nowrap">
+                          {hideAmounts ? "••••••" : formatVND(w.balance)}
                         </p>
                       </div>
-                    </div>
+                    </button>
 
-                    <p className="shrink-0 text-sm sm:text-base font-black text-foreground tabular-nums whitespace-nowrap">
-                      {hideAmounts ? "••••••" : formatVND(w.balance)}
-                    </p>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => setReconcileWalletId(w.id)}
+                      className="inline-flex h-8 shrink-0 items-center gap-1 rounded-xl border-2 border-border bg-muted/50 px-2.5 text-[11px] font-extrabold text-foreground transition-colors hover:border-emerald-300 hover:bg-[#E8FBF3]/60 active:scale-95 cursor-pointer dark:hover:bg-emerald-950/40"
+                    >
+                      <Scale className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                      <span>Khớp số dư</span>
+                    </button>
+                  </div>
                 );
               })}
             </div>
@@ -462,6 +474,21 @@ export function WalletsDashboard() {
           );
         }}
         onSynced={() => void fetchMonthData(monthKey, false)}
+      />
+
+      <ReconcileWalletDialog
+        open={Boolean(reconcileWalletId)}
+        onOpenChange={(open) => {
+          if (!open) setReconcileWalletId(null);
+        }}
+        wallets={wallets}
+        initialWalletId={reconcileWalletId}
+        onReconciled={(updatedWallet) => {
+          setWallets((prev) =>
+            prev.map((w) => (w.id === updatedWallet.id ? updatedWallet : w))
+          );
+          void fetchMonthData(monthKey, false);
+        }}
       />
 
       <StoryShareDialog

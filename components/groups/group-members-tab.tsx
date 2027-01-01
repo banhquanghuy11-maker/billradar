@@ -7,14 +7,17 @@ import {
   Crown,
   Loader2,
   LogOut,
+  Plus,
   RefreshCw,
   Share2,
   Trash2,
   UserMinus,
+  UserPlus,
 } from "lucide-react";
-import type { GroupDTO } from "@/src/lib/groups";
+import type { GroupDetailPayload, GroupDTO } from "@/src/lib/groups";
 import { ProCrownBadge } from "@/components/pro/pro-badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { MoneyInput } from "@/components/ui/money-input";
 import { GroupMemberAvatar } from "./group-icon";
 import { MemberProfileDialog } from "./member-profile-dialog";
@@ -22,16 +25,24 @@ import { MemberProfileDialog } from "./member-profile-dialog";
 interface GroupMembersTabProps {
   group: GroupDTO;
   onGroupUpdated: (group: GroupDTO, message: string) => void;
+  onDetailUpdated?: (detail: GroupDetailPayload, message: string) => void;
   onGroupRemoved: (groupId: string, message: string) => void;
 }
 
 export function GroupMembersTab({
   group,
   onGroupUpdated,
+  onDetailUpdated,
   onGroupRemoved,
 }: GroupMembersTabProps) {
   const isOwner = group.my_role === "owner";
   const [copied, setCopied] = React.useState<"code" | "link" | null>(null);
+  const [guestName, setGuestName] = React.useState("");
+  const [addingGuest, setAddingGuest] = React.useState(false);
+  const [guestError, setGuestError] = React.useState<string | null>(null);
+  const [deletingGuestId, setDeletingGuestId] = React.useState<string | null>(
+    null
+  );
   const [thresholdInput, setThresholdInput] = React.useState(
     String(group.low_fund_threshold ?? 500_000)
   );
@@ -127,6 +138,91 @@ export function GroupMembersTab({
       }
     } finally {
       setKickingId(null);
+    }
+  }
+
+  async function handleAddGuest(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = guestName.trim();
+    if (!trimmed || addingGuest) return;
+    setGuestError(null);
+    setAddingGuest(true);
+    try {
+      const res = await fetch(`/api/groups/${group.id}/guests`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ display_name: trimmed }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.detail) {
+        setGuestError(json.error || "Chưa thêm được thành viên ảo.");
+        return;
+      }
+      setGuestName("");
+      const nextDetail = json.detail as GroupDetailPayload;
+      if (onDetailUpdated) {
+        onDetailUpdated(nextDetail, `Đã thêm ${trimmed} vào nhóm!`);
+      } else {
+        onGroupUpdated(nextDetail.group, `Đã thêm ${trimmed} vào nhóm!`);
+      }
+    } catch {
+      setGuestError("Lỗi kết nối máy chủ.");
+    } finally {
+      setAddingGuest(false);
+    }
+  }
+
+  async function handleDeleteGuest(guestId: string, name: string) {
+    if (deletingGuestId) return;
+    setGuestError(null);
+    setDeletingGuestId(guestId);
+    try {
+      const res = await fetch(`/api/groups/${group.id}/guests/${guestId}`, {
+        method: "DELETE",
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.status === 409 && json.hasRelatedExpenses) {
+        if (
+          json.canForceDelete &&
+          window.confirm(
+            `${name} đang có hóa đơn liên quan trong nhóm. Xóa sạch cả các phần chia của ${name}?`
+          )
+        ) {
+          const forceRes = await fetch(
+            `/api/groups/${group.id}/guests/${guestId}?force=1`,
+            { method: "DELETE" }
+          );
+          const forceJson = await forceRes.json().catch(() => ({}));
+          if (forceRes.ok && forceJson.detail) {
+            const nextDetail = forceJson.detail as GroupDetailPayload;
+            if (onDetailUpdated) {
+              onDetailUpdated(nextDetail, `Đã xóa ${name} khỏi nhóm.`);
+            } else {
+              onGroupUpdated(nextDetail.group, `Đã xóa ${name} khỏi nhóm.`);
+            }
+          } else {
+            setGuestError(forceJson.error || "Chưa xóa được thành viên ảo.");
+          }
+        } else if (!json.canForceDelete) {
+          setGuestError(
+            `${name} đang có hóa đơn liên quan — chỉ trưởng nhóm mới có thể xóa.`
+          );
+        }
+        return;
+      }
+
+      if (!res.ok || !json.detail) {
+        setGuestError(json.error || "Chưa xóa được thành viên ảo.");
+        return;
+      }
+      const nextDetail = json.detail as GroupDetailPayload;
+      if (onDetailUpdated) {
+        onDetailUpdated(nextDetail, `Đã xóa ${name} khỏi nhóm.`);
+      } else {
+        onGroupUpdated(nextDetail.group, `Đã xóa ${name} khỏi nhóm.`);
+      }
+    } finally {
+      setDeletingGuestId(null);
     }
   }
 
@@ -236,6 +332,48 @@ export function GroupMembersTab({
         </div>
       </div>
 
+      {/* Thêm nhanh Thành viên ảo (bạn bè không cần tải app hay đăng ký) */}
+      <div className="rounded-2xl border-2 border-border bg-muted/25 p-3 space-y-2">
+        <div className="flex items-center gap-1.5">
+          <UserPlus className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+          <p className="text-xs font-black text-foreground">
+            Thêm bạn chia bill (không cần đăng ký)
+          </p>
+        </div>
+        <form onSubmit={(e) => void handleAddGuest(e)} className="flex gap-2">
+          <Input
+            autoComplete="off"
+            value={guestName}
+            onChange={(e) => setGuestName(e.target.value)}
+            placeholder="Nhập tên (VD: Tuấn, Hải...)"
+            maxLength={40}
+            className="h-9 flex-1 text-xs font-extrabold"
+          />
+          <Button
+            type="submit"
+            size="xs"
+            disabled={
+              addingGuest ||
+              !guestName.trim() ||
+              group.member_count >= group.max_members
+            }
+            className="shrink-0"
+          >
+            {addingGuest ? (
+              <Loader2 className="size-3.5 animate-spin" />
+            ) : (
+              <Plus className="size-3.5" />
+            )}
+            <span>Thêm</span>
+          </Button>
+        </form>
+        {guestError && (
+          <p className="text-[11px] font-bold text-rose-600 dark:text-rose-400">
+            {guestError}
+          </p>
+        )}
+      </div>
+
       {/* Danh sách thành viên */}
       <div className="space-y-1.5">
         <p className="text-xs font-black text-muted-foreground">
@@ -243,13 +381,16 @@ export function GroupMembersTab({
         </p>
         {group.members.map((m) => (
           <div
-            key={m.user_id}
+            key={m.participant_id}
             className="flex items-center justify-between gap-2 rounded-2xl border-2 border-border bg-card px-3 py-2"
           >
             <button
               type="button"
-              onClick={() => setProfileUserId(m.user_id)}
-              className="flex min-w-0 flex-1 items-center gap-2.5 text-left cursor-pointer"
+              disabled={m.is_guest}
+              onClick={() => {
+                if (!m.is_guest) setProfileUserId(m.user_id);
+              }}
+              className="flex min-w-0 flex-1 items-center gap-2.5 text-left cursor-pointer disabled:cursor-default"
             >
               <GroupMemberAvatar
                 userId={m.user_id}
@@ -263,9 +404,16 @@ export function GroupMembersTab({
                     {m.is_me ? `${m.full_name} (Bạn)` : m.full_name}
                   </p>
                   {m.is_pro && <ProCrownBadge size="xs" />}
+                  {m.is_guest && (
+                    <span className="shrink-0 rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-black text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                      Khách
+                    </span>
+                  )}
                 </div>
                 <p className="text-[11px] font-bold text-muted-foreground">
-                  {m.role === "owner" ? (
+                  {m.is_guest ? (
+                    "Không cần tài khoản"
+                  ) : m.role === "owner" ? (
                     <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
                       <Crown className="size-3" /> Trưởng nhóm
                     </span>
@@ -276,20 +424,37 @@ export function GroupMembersTab({
               </div>
             </button>
 
-            {isOwner && !m.is_me && (
+            {m.is_guest ? (
               <button
                 type="button"
-                disabled={kickingId === m.user_id}
-                onClick={() => void handleKick(m.user_id)}
-                aria-label={`Mời ${m.full_name} rời nhóm`}
+                disabled={deletingGuestId === m.user_id}
+                onClick={() => void handleDeleteGuest(m.user_id, m.full_name)}
+                aria-label={`Xóa ${m.full_name}`}
                 className="flex size-8 items-center justify-center rounded-xl text-muted-foreground hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50 cursor-pointer"
               >
-                {kickingId === m.user_id ? (
+                {deletingGuestId === m.user_id ? (
                   <Loader2 className="size-4 animate-spin" />
                 ) : (
-                  <UserMinus className="size-4" />
+                  <Trash2 className="size-4" />
                 )}
               </button>
+            ) : (
+              isOwner &&
+              !m.is_me && (
+                <button
+                  type="button"
+                  disabled={kickingId === m.user_id}
+                  onClick={() => void handleKick(m.user_id)}
+                  aria-label={`Mời ${m.full_name} rời nhóm`}
+                  className="flex size-8 items-center justify-center rounded-xl text-muted-foreground hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50 cursor-pointer"
+                >
+                  {kickingId === m.user_id ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <UserMinus className="size-4" />
+                  )}
+                </button>
+              )
             )}
           </div>
         ))}

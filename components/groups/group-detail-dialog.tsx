@@ -3,13 +3,18 @@
 import * as React from "react";
 import {
   AlertTriangle,
+  Camera,
   Loader2,
   Minus,
   Plus,
   Trash2,
 } from "lucide-react";
 import { cn } from "cn";
-import { formatVND } from "@/src/lib/billing-date";
+import { formatDisplayDate, formatVND } from "@/src/lib/billing-date";
+import type {
+  GroupBillCardPayload,
+  GroupBillQrRecipient,
+} from "@/src/lib/group-bill-card-generator";
 import type {
   GroupDetailPayload,
   GroupDTO,
@@ -32,6 +37,7 @@ import {
 import { GroupIconBadge } from "./group-icon";
 import { GroupMembersTab } from "./group-members-tab";
 import { GroupSettlementsTab } from "./group-settlements-tab";
+import { ShareGroupBillDialog } from "./share-group-bill-dialog";
 
 interface GroupDetailDialogProps {
   group: GroupDTO | null;
@@ -67,6 +73,8 @@ export function GroupDetailDialog({
   >(null);
   const [addEntryType, setAddEntryType] =
     React.useState<GroupExpenseEntryType | null>(null);
+  const [sharingExpense, setSharingExpense] =
+    React.useState<GroupExpenseDTO | null>(null);
 
   const loadDetail = React.useCallback(async (groupId: string) => {
     setLoading(true);
@@ -100,7 +108,9 @@ export function GroupDetailDialog({
   const activeGroup = detail?.group ?? group;
   const isFundMode = activeGroup.group_mode === "fund";
   const me = activeGroup.members.find((m) => m.is_me) ?? null;
-  const memberMap = new Map(activeGroup.members.map((m) => [m.user_id, m]));
+  const memberMap = new Map(
+    activeGroup.members.map((m) => [m.participant_id, m])
+  );
   const myBalance = activeGroup.my_net_balance ?? 0;
   const pendingIncoming = activeGroup.pending_incoming_settlements_count ?? 0;
   const isLowFund =
@@ -298,11 +308,11 @@ export function GroupDetailDialog({
                     const payer = memberMap.get(exp.paid_by);
                     const catMeta = getTxCategoryMeta(exp.category, "expense");
                     const mySplit = exp.splits.find(
-                      (s) => s.user_id === me?.user_id
+                      (s) => s.user_id === me?.participant_id
                     );
                     const expanded = expandedExpenseId === exp.id;
                     const canDelete =
-                      exp.paid_by === me?.user_id ||
+                      exp.paid_by === me?.participant_id ||
                       activeGroup.my_role === "owner";
 
                     return (
@@ -395,23 +405,38 @@ export function GroupDetailDialog({
                               </div>
                             )}
 
-                            {canDelete && (
-                              <Button
-                                type="button"
-                                size="xs"
-                                variant="outline"
-                                disabled={deletingExpenseId === exp.id}
-                                onClick={() => void handleDeleteExpense(exp)}
-                                className="w-full text-rose-600 border-rose-200 hover:bg-rose-50 dark:border-rose-900"
-                              >
-                                {deletingExpenseId === exp.id ? (
-                                  <Loader2 className="size-3.5 animate-spin" />
-                                ) : (
-                                  <Trash2 className="size-3.5" />
-                                )}
-                                Xóa khoản này
-                              </Button>
-                            )}
+                            <div className="flex items-center gap-2">
+                              {exp.entry_type === "split_bill" && (
+                                <Button
+                                  type="button"
+                                  size="xs"
+                                  variant="outline"
+                                  onClick={() => setSharingExpense(exp)}
+                                  className="flex-1 border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-300"
+                                >
+                                  <Camera className="size-3.5" />
+                                  Gửi ảnh Zalo
+                                </Button>
+                              )}
+
+                              {canDelete && (
+                                <Button
+                                  type="button"
+                                  size="xs"
+                                  variant="outline"
+                                  disabled={deletingExpenseId === exp.id}
+                                  onClick={() => void handleDeleteExpense(exp)}
+                                  className="flex-1 text-rose-600 border-rose-200 hover:bg-rose-50 dark:border-rose-900"
+                                >
+                                  {deletingExpenseId === exp.id ? (
+                                    <Loader2 className="size-3.5 animate-spin" />
+                                  ) : (
+                                    <Trash2 className="size-3.5" />
+                                  )}
+                                  Xóa khoản này
+                                </Button>
+                              )}
+                            </div>
                           </div>
                         )}
                       </div>
@@ -436,12 +461,60 @@ export function GroupDetailDialog({
                   );
                   onGroupUpdated(updated, msg);
                 }}
+                onDetailUpdated={(nextDetail, msg) => {
+                  setDetail(nextDetail);
+                  onGroupUpdated(nextDetail.group, msg);
+                }}
                 onGroupRemoved={onGroupRemoved}
               />
             )}
           </div>
         </DialogContent>
       </Dialog>
+
+      {sharingExpense && (() => {
+        const payer = memberMap.get(sharingExpense.paid_by);
+        const payerName = payer?.full_name ?? "Thành viên";
+        const expPayload: Omit<GroupBillCardPayload, "qrRecipient"> = {
+          groupName: activeGroup.name,
+          subtitle: sharingExpense.title,
+          dateLabel: formatDisplayDate(sharingExpense.expense_date),
+          totalAmount: sharingExpense.total_amount,
+          lines: sharingExpense.splits
+            .filter((s) => s.user_id !== sharingExpense.paid_by && s.share_amount > 0)
+            .map((s) => {
+              const m = memberMap.get(s.user_id);
+              return {
+                fromName: m?.full_name ?? "Thành viên",
+                fromIsGuest: Boolean(m?.is_guest),
+                toName: payerName,
+                toIsGuest: Boolean(payer?.is_guest),
+                amount: s.share_amount,
+              };
+            }),
+        };
+        const recipients: GroupBillQrRecipient[] =
+          payer && !payer.is_guest
+            ? [
+                {
+                  name: payer.full_name,
+                  bankBin: payer.bank_bin,
+                  bankAccountNo: payer.bank_account_no,
+                  bankAccountName: payer.bank_account_name,
+                },
+              ]
+            : [];
+        return (
+          <ShareGroupBillDialog
+            open={Boolean(sharingExpense)}
+            onOpenChange={(nextOpen) => {
+              if (!nextOpen) setSharingExpense(null);
+            }}
+            payload={expPayload}
+            recipientOptions={recipients}
+          />
+        );
+      })()}
 
       {addEntryType && (
         <AddGroupExpenseDialog

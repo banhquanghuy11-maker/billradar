@@ -19,6 +19,7 @@ import { playCoinTing, playPiggyComplete } from "@/src/lib/chibi-sound";
 import {
   computeWheelStopRotation,
   formatRealStockSummary,
+  WHEEL_PAYOUT_SCHEDULE_TEXT,
   type UnclaimedWinSpinDTO,
   type WheelPayoutRequestDTO,
   type WheelPrizeDTO,
@@ -452,8 +453,8 @@ export function LuckyWheel({
             </>
           )}
         </Button>
-        <p className="text-center text-[11px] font-bold text-muted-foreground">
-          Mỗi lượt +15 XP cho Bé Ví · Ghi chi tiêu đều để mở khóa quà thật
+        <p className="text-center text-[11px] font-bold text-muted-foreground leading-relaxed">
+          {WHEEL_PAYOUT_SCHEDULE_TEXT}.
         </p>
       </div>
       </div>
@@ -554,7 +555,7 @@ export function LuckyWheel({
 
                 {isPending && (
                   <p className="text-[11px] font-semibold text-muted-foreground">
-                    Admin đang kiểm tra và sẽ chuyển khoản / nạp thẻ sớm cho bạn.
+                    {WHEEL_PAYOUT_SCHEDULE_TEXT}.
                   </p>
                 )}
 
@@ -619,10 +620,6 @@ export function LuckyWheel({
                 }
               : prev
           );
-          // Tự động dẫn đường 2 bước theo dõi đơn & Chuông thông báo ngay sau khi gửi thành công
-          window.setTimeout(() => {
-            startTour("payout_tracking");
-          }, 260);
         }}
       />
     </div>

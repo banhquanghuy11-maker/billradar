@@ -1,7 +1,11 @@
 import { formatVND, getTodayInHoChiMinh } from "@/src/lib/billing-date";
 import { getMascotEvolution, type MascotStageLevel } from "@/src/lib/mascot-evolution";
 import { formatShortCompactVnd } from "@/src/lib/piggy";
-import { getTxCategoryMeta, getVnDateKey } from "@/src/lib/wallets";
+import {
+  getTxCategoryMeta,
+  getVnDateKey,
+  isBalanceAdjustmentCategory,
+} from "@/src/lib/wallets";
 
 export interface WeeklyTxInput {
   type: string;
@@ -208,6 +212,7 @@ export function buildWeeklyWrapped(params: {
   }
 
   for (const tx of params.transactions) {
+    if (isBalanceAdjustmentCategory(tx.category)) continue;
     const amount = Math.max(0, Math.round(Number(tx.amount) || 0));
     if (amount <= 0) continue;
     const dateKey = getVnDateKey(tx.occurred_at);

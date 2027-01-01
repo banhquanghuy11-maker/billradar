@@ -44,7 +44,6 @@ const BALANCE_CHIPS = [
   { label: "500k", value: "500000" },
   { label: "1tr", value: "1000000" },
   { label: "3tr", value: "3000000" },
-  { label: "Để sau / 0đ", value: "0" },
 ];
 
 interface OnboardingWizardProps {
@@ -130,12 +129,15 @@ export function OnboardingWizard({
     setStep(3);
   }
 
-  async function handleFinish() {
+  async function handleFinish(overrideBalance?: number) {
     if (submitting) return;
     setErrorMessage(null);
     setSubmitting(true);
 
-    const parsedBalance = Math.max(0, Math.round(Number(balanceInput || "0")));
+    const parsedBalance =
+      overrideBalance !== undefined
+        ? Math.max(0, Math.round(overrideBalance))
+        : Math.max(0, Math.round(Number(balanceInput || "0")));
     const refCode = readPendingReferralCode();
     const personaCfg = PERSONA_CONFIGS[persona];
 
@@ -399,11 +401,9 @@ export function OnboardingWizard({
                   className="h-13 text-center text-xl font-black tabular-nums"
                 />
 
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="grid grid-cols-3 gap-2">
                   {BALANCE_CHIPS.map((chip) => {
-                    const active =
-                      (balanceInput || "0") === chip.value &&
-                      (chip.value !== "0" || balanceInput === "0");
+                    const active = balanceInput === chip.value;
                     return (
                       <button
                         key={chip.label}
@@ -435,20 +435,33 @@ export function OnboardingWizard({
                 </span>
               </div>
 
-              <Button
-                type="button"
-                size="lg"
-                disabled={submitting}
-                onClick={() => void handleFinish()}
-                className="w-full text-base"
-              >
-                {submitting ? (
-                  <Loader2 className="size-5 animate-spin" />
-                ) : (
-                  <Sparkles className="size-5" />
-                )}
-                <span>Bắt đầu ngay</span>
-              </Button>
+              <div className="space-y-2">
+                <Button
+                  type="button"
+                  size="lg"
+                  disabled={submitting}
+                  onClick={() => void handleFinish()}
+                  className="w-full text-base"
+                >
+                  {submitting ? (
+                    <Loader2 className="size-5 animate-spin" />
+                  ) : (
+                    <Sparkles className="size-5" />
+                  )}
+                  <span>Bắt đầu ngay</span>
+                </Button>
+
+                <Button
+                  type="button"
+                  size="default"
+                  variant="outline"
+                  disabled={submitting}
+                  onClick={() => void handleFinish(0)}
+                  className="w-full border-emerald-200 bg-card text-xs sm:text-sm font-extrabold text-foreground hover:bg-muted/60 dark:border-emerald-900/70"
+                >
+                  Bỏ qua (ghi từ 0đ — chỉnh sau 3 giây)
+                </Button>
+              </div>
             </div>
           )}
         </div>

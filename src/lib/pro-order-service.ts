@@ -1,7 +1,12 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendGroupPushTargets } from "@/lib/groups/notify";
+import { createInAppNotification } from "@/lib/notifications/in-app";
 import { sendProApprovedUserEmail } from "@/lib/notifications/email";
 import { recordVoucherRedemption } from "@/lib/pro/voucher-server";
+import {
+  PRO_GRACE_HOURS,
+  shouldRevokeProGraceOnReject,
+} from "@/src/lib/pro-grace";
 import {
   isLifetimeProExpiry,
   resolveOrderPlan,
@@ -131,15 +136,23 @@ export async function approveProOrder(
   const [profileRes, authUserRes] = await Promise.all([
     admin
       .from("profiles")
-      .select("id, display_name, full_name, pro_expires_at")
+      .select("id, display_name, full_name, pro_expires_at, pro_grace_used")
       .eq("id", order.user_id)
       .maybeSingle(),
     admin.auth.admin.getUserById(order.user_id),
   ]);
 
-  // Cộng thêm thời hạn tính từ mốc lớn hơn giữa now() và pro_expires_at hiện tại
+  // Nếu hạn hiện tại chỉ là Pro tạm 24h mới mở từ đơn này -> tính chuẩn thời hạn gói từ now()
+  const existingExpMs = profileRes.data?.pro_expires_at
+    ? Date.parse(profileRes.data.pro_expires_at)
+    : NaN;
+  const isOnlyGraceWindow =
+    Boolean(profileRes.data?.pro_grace_used) &&
+    Number.isFinite(existingExpMs) &&
+    existingExpMs <= now.getTime() + (PRO_GRACE_HOURS + 1) * 60 * 60 * 1000;
+
   const nextExpiryIso = computeNextProExpiry(
-    profileRes.data?.pro_expires_at,
+    isOnlyGraceWindow ? null : profileRes.data?.pro_expires_at,
     durationDays,
     now
   );
@@ -220,16 +233,28 @@ export async function approveProOrder(
     console.warn("[pro-order-service] Lỗi gửi email chúc mừng:", mailErr);
   }
 
-  // Gửi thêm Web Push chúc mừng mở thẳng trang /pro (không làm hỏng kết quả duyệt đơn)
+  // Gửi thêm thông báo trong app & Web Push chúc mừng mở thẳng trang /pro
   try {
-    await sendGroupPushTargets([
-      {
+    const title = "👑 TingVí Pro đã kích hoạt!";
+    const body = `Đơn ${order.transfer_code} đã duyệt · ${planName} (${expiryDisplay}). Chạm để xem ngay!`;
+    await Promise.allSettled([
+      createInAppNotification(admin, {
         userId: order.user_id,
-        title: "👑 TingVí Pro đã kích hoạt!",
-        body: `Đơn ${order.transfer_code} đã duyệt · ${planName} (${expiryDisplay}). Chạm để xem ngay!`,
-        url: "/pro",
-        tag: `tingvi-pro-approved-${order.id}`,
-      },
+        type: "pro_approved",
+        title,
+        body,
+        actionUrl: "/pro",
+        sendPush: false,
+      }),
+      sendGroupPushTargets([
+        {
+          userId: order.user_id,
+          title,
+          body,
+          url: "/pro",
+          tag: `tingvi-pro-approved-${order.id}`,
+        },
+      ]),
     ]);
   } catch (pushErr) {
     console.warn("[pro-order-service] Gửi Web Push kích hoạt Pro thất bại:", pushErr);
@@ -282,10 +307,80 @@ export async function rejectProOrder(
     return buildNotProcessableResult(admin, orderId);
   }
 
+  // Nếu người dùng đang hưởng Pro tạm 24h từ đơn này -> lập tức thu hồi về gói Free
+  let graceRevoked = false;
+  try {
+    const [profileRes, otherApprovedRes] = await Promise.all([
+      admin
+        .from("profiles")
+        .select("plan, pro_expires_at, pro_grace_used")
+        .eq("id", order.user_id)
+        .maybeSingle(),
+      admin
+        .from("pro_orders")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", order.user_id)
+        .eq("status", "approved")
+        .neq("id", order.id),
+    ]);
+
+    const shouldRevoke = shouldRevokeProGraceOnReject({
+      currentPlan: profileRes.data?.plan,
+      currentProExpiresAt: profileRes.data?.pro_expires_at,
+      proGraceUsed: profileRes.data?.pro_grace_used,
+      orderMarkedPaidAt: order.user_marked_paid_at,
+      hasOtherApprovedProOrder: Number(otherApprovedRes.count ?? 0) > 0,
+      now: options.now ?? new Date(),
+    });
+
+    if (shouldRevoke) {
+      const { error: revokeErr } = await admin
+        .from("profiles")
+        .update({
+          plan: "free",
+          pro_expires_at: null,
+          updated_at: nowIso,
+        })
+        .eq("id", order.user_id);
+      if (!revokeErr) {
+        graceRevoked = true;
+      }
+    }
+
+    const title = "Đơn nâng cấp TingVí Pro chưa được duyệt";
+    const body = graceRevoked
+      ? `Đơn ${order.transfer_code} bị từ chối (${note}). Trạng thái Pro tạm 24h đã được thu hồi về gói Miễn phí.`
+      : `Đơn ${order.transfer_code} chưa khớp chuyển khoản (${note}). Bạn vui lòng kiểm tra lại nhé.`;
+
+    await Promise.allSettled([
+      createInAppNotification(admin, {
+        userId: order.user_id,
+        type: "pro_rejected",
+        title,
+        body,
+        actionUrl: "/pro",
+        sendPush: false,
+      }),
+      sendGroupPushTargets([
+        {
+          userId: order.user_id,
+          title,
+          body,
+          url: "/pro",
+          tag: `tingvi-pro-rejected-${order.id}`,
+        },
+      ]),
+    ]);
+  } catch (revokeErr) {
+    console.warn("[pro-order-service] Lỗi kiểm tra thu hồi Pro tạm:", revokeErr);
+  }
+
   return {
     ok: true,
     action: "reject",
     order,
-    message: `Đã từ chối đơn ${order.transfer_code}.`,
+    message: graceRevoked
+      ? `Đã từ chối đơn ${order.transfer_code} và thu hồi Pro tạm 24h về gói Free.`
+      : `Đã từ chối đơn ${order.transfer_code}.`,
   };
 }

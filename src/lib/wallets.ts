@@ -160,15 +160,132 @@ export const ALL_TX_CATEGORIES: TxCategoryMeta[] = [
   ...INCOME_CATEGORIES,
 ];
 
+export const BALANCE_ADJUSTMENT_CATEGORY = "balance_adjustment" as const;
+
+export const BALANCE_ADJUSTMENT_META: TxCategoryMeta = {
+  id: BALANCE_ADJUSTMENT_CATEGORY,
+  type: "expense",
+  label: "Điều chỉnh số dư",
+  emoji: "⚖️",
+  colorHex: "#64748B",
+  softBgClass: "bg-slate-100 dark:bg-slate-800/70",
+  textClass: "text-slate-600 dark:text-slate-300",
+};
+
+export function isBalanceAdjustmentCategory(
+  categoryId: string | null | undefined
+): boolean {
+  return categoryId === BALANCE_ADJUSTMENT_CATEGORY;
+}
+
 export function getTxCategoryMeta(
   categoryId: string | null | undefined,
   type: TransactionType = "expense"
 ): TxCategoryMeta {
+  if (categoryId === BALANCE_ADJUSTMENT_CATEGORY) {
+    return { ...BALANCE_ADJUSTMENT_META, type };
+  }
   const found = ALL_TX_CATEGORIES.find((c) => c.id === categoryId);
   if (found) return found;
   return type === "income"
     ? INCOME_CATEGORIES[INCOME_CATEGORIES.length - 1]
     : EXPENSE_CATEGORIES[EXPENSE_CATEGORIES.length - 1];
+}
+
+export interface ReconcilePlan {
+  currentBalance: number;
+  actualBalance: number;
+  delta: number;
+  absDelta: number;
+  type: TransactionType;
+  needsAdjustment: boolean;
+  category: typeof BALANCE_ADJUSTMENT_CATEGORY;
+}
+
+/**
+ * Tính chênh lệch khớp số dư thực tế (actual - current) mà không làm méo biểu đồ chi tiêu.
+ */
+export function computeReconcilePlan(
+  currentBalance: number,
+  actualBalance: number
+): ReconcilePlan {
+  const safeCurrent = Math.round(Number(currentBalance) || 0);
+  const safeActual = Math.round(Number(actualBalance) || 0);
+  const delta = safeActual - safeCurrent;
+  return {
+    currentBalance: safeCurrent,
+    actualBalance: safeActual,
+    delta,
+    absDelta: Math.abs(delta),
+    type: delta < 0 ? "expense" : "income",
+    needsAdjustment: delta !== 0,
+    category: BALANCE_ADJUSTMENT_CATEGORY,
+  };
+}
+
+export interface TxSummaryComputation {
+  totalExpense: number;
+  totalIncome: number;
+  categoryTotals: Map<string, { amount: number; count: number }>;
+  realTxCount: number;
+}
+
+/**
+ * Tổng hợp Thu/Chi & cơ cấu danh mục cho biểu đồ — BẮT BUỘC loại trừ `balance_adjustment`
+ * để các lần khớp số dư sau khi quên ghi không làm lệch báo cáo Ăn uống / Mua sắm.
+ */
+export function summarizeTransactionsExcludingAdjustments(
+  transactions: Array<{
+    type: string;
+    amount: number;
+    category?: string | null;
+  }>
+): TxSummaryComputation {
+  let totalExpense = 0;
+  let totalIncome = 0;
+  let realTxCount = 0;
+  const categoryTotals = new Map<string, { amount: number; count: number }>();
+
+  for (const tx of transactions) {
+    if (isBalanceAdjustmentCategory(tx.category)) continue;
+    const amt = Math.max(0, Math.round(Number(tx.amount) || 0));
+    if (amt <= 0) continue;
+    realTxCount += 1;
+
+    if (tx.type === "income") {
+      totalIncome += amt;
+    } else {
+      totalExpense += amt;
+      const catKey = tx.category || "other";
+      const curr = categoryTotals.get(catKey) ?? { amount: 0, count: 0 };
+      curr.amount += amt;
+      curr.count += 1;
+      categoryTotals.set(catKey, curr);
+    }
+  }
+
+  return { totalExpense, totalIncome, categoryTotals, realTxCount };
+}
+
+/**
+ * Kiểm tra giao dịch gần nhất của người dùng đã quá ngưỡng giờ (mặc định 48 giờ) hay chưa
+ * để hiện 1 dòng gợi ý nhẹ "Khớp nhanh số dư trong 3 giây?".
+ */
+export function hasStaleTrackingGap(
+  transactions: Array<{ occurred_at: string }>,
+  nowMs: number = Date.now(),
+  thresholdHours = 48
+): boolean {
+  if (!transactions || transactions.length === 0) return false;
+  let latestMs = -Infinity;
+  for (const tx of transactions) {
+    const ms = Date.parse(tx.occurred_at);
+    if (Number.isFinite(ms) && ms > latestMs) {
+      latestMs = ms;
+    }
+  }
+  if (!Number.isFinite(latestMs)) return false;
+  return nowMs - latestMs >= thresholdHours * 60 * 60 * 1000;
 }
 
 export const DEFAULT_WALLETS_SEED: Array<{

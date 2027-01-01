@@ -8,8 +8,6 @@ import {
   buildWheelTourSeenKey,
   getProTourDefinition,
   PRO_TOUR_KEYS,
-  shouldShowProWelcomeModal,
-  shouldShowWheelTourPrompt,
   type ProTourDefinition,
   type ProTourKey,
   type ProTourStep,
@@ -18,7 +16,6 @@ import { triggerSparkleBurst } from "@/components/brand/sparkle-burst";
 import { useMascot } from "@/components/mascot/mascot-context";
 import { usePro } from "@/components/pro/pro-context";
 import { ProSpotlightOverlay } from "./pro-spotlight-overlay";
-import { ProWelcomeModal } from "./pro-welcome-modal";
 
 export interface SpotlightRect {
   top: number;
@@ -109,24 +106,6 @@ function findVisibleTourElement(tourId: string): HTMLElement | null {
   return null;
 }
 
-function readSeenKeysByPrefix(prefix: string): Set<string> {
-  const keys = new Set<string>();
-  if (typeof window === "undefined") return keys;
-  try {
-    for (let i = 0; i < window.localStorage.length; i += 1) {
-      const k = window.localStorage.key(i);
-      if (k && k.startsWith(prefix)) {
-        if (window.localStorage.getItem(k) === "1") {
-          keys.add(k);
-        }
-      }
-    }
-  } catch {
-    // Bỏ qua nếu trình duyệt chặn localStorage
-  }
-  return keys;
-}
-
 function writeSeenFlag(storageKey: string): void {
   if (!storageKey || typeof window === "undefined") return;
   try {
@@ -159,18 +138,12 @@ interface ProTourProviderProps {
 
 export function ProTourProvider({
   userId,
-  isOnboardingOpen = false,
   children,
 }: ProTourProviderProps) {
   const router = useRouter();
   const pathname = usePathname() || "/";
-  const { isPro, isAdmin, proExpiresAt } = usePro();
-  const {
-    tingCoins,
-    rewardShopOpen,
-    setRewardShopOpen,
-    setRewardShopTab,
-  } = useMascot();
+  const { proExpiresAt } = usePro();
+  const { setRewardShopOpen, setRewardShopTab } = useMascot();
 
   const [searchString, setSearchString] = React.useState("");
   const [activeTour, setActiveTour] = React.useState<ProTourKey | null>(null);
@@ -179,10 +152,6 @@ export function ProTourProvider({
     null
   );
   const [searchingTarget, setSearchingTarget] = React.useState(false);
-
-  const [welcomeOpen, setWelcomeOpen] = React.useState(false);
-  const [welcomeStorageKey, setWelcomeStorageKey] = React.useState<string>("");
-  const [wheelTourDismissed, setWheelTourDismissed] = React.useState(true);
 
   const sessionKey = userId ? `tingvi_active_pro_tour_${userId}` : "";
 
@@ -197,33 +166,14 @@ export function ProTourProvider({
         currentStep.rewardShopAction === "open_direct")
   );
 
-  // Kiểm tra trạng thái gợi ý xem hướng dẫn quay thưởng khi lần đầu đạt >= 50 Điểm Ting
-  React.useEffect(() => {
-    if (!userId) {
-      setWheelTourDismissed(true);
-      return;
-    }
-    const seen = readSeenKeysByPrefix("tingvi_wheel_tour_seen_");
-    const res = shouldShowWheelTourPrompt({
-      userId,
-      tingCoins,
-      seenKeys: seen,
-    });
-    setWheelTourDismissed(!res.show);
-  }, [userId, tingCoins]);
-
-  const showWheelTourPrompt =
-    !wheelTourDismissed &&
-    !isOnboardingOpen &&
-    activeTour === null &&
-    tingCoins >= 50;
+  // Tắt hoàn toàn tự động mời/bật tour để giữ giao diện tĩnh — chỉ chạy khi user chủ động bấm "? Hướng dẫn"
+  const showWheelTourPrompt = false;
 
   const markWheelTourSeen = React.useCallback(() => {
     const key = buildWheelTourSeenKey(userId);
     if (key) {
       writeSeenFlag(key);
     }
-    setWheelTourDismissed(true);
   }, [userId]);
 
   const markCurrentProWelcomeSeen = React.useCallback(
@@ -234,7 +184,6 @@ export function ProTourProvider({
       if (key) {
         writeSeenFlag(key);
       }
-      setWelcomeOpen(false);
     },
     [userId, proExpiresAt]
   );
@@ -280,39 +229,6 @@ export function ProTourProvider({
     }
   }, [sessionKey, activeTour, currentStepIndex]);
 
-  // Tự động bật ProWelcomeModal 1 lần duy nhất mỗi khi người dùng vừa kích hoạt / gia hạn Pro
-  React.useEffect(() => {
-    if (rewardShopOpen) return;
-    const seen = readSeenKeysByPrefix("tingvi_pro_welcome_seen_");
-    const decision = shouldShowProWelcomeModal({
-      userId,
-      isPro,
-      isAdmin,
-      proExpiresAt,
-      seenKeys: seen,
-      isOnboardingOpen,
-      isTourActive: activeTour !== null,
-      pathname,
-    });
-
-    if (decision.show && decision.storageKey) {
-      const timer = window.setTimeout(() => {
-        setWelcomeStorageKey(decision.storageKey);
-        setWelcomeOpen(true);
-      }, 450);
-      return () => window.clearTimeout(timer);
-    }
-  }, [
-    userId,
-    isPro,
-    isAdmin,
-    proExpiresAt,
-    isOnboardingOpen,
-    activeTour,
-    pathname,
-    rewardShopOpen,
-  ]);
-
   const startTour = React.useCallback(
     (tourKey: ProTourKey) => {
       if (tourKey === "full_pro") {
@@ -321,7 +237,6 @@ export function ProTourProvider({
       if (tourKey === "rewards_wheel_guide") {
         markWheelTourSeen();
       }
-      setWelcomeOpen(false);
       setActiveTour(tourKey);
       setCurrentStepIndex(0);
       setTargetRect(null);
@@ -622,20 +537,6 @@ export function ProTourProvider({
       {children}
 
       <ProSpotlightOverlay />
-
-      <ProWelcomeModal
-        open={welcomeOpen && !activeTour && !isOnboardingOpen}
-        proExpiresAt={proExpiresAt}
-        onDismiss={() => {
-          if (welcomeStorageKey) writeSeenFlag(welcomeStorageKey);
-          setWelcomeOpen(false);
-        }}
-        onStartTour={() => {
-          if (welcomeStorageKey) writeSeenFlag(welcomeStorageKey);
-          setWelcomeOpen(false);
-          startTour("full_pro");
-        }}
-      />
     </ProTourContext.Provider>
   );
 }

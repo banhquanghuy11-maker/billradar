@@ -8,6 +8,7 @@ import { playPiggyComplete } from "@/src/lib/chibi-sound";
 import {
   getPayoutTypeForReward,
   TELCO_OPTIONS,
+  WHEEL_PAYOUT_SCHEDULE_TEXT,
   type TelcoName,
   type WheelPayoutRequestDTO,
 } from "@/src/lib/lucky-wheel";
@@ -158,7 +159,7 @@ export function PayoutClaimDialog({
               <span className="truncate">Nhận {target.prizeName}</span>
             </DialogTitle>
             <DialogDescription className="text-xs font-bold text-muted-foreground">
-              Giá trị {formatVND(target.amount)} · Nhập thông tin để Admin trao thưởng sớm cho bạn
+              Giá trị {formatVND(target.amount)} · {WHEEL_PAYOUT_SCHEDULE_TEXT}
             </DialogDescription>
           </DialogHeader>
         </div>

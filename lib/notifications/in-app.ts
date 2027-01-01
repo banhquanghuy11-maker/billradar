@@ -7,6 +7,9 @@ type AdminSupabaseClient = ReturnType<typeof createAdminClient>;
 export type InAppNotificationType =
   | "payout_completed"
   | "payout_rejected"
+  | "pro_approved"
+  | "pro_rejected"
+  | "group_settlement"
   | "referral_signup"
   | "referral_active_bonus"
   | "mascot_evolved"

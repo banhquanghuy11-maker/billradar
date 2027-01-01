@@ -18,7 +18,11 @@ import {
   type GroupMemberDTO,
   type GroupSettlementDTO,
 } from "@/src/lib/groups";
-import { simplifyGroupDebts } from "@/src/lib/group-split-engine";
+import {
+  simplifyGroupDebts,
+  toGuestParticipantId,
+  toUserParticipantId,
+} from "@/src/lib/group-split-engine";
 import { isUserPro } from "@/src/lib/subscription";
 import type { RecurringItemDTO } from "@/components/items/types";
 
@@ -205,13 +209,18 @@ export async function buildGroupDTO(
   groupId: string,
   currentUserId: string
 ): Promise<GroupDTO | null> {
-  const [groupRes, membersRes] = await Promise.all([
+  const [groupRes, membersRes, guestsRes] = await Promise.all([
     admin.from("groups").select("*").eq("id", groupId).maybeSingle(),
     admin
       .from("group_members")
       .select("*")
       .eq("group_id", groupId)
       .order("joined_at", { ascending: true }),
+    admin
+      .from("group_guests")
+      .select("*")
+      .eq("group_id", groupId)
+      .order("created_at", { ascending: true }),
   ]);
 
   if (groupRes.error || !groupRes.data) return null;
@@ -223,6 +232,7 @@ export async function buildGroupDTO(
 
   const group = groupRes.data;
   const rawMembers = membersRes.data ?? [];
+  const rawGuests = guestsRes.error ? [] : (guestsRes.data ?? []);
   const myMembership = rawMembers.find((m) => m.user_id === currentUserId);
   if (!myMembership) return null;
 
@@ -231,11 +241,13 @@ export async function buildGroupDTO(
     rawMembers.map((m) => m.user_id)
   );
 
-  const members: GroupMemberDTO[] = rawMembers
+  const realMembers: GroupMemberDTO[] = rawMembers
     .map((m) => {
       const info = profileMap.get(m.user_id);
       return {
+        participant_id: toUserParticipantId(m.user_id),
         user_id: m.user_id,
+        is_guest: false,
         full_name: info?.full_name ?? "Thành viên TingVí",
         avatar_url: info?.avatar_url ?? null,
         role: normalizeGroupRole(m.role),
@@ -251,6 +263,23 @@ export async function buildGroupDTO(
       if (a.role !== b.role) return a.role === "owner" ? -1 : 1;
       return Date.parse(a.joined_at) - Date.parse(b.joined_at);
     });
+
+  const guestMembers: GroupMemberDTO[] = rawGuests.map((g) => ({
+    participant_id: toGuestParticipantId(g.id),
+    user_id: g.id,
+    is_guest: true,
+    full_name: g.display_name.trim() || "Khách",
+    avatar_url: null,
+    role: "member",
+    joined_at: g.created_at,
+    is_me: false,
+    is_pro: false,
+    bank_bin: null,
+    bank_account_no: null,
+    bank_account_name: null,
+  }));
+
+  const members = [...realMembers, ...guestMembers];
 
   return {
     id: group.id,
@@ -306,72 +335,113 @@ export async function loadGroupDetailPayload(
 
   const splitsByExpense = new Map<string, GroupExpenseSplitDTO[]>();
   const rawSplits = splitsRes.data ?? [];
+  const normalizedSplitsForEngine: Array<{
+    expense_id: string;
+    user_id: string;
+    share_amount: number;
+  }> = [];
+
   for (const s of rawSplits) {
+    const participantKey = s.guest_id
+      ? toGuestParticipantId(s.guest_id)
+      : s.user_id
+        ? toUserParticipantId(s.user_id)
+        : "";
+    if (!participantKey) continue;
+    const shareAmt = Math.round(Number(s.share_amount ?? 0));
     const list = splitsByExpense.get(s.expense_id) ?? [];
     list.push({
       id: s.id,
       expense_id: s.expense_id,
-      user_id: s.user_id,
-      share_amount: Math.round(Number(s.share_amount ?? 0)),
+      user_id: participantKey,
+      share_amount: shareAmt,
       is_settled: Boolean(s.is_settled),
     });
     splitsByExpense.set(s.expense_id, list);
+    normalizedSplitsForEngine.push({
+      expense_id: s.expense_id,
+      user_id: participantKey,
+      share_amount: shareAmt,
+    });
   }
 
-  const expenses: GroupExpenseDTO[] = (expensesRes.data ?? []).map((e) => ({
-    id: e.id,
-    group_id: e.group_id,
-    paid_by: e.paid_by,
-    entry_type:
-      e.entry_type === "fund_deposit" || e.entry_type === "fund_spend"
-        ? e.entry_type
-        : "split_bill",
-    title: e.title,
-    category: e.category || "food",
-    total_amount: Math.round(Number(e.total_amount ?? 0)),
-    split_method: e.split_method === "custom" ? "custom" : "equal",
-    note: e.note ?? null,
-    expense_date: e.expense_date,
-    created_at: e.created_at,
-    splits: splitsByExpense.get(e.id) ?? [],
-  }));
-
-  const settlements: GroupSettlementDTO[] = (settlementsRes.data ?? []).map(
-    (st) => ({
-      id: st.id,
-      group_id: st.group_id,
-      from_user_id: st.from_user_id,
-      to_user_id: st.to_user_id,
-      amount: Math.round(Number(st.amount ?? 0)),
-      status:
-        st.status === "confirmed" || st.status === "rejected"
-          ? st.status
-          : "pending",
-      note: st.note ?? null,
-      confirmed_at: st.confirmed_at ?? null,
-      created_at: st.created_at,
+  const expenses: GroupExpenseDTO[] = (expensesRes.data ?? [])
+    .map((e) => {
+      const paidByKey = e.paid_by_guest_id
+        ? toGuestParticipantId(e.paid_by_guest_id)
+        : e.paid_by
+          ? toUserParticipantId(e.paid_by)
+          : "";
+      return {
+        id: e.id,
+        group_id: e.group_id,
+        paid_by: paidByKey,
+        entry_type: (
+          e.entry_type === "fund_deposit" || e.entry_type === "fund_spend"
+            ? e.entry_type
+            : "split_bill"
+        ) as GroupExpenseDTO["entry_type"],
+        title: e.title,
+        category: e.category || "food",
+        total_amount: Math.round(Number(e.total_amount ?? 0)),
+        split_method: (e.split_method === "custom" ? "custom" : "equal") as
+          | "equal"
+          | "custom",
+        note: e.note ?? null,
+        expense_date: e.expense_date,
+        created_at: e.created_at,
+        splits: splitsByExpense.get(e.id) ?? [],
+      };
     })
-  );
+    .filter((e) => Boolean(e.paid_by));
+
+  const settlements: GroupSettlementDTO[] = (settlementsRes.data ?? [])
+    .map((st) => {
+      const fromKey = st.from_guest_id
+        ? toGuestParticipantId(st.from_guest_id)
+        : st.from_user_id
+          ? toUserParticipantId(st.from_user_id)
+          : "";
+      const toKey = st.to_guest_id
+        ? toGuestParticipantId(st.to_guest_id)
+        : st.to_user_id
+          ? toUserParticipantId(st.to_user_id)
+          : "";
+      return {
+        id: st.id,
+        group_id: st.group_id,
+        from_user_id: fromKey,
+        to_user_id: toKey,
+        amount: Math.round(Number(st.amount ?? 0)),
+        status: (
+          st.status === "confirmed" || st.status === "rejected"
+            ? st.status
+            : "pending"
+        ) as GroupSettlementDTO["status"],
+        note: st.note ?? null,
+        confirmed_at: st.confirmed_at ?? null,
+        created_at: st.created_at,
+      };
+    })
+    .filter((st) => Boolean(st.from_user_id && st.to_user_id));
+
+  const myParticipantKey = toUserParticipantId(currentUserId);
 
   const simplifiedDebts = simplifyGroupDebts({
-    memberIds: groupDto.members.map((m) => m.user_id),
+    memberIds: groupDto.members.map((m) => m.participant_id),
     expenses,
-    splits: rawSplits.map((s) => ({
-      expense_id: s.expense_id,
-      user_id: s.user_id,
-      share_amount: Math.round(Number(s.share_amount ?? 0)),
-    })),
+    splits: normalizedSplitsForEngine,
     settlements,
   });
 
   const pendingIncoming = settlements.filter(
-    (st) => st.status === "pending" && st.to_user_id === currentUserId
+    (st) => st.status === "pending" && st.to_user_id === myParticipantKey
   ).length;
 
   return {
     group: {
       ...groupDto,
-      my_net_balance: simplifiedDebts.balances[currentUserId] ?? 0,
+      my_net_balance: simplifiedDebts.balances[myParticipantKey] ?? 0,
       pending_incoming_settlements_count: pendingIncoming,
     },
     expenses,

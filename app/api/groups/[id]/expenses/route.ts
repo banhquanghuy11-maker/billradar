@@ -12,13 +12,27 @@ import {
 } from "@/lib/groups/server";
 import { adjustWalletBalance } from "@/lib/wallets/server";
 import { getTodayInHoChiMinh } from "@/src/lib/billing-date";
-import { calculateExpenseSplits } from "@/src/lib/group-split-engine";
+import {
+  calculateExpenseSplits,
+  normalizeParticipantId,
+  parseParticipantId,
+  toGuestParticipantId,
+  toUserParticipantId,
+} from "@/src/lib/group-split-engine";
 import { formatShortCompactVnd } from "@/src/lib/piggy";
 import { isoDateSchema, uuidSchema } from "@/src/lib/validators";
 import type { Database } from "@/types/database";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const participantIdSchema = z
+  .string()
+  .trim()
+  .refine((val) => {
+    const parsed = parseParticipantId(val);
+    return Boolean(parsed && uuidSchema.safeParse(parsed.rawId).success);
+  }, "Mã thành viên không hợp lệ.");
 
 const createExpenseSchema = z.object({
   entry_type: z
@@ -34,13 +48,13 @@ const createExpenseSchema = z.object({
     .number()
     .refine((v) => Number.isFinite(v) && v > 0, "Số tiền phải lớn hơn 0.")
     .max(1_000_000_000_000, "Số tiền quá lớn."),
-  paid_by: uuidSchema.optional(),
+  paid_by: participantIdSchema.optional(),
   split_method: z.enum(["equal", "custom"]).optional().default("equal"),
-  participant_user_ids: z.array(uuidSchema).optional(),
+  participant_user_ids: z.array(participantIdSchema).optional(),
   custom_shares: z
     .array(
       z.object({
-        user_id: uuidSchema,
+        user_id: participantIdSchema,
         amount: z.coerce.number().min(0),
       })
     )
@@ -91,34 +105,51 @@ export async function POST(
     const totalAmount = Math.round(input.total_amount);
     const admin = createAdminClient();
 
-    const [groupRes, membersRes] = await Promise.all([
+    const [groupRes, membersRes, guestsRes] = await Promise.all([
       admin.from("groups").select("*").eq("id", groupId).maybeSingle(),
       admin
         .from("group_members")
         .select("user_id, role")
         .eq("group_id", groupId),
+      admin
+        .from("group_guests")
+        .select("id, display_name")
+        .eq("group_id", groupId),
     ]);
 
     const group = groupRes.data;
-    const members = membersRes.data ?? [];
-    const memberIds = members.map((m) => m.user_id);
-    const memberIdSet = new Set(memberIds);
+    const realMembers = membersRes.data ?? [];
+    const guests = guestsRes.error ? [] : (guestsRes.data ?? []);
+    const realMemberIds = realMembers.map((m) => m.user_id);
 
-    if (!group || !memberIdSet.has(user.id)) {
+    if (!group || !realMemberIds.includes(user.id)) {
       return NextResponse.json(
         { error: "Không tìm thấy nhóm hoặc bạn không thuộc nhóm này." },
         { status: 404 }
       );
     }
 
-    const paidBy =
-      input.paid_by && memberIdSet.has(input.paid_by)
-        ? input.paid_by
-        : user.id;
+    const allParticipantIds = [
+      ...realMemberIds.map(toUserParticipantId),
+      ...guests.map((g) => toGuestParticipantId(g.id)),
+    ];
+    const validParticipantSet = new Set(allParticipantIds);
+    const guestNameMap = new Map(
+      guests.map((g) => [toGuestParticipantId(g.id), g.display_name])
+    );
+
+    const myParticipantId = toUserParticipantId(user.id);
+    const requestedPaidBy = input.paid_by
+      ? normalizeParticipantId(input.paid_by)
+      : myParticipantId;
+    const paidByParticipantId = validParticipantSet.has(requestedPaidBy)
+      ? requestedPaidBy
+      : myParticipantId;
+    const parsedPaidBy = parseParticipantId(paidByParticipantId)!;
+
     const expenseDate = input.expense_date ?? getTodayInHoChiMinh();
     const nowIso = new Date().toISOString();
 
-    // Kiểm tra ví cá nhân nếu người tạo chọn trừ ví
     let validWalletId: string | null = null;
     if (input.wallet_id) {
       const { data: w } = await admin
@@ -131,19 +162,28 @@ export async function POST(
     }
 
     // =========================================================================
-    // CHẾ ĐỘ 1: CHIA TIỀN (`split_bill`)
+    // CHẾ ĐỘ 1: CHIA TIỀN (`split_bill`) — hỗ trợ cả thành viên thật (`u:`) và ảo (`g:`)
     // =========================================================================
     if (input.entry_type === "split_bill") {
+      const normalizedParticipants =
+        input.participant_user_ids && input.participant_user_ids.length > 0
+          ? input.participant_user_ids
+              .map(normalizeParticipantId)
+              .filter((pid) => validParticipantSet.has(pid))
+          : allParticipantIds;
+
+      const normalizedCustomShares = (input.custom_shares ?? [])
+        .map((s) => ({
+          user_id: normalizeParticipantId(s.user_id),
+          amount: s.amount,
+        }))
+        .filter((s) => validParticipantSet.has(s.user_id));
+
       const splitResult = calculateExpenseSplits({
         totalAmount,
         splitMethod: input.split_method,
-        participantUserIds:
-          input.participant_user_ids && input.participant_user_ids.length > 0
-            ? input.participant_user_ids.filter((uid) => memberIdSet.has(uid))
-            : memberIds,
-        customShares: (input.custom_shares ?? []).filter((s) =>
-          memberIdSet.has(s.user_id)
-        ),
+        participantUserIds: normalizedParticipants,
+        customShares: normalizedCustomShares,
       });
 
       if (!splitResult.ok) {
@@ -157,7 +197,9 @@ export async function POST(
         .from("group_expenses")
         .insert({
           group_id: groupId,
-          paid_by: paidBy,
+          paid_by: parsedPaidBy.kind === "user" ? parsedPaidBy.rawId : null,
+          paid_by_guest_id:
+            parsedPaidBy.kind === "guest" ? parsedPaidBy.rawId : null,
           entry_type: "split_bill",
           title: input.title,
           category: input.category,
@@ -178,30 +220,39 @@ export async function POST(
       }
 
       const splitRows: Database["public"]["Tables"]["group_expense_splits"]["Insert"][] =
-        splitResult.splits.map((s) => ({
-          expense_id: createdExpense.id,
-          group_id: groupId,
-          user_id: s.user_id,
-          share_amount: s.share_amount,
-          is_settled: s.user_id === paidBy,
-          settled_at: s.user_id === paidBy ? nowIso : null,
-          created_at: nowIso,
-        }));
+        splitResult.splits.map((s) => {
+          const p = parseParticipantId(s.user_id)!;
+          const isPayer = s.user_id === paidByParticipantId;
+          return {
+            expense_id: createdExpense.id,
+            group_id: groupId,
+            user_id: p.kind === "user" ? p.rawId : null,
+            guest_id: p.kind === "guest" ? p.rawId : null,
+            share_amount: s.share_amount,
+            is_settled: isPayer,
+            settled_at: isPayer ? nowIso : null,
+            created_at: nowIso,
+          };
+        });
 
-      // Đồng bộ thông minh sang sổ chi tiêu cá nhân: mỗi người CHỈ ghi đúng phần của mình (share_amount)
+      // CHỈ đồng bộ vào sổ chi tiêu cá nhân (`transactions`) cho thành viên thật (`user_id != null`), bỏ qua thành viên ảo
       const personalTxRows: Database["public"]["Tables"]["transactions"]["Insert"][] =
         splitResult.splits
-          .filter((s) => s.share_amount > 0)
-          .map((s) => ({
-            user_id: s.user_id,
+          .map((s) => ({ parsed: parseParticipantId(s.user_id), share: s.share_amount }))
+          .filter(
+            (row): row is { parsed: NonNullable<typeof row.parsed>; share: number } =>
+              Boolean(row.parsed && row.parsed.kind === "user" && row.share > 0)
+          )
+          .map(({ parsed: p, share }) => ({
+            user_id: p.rawId,
             wallet_id:
-              s.user_id === user.id &&
+              p.rawId === user.id &&
               input.deduct_personal_wallet &&
               validWalletId
                 ? validWalletId
                 : null,
             type: "expense",
-            amount: s.share_amount,
+            amount: share,
             category: input.category,
             note: `[${group.name}] ${input.title}`.slice(0, 200),
             occurred_at: nowIso,
@@ -214,23 +265,41 @@ export async function POST(
         personalTxRows.length > 0
           ? admin.from("transactions").insert(personalTxRows)
           : Promise.resolve(null),
-        // Nếu người tạo là người đứng ra trả và bật trừ ví cá nhân -> trừ đúng số tiền thực chi khỏi ví
-        input.deduct_personal_wallet && validWalletId && paidBy === user.id
+        input.deduct_personal_wallet &&
+        validWalletId &&
+        paidByParticipantId === myParticipantId
           ? adjustWalletBalance(admin, user.id, validWalletId, -totalAmount)
           : Promise.resolve(null),
       ]);
 
-      // Đẩy Web Push chạy ngầm tới các thành viên khác
+      // Đẩy Web Push chạy ngầm tới các thành viên thật khác (bỏ qua thành viên ảo)
       after(async () => {
         const bgAdmin = createAdminClient();
-        const profiles = await resolvePublicMemberProfiles(bgAdmin, [paidBy]);
-        const payerName = profiles.get(paidBy)?.full_name ?? "Thành viên";
+        let payerName = "Thành viên";
+        if (parsedPaidBy.kind === "guest") {
+          payerName = guestNameMap.get(paidByParticipantId) ?? "Khách";
+        } else {
+          const profiles = await resolvePublicMemberProfiles(bgAdmin, [
+            parsedPaidBy.rawId,
+          ]);
+          payerName = profiles.get(parsedPaidBy.rawId)?.full_name ?? "Thành viên";
+        }
+
         const targets: GroupPushTarget[] = splitResult.splits
-          .filter((s) => s.user_id !== user.id && s.share_amount > 0)
-          .map((s) => ({
-            userId: s.user_id,
+          .map((s) => ({ parsed: parseParticipantId(s.user_id), share: s.share_amount }))
+          .filter(
+            (row): row is { parsed: NonNullable<typeof row.parsed>; share: number } =>
+              Boolean(
+                row.parsed &&
+                  row.parsed.kind === "user" &&
+                  row.parsed.rawId !== user.id &&
+                  row.share > 0
+              )
+          )
+          .map(({ parsed: p, share }) => ({
+            userId: p.rawId,
             title: `[${group.name}] Hóa đơn mới`,
-            body: `${payerName} vừa thêm ${input.title} ${formatShortCompactVnd(totalAmount)} · Phần của bạn: ${formatShortCompactVnd(s.share_amount)}`,
+            body: `${payerName} vừa thêm ${input.title} ${formatShortCompactVnd(totalAmount)} · Phần của bạn: ${formatShortCompactVnd(share)}`,
             url: `/groups?open=${groupId}`,
             tag: `group-exp-${createdExpense.id}`,
           }));
@@ -258,7 +327,9 @@ export async function POST(
       .from("group_expenses")
       .insert({
         group_id: groupId,
-        paid_by: paidBy,
+        paid_by: parsedPaidBy.kind === "user" ? parsedPaidBy.rawId : null,
+        paid_by_guest_id:
+          parsedPaidBy.kind === "guest" ? parsedPaidBy.rawId : null,
         entry_type: input.entry_type,
         title: input.title,
         category: input.category,
@@ -285,12 +356,12 @@ export async function POST(
         .eq("id", groupId),
     ];
 
-    // Góp quỹ -> ghi giao dịch chi cá nhân cho người góp & trừ ví nếu họ chọn
-    if (input.entry_type === "fund_deposit") {
+    // Góp quỹ -> chỉ đồng bộ sổ cá nhân nếu người góp là thành viên thật
+    if (input.entry_type === "fund_deposit" && parsedPaidBy.kind === "user") {
       fundTasks.push(
         admin.from("transactions").insert({
-          user_id: paidBy,
-          wallet_id: paidBy === user.id ? validWalletId : null,
+          user_id: parsedPaidBy.rawId,
+          wallet_id: parsedPaidBy.rawId === user.id ? validWalletId : null,
           type: "expense",
           amount: totalAmount,
           category: "home",
@@ -300,7 +371,7 @@ export async function POST(
           created_at: nowIso,
         })
       );
-      if (paidBy === user.id && validWalletId) {
+      if (parsedPaidBy.rawId === user.id && validWalletId) {
         fundTasks.push(
           adjustWalletBalance(admin, user.id, validWalletId, -totalAmount)
         );
@@ -309,24 +380,30 @@ export async function POST(
 
     await Promise.all(fundTasks);
 
-    // Đẩy Web Push minh bạch cho cả nhóm chạy ngầm
     after(async () => {
       const bgAdmin = createAdminClient();
-      const profiles = await resolvePublicMemberProfiles(bgAdmin, [paidBy]);
-      const actorName = profiles.get(paidBy)?.full_name ?? "Thành viên";
+      let actorName = "Thành viên";
+      if (parsedPaidBy.kind === "guest") {
+        actorName = guestNameMap.get(paidByParticipantId) ?? "Khách";
+      } else {
+        const profiles = await resolvePublicMemberProfiles(bgAdmin, [
+          parsedPaidBy.rawId,
+        ]);
+        actorName = profiles.get(parsedPaidBy.rawId)?.full_name ?? "Thành viên";
+      }
       const isLow =
         input.entry_type === "fund_spend" && nextFund <= lowThreshold;
-      const body =
+      const bodyText =
         input.entry_type === "fund_deposit"
           ? `${actorName} vừa góp +${formatShortCompactVnd(totalAmount)} vào Quỹ chung · Còn lại: ${formatShortCompactVnd(nextFund)}`
-          : `${actorName} vừa chi ${formatShortCompactVnd(totalAmount)} ${input.title} từ Quỹ chung · Còn lại: ${formatShortCompactVnd(nextFund)}${isLow ? " · ⚠️ Quỹ sắp cạn!" : ""}`;
+          : `${actorName} vừa chi ${formatShortCompactVnd(totalAmount)} ${input.title} từ Quỹ chung · Còn lại: ${formatShortCompactVnd(nextFund)}${isLow ? " · Quỹ sắp cạn!" : ""}`;
 
-      const targets: GroupPushTarget[] = memberIds
+      const targets: GroupPushTarget[] = realMemberIds
         .filter((uid) => uid !== user.id)
         .map((uid) => ({
           userId: uid,
           title: `[${group.name}] ${input.entry_type === "fund_deposit" ? "Góp quỹ mới" : "Chi từ Quỹ chung"}`,
-          body,
+          body: bodyText,
           url: `/groups?open=${groupId}`,
           tag: `group-fund-${createdExpense.id}`,
         }));

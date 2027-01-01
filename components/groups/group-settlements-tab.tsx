@@ -3,15 +3,25 @@
 import * as React from "react";
 import {
   ArrowRight,
+  Camera,
   Check,
+  CheckCircle2,
   Clock,
   Loader2,
   QrCode,
   Send,
   X,
 } from "lucide-react";
-import { formatVND } from "@/src/lib/billing-date";
+import {
+  formatDisplayDate,
+  formatVND,
+  getTodayInHoChiMinh,
+} from "@/src/lib/billing-date";
 import { playCoinTing } from "@/src/lib/chibi-sound";
+import type {
+  GroupBillCardPayload,
+  GroupBillQrRecipient,
+} from "@/src/lib/group-bill-card-generator";
 import type {
   GroupDetailPayload,
   GroupMemberDTO,
@@ -21,6 +31,7 @@ import { formatShortCompactVnd } from "@/src/lib/piggy";
 import { triggerSparkleBurst } from "@/components/brand/sparkle-burst";
 import { Button } from "@/components/ui/button";
 import { SettlementQrDialog } from "./settlement-qr-dialog";
+import { ShareGroupBillDialog } from "./share-group-bill-dialog";
 
 interface GroupSettlementsTabProps {
   detail: GroupDetailPayload;
@@ -33,7 +44,7 @@ export function GroupSettlementsTab({
 }: GroupSettlementsTabProps) {
   const { group, expenses, simplifiedDebts, settlements } = detail;
   const memberMap = React.useMemo(
-    () => new Map(group.members.map((m) => [m.user_id, m])),
+    () => new Map(group.members.map((m) => [m.participant_id, m])),
     [group.members]
   );
   const me = React.useMemo(
@@ -46,16 +57,26 @@ export function GroupSettlementsTab({
     recipient: GroupMemberDTO;
     amount: number;
   } | null>(null);
+  const [shareOpen, setShareOpen] = React.useState(false);
 
-  async function handleMarkTransferred(toUserId: string, amount: number) {
-    const key = `send-${toUserId}`;
+  async function handleMarkTransferred(
+    fromParticipantId: string,
+    toParticipantId: string,
+    amount: number,
+    involvesGuest = false
+  ) {
+    const key = `send-${fromParticipantId}-${toParticipantId}`;
     if (busyKey) return;
     setBusyKey(key);
     try {
       const res = await fetch(`/api/groups/${group.id}/settlements`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ to_user_id: toUserId, amount }),
+        body: JSON.stringify({
+          from_participant_id: fromParticipantId,
+          to_participant_id: toParticipantId,
+          amount,
+        }),
       });
       const json = await res.json().catch(() => ({}));
       if (res.ok && json.detail) {
@@ -63,7 +84,9 @@ export function GroupSettlementsTab({
         triggerSparkleBurst();
         onUpdated(
           json.detail as GroupDetailPayload,
-          "Đã gửi báo chuyển tiền! Đang chờ đối phương xác nhận."
+          involvesGuest || json.autoConfirmed
+            ? `Đã chốt xong khoản ${formatShortCompactVnd(amount)}!`
+            : "Đã gửi báo chuyển tiền! Đang chờ đối phương xác nhận."
         );
       }
     } finally {
@@ -148,13 +171,13 @@ export function GroupSettlementsTab({
             Đóng góp theo thành viên
           </p>
           {group.members.map((m) => {
-            const contributed = contributedByMember.get(m.user_id) ?? 0;
+            const contributed = contributedByMember.get(m.participant_id) ?? 0;
             const pct =
               contributed > 0
                 ? Math.max(8, Math.round((contributed / maxContrib) * 100))
                 : 0;
             return (
-              <div key={m.user_id} className="space-y-1">
+              <div key={m.participant_id} className="space-y-1">
                 <div className="flex items-center justify-between text-xs font-extrabold">
                   <span className="truncate">
                     {m.is_me ? `${m.full_name} (Bạn)` : m.full_name}
@@ -178,17 +201,74 @@ export function GroupSettlementsTab({
   }
 
   // =========================================================================
-  // CHẾ ĐỘ CHIA TIỀN (`split`): BẢNG CẤN TRỪ TỐI GIẢN + XÁC NHẬN 2 CHIỀU
+  // CHẾ ĐỘ CHIA TIỀN (`split`): BẢNG CẤN TRỪ TỐI GIẢN + XÁC NHẬN 2 CHIỀU + 1 CHẠM KHÁCH
   // =========================================================================
+  const myPid = me?.participant_id ?? "";
   const pendingIncoming = settlements.filter(
-    (s) => s.status === "pending" && s.to_user_id === me?.user_id
+    (s) => s.status === "pending" && s.to_user_id === myPid
   );
   const pendingOutgoing = settlements.filter(
-    (s) => s.status === "pending" && s.from_user_id === me?.user_id
+    (s) => s.status === "pending" && s.from_user_id === myPid
   );
+
+  const totalGroupSplitSpend = expenses
+    .filter((e) => e.entry_type === "split_bill")
+    .reduce((sum, e) => sum + e.total_amount, 0);
+
+  const shareBillPayload: Omit<GroupBillCardPayload, "qrRecipient"> = {
+    groupName: group.name,
+    subtitle: "Tổng kết cấn trừ",
+    dateLabel: formatDisplayDate(getTodayInHoChiMinh()),
+    totalAmount: totalGroupSplitSpend,
+    lines: simplifiedDebts.transfers.map((tr) => {
+      const fromM = memberMap.get(tr.from_user_id);
+      const toM = memberMap.get(tr.to_user_id);
+      return {
+        fromName: fromM?.full_name ?? "Thành viên",
+        fromIsGuest: Boolean(fromM?.is_guest),
+        toName: toM?.full_name ?? "Thành viên",
+        toIsGuest: Boolean(toM?.is_guest),
+        amount: tr.amount,
+      };
+    }),
+  };
+
+  const creditorIds = Array.from(
+    new Set(simplifiedDebts.transfers.map((tr) => tr.to_user_id))
+  );
+  const shareQrRecipients: GroupBillQrRecipient[] = [];
+  for (const cid of creditorIds) {
+    const m = memberMap.get(cid);
+    if (!m || m.is_guest) continue;
+    shareQrRecipients.push({
+      name: m.full_name,
+      bankBin: m.bank_bin,
+      bankAccountNo: m.bank_account_no,
+      bankAccountName: m.bank_account_name,
+    });
+  }
+  if (shareQrRecipients.length === 0 && me) {
+    shareQrRecipients.push({
+      name: me.full_name,
+      bankBin: me.bank_bin,
+      bankAccountNo: me.bank_account_no,
+      bankAccountName: me.bank_account_name,
+    });
+  }
 
   return (
     <div className="space-y-3">
+      {/* Nút nổi bật xuất ảnh chốt bill kèm VietQR gửi thẳng Zalo */}
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        onClick={() => setShareOpen(true)}
+        className="w-full border-emerald-300 bg-[#E8FBF3]/60 text-emerald-800 hover:bg-[#E8FBF3] font-black dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"
+      >
+        <Camera className="size-4 text-emerald-600 dark:text-emerald-400" />
+        <span>Gửi ảnh chốt bill Zalo</span>
+      </Button>
       {/* 1. Thẻ nổi bật trên cùng nếu có người vừa báo "Đã chuyển" cho bạn */}
       {pendingIncoming.map((st) => {
         const sender = memberMap.get(st.from_user_id);
@@ -249,11 +329,13 @@ export function GroupSettlementsTab({
           {simplifiedDebts.transfers.map((tr) => {
             const fromM = memberMap.get(tr.from_user_id);
             const toM = memberMap.get(tr.to_user_id);
-            const isMyDebt = tr.from_user_id === me?.user_id;
-            const isMyCredit = tr.to_user_id === me?.user_id;
+            const isMyDebt = tr.from_user_id === myPid;
+            const isMyCredit = tr.to_user_id === myPid;
+            const involvesGuest = Boolean(fromM?.is_guest || toM?.is_guest);
             const alreadyPending = pendingOutgoing.some(
               (p) => p.to_user_id === tr.to_user_id
             );
+            const busySendKey = `send-${tr.from_user_id}-${tr.to_user_id}`;
 
             return (
               <div
@@ -263,11 +345,19 @@ export function GroupSettlementsTab({
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 min-w-0 text-xs sm:text-sm font-black">
                     <span className="truncate">
-                      {isMyDebt ? "Bạn" : fromM?.full_name ?? "Thành viên"}
+                      {isMyDebt
+                        ? "Bạn"
+                        : fromM?.is_guest
+                          ? `${fromM.full_name} (Khách)`
+                          : fromM?.full_name ?? "Thành viên"}
                     </span>
                     <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" />
                     <span className="truncate">
-                      {isMyCredit ? "Bạn" : toM?.full_name ?? "Thành viên"}
+                      {isMyCredit
+                        ? "Bạn"
+                        : toM?.is_guest
+                          ? `${toM.full_name} (Khách)`
+                          : toM?.full_name ?? "Thành viên"}
                     </span>
                   </div>
                   <span
@@ -281,39 +371,71 @@ export function GroupSettlementsTab({
                   </span>
                 </div>
 
-                {isMyDebt && toM && (
-                  <div className="grid grid-cols-2 gap-2">
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant="outline"
-                      onClick={() =>
-                        setQrState({ recipient: toM, amount: tr.amount })
-                      }
-                    >
-                      <QrCode className="size-3.5 text-emerald-600" />
-                      Quét QR
-                    </Button>
-                    <Button
-                      type="button"
-                      size="xs"
-                      disabled={
-                        alreadyPending || busyKey === `send-${tr.to_user_id}`
-                      }
-                      onClick={() =>
-                        void handleMarkTransferred(tr.to_user_id, tr.amount)
-                      }
-                    >
-                      {busyKey === `send-${tr.to_user_id}` ? (
-                        <Loader2 className="size-3.5 animate-spin" />
-                      ) : alreadyPending ? (
-                        <Clock className="size-3.5" />
-                      ) : (
-                        <Send className="size-3.5" />
-                      )}
-                      {alreadyPending ? "Chờ xác nhận" : "Đã chuyển"}
-                    </Button>
-                  </div>
+                {involvesGuest ? (
+                  <Button
+                    type="button"
+                    size="xs"
+                    disabled={busyKey === busySendKey}
+                    onClick={() =>
+                      void handleMarkTransferred(
+                        tr.from_user_id,
+                        tr.to_user_id,
+                        tr.amount,
+                        true
+                      )
+                    }
+                    className="w-full"
+                  >
+                    {busyKey === busySendKey ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : (
+                      <CheckCircle2 className="size-3.5" />
+                    )}
+                    <span>
+                      {fromM?.is_guest
+                        ? "Đánh dấu đã thu"
+                        : "Đánh dấu đã trả"}
+                    </span>
+                  </Button>
+                ) : (
+                  isMyDebt &&
+                  toM && (
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="outline"
+                        onClick={() =>
+                          setQrState({ recipient: toM, amount: tr.amount })
+                        }
+                      >
+                        <QrCode className="size-3.5 text-emerald-600" />
+                        Quét QR
+                      </Button>
+                      <Button
+                        type="button"
+                        size="xs"
+                        disabled={alreadyPending || busyKey === busySendKey}
+                        onClick={() =>
+                          void handleMarkTransferred(
+                            tr.from_user_id,
+                            tr.to_user_id,
+                            tr.amount,
+                            false
+                          )
+                        }
+                      >
+                        {busyKey === busySendKey ? (
+                          <Loader2 className="size-3.5 animate-spin" />
+                        ) : alreadyPending ? (
+                          <Clock className="size-3.5" />
+                        ) : (
+                          <Send className="size-3.5" />
+                        )}
+                        {alreadyPending ? "Chờ xác nhận" : "Đã chuyển"}
+                      </Button>
+                    </div>
+                  )
                 )}
               </div>
             );
@@ -331,14 +453,24 @@ export function GroupSettlementsTab({
         recipient={qrState?.recipient ?? null}
         amount={qrState?.amount ?? 0}
         onMarkTransferred={
-          qrState
+          qrState && me
             ? () =>
                 void handleMarkTransferred(
-                  qrState.recipient.user_id,
-                  qrState.amount
+                  me.participant_id,
+                  qrState.recipient.participant_id,
+                  qrState.amount,
+                  Boolean(qrState.recipient.is_guest)
                 )
             : undefined
         }
+      />
+
+      {/* Modal Xuất ảnh chốt bill kèm mã VietQR gửi Zalo */}
+      <ShareGroupBillDialog
+        open={shareOpen}
+        onOpenChange={setShareOpen}
+        payload={shareBillPayload}
+        recipientOptions={shareQrRecipients}
       />
     </div>
   );

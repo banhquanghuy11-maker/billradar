@@ -119,7 +119,12 @@ export function generateInviteCode(
 }
 
 export interface GroupMemberDTO {
+  /** Mã định danh chuẩn hóa cho engine chia tiền/cấn trừ: `u:<userId>` hoặc `g:<guestId>` */
+  participant_id: string;
+  /** ID gốc trong DB (auth user id hoặc guest id) */
   user_id: string;
+  /** True nếu là thành viên ảo không cần tài khoản TingVí */
+  is_guest: boolean;
   full_name: string;
   avatar_url: string | null;
   role: GroupRole;

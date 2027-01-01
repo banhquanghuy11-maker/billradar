@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   calculateExpenseSplits,
+  isGuestParticipantId,
+  parseParticipantId,
   simplifyGroupDebts,
+  toGuestParticipantId,
+  toUserParticipantId,
 } from "@/src/lib/group-split-engine";
 
 describe("calculateExpenseSplits", () => {
@@ -168,5 +172,84 @@ describe("simplifyGroupDebts", () => {
 
     expect(res.balances).toEqual({ A: 0, B: 0 });
     expect(res.transfers).toEqual([]);
+  });
+
+  it("xử lý chuẩn hỗn hợp thành viên thật (u:...) và thành viên ảo (g:...) kèm tất toán 1 chạm cho khách", () => {
+    const uMe = toUserParticipantId("11111111-1111-4111-8111-111111111111");
+    const gTuan = toGuestParticipantId("22222222-2222-4222-8222-222222222222");
+    const gHai = toGuestParticipantId("33333333-3333-4333-8333-333333333333");
+
+    expect(isGuestParticipantId(uMe)).toBe(false);
+    expect(isGuestParticipantId(gTuan)).toBe(true);
+    expect(parseParticipantId(uMe)).toMatchObject({
+      kind: "user",
+      rawId: "11111111-1111-4111-8111-111111111111",
+    });
+    expect(parseParticipantId(gTuan)).toMatchObject({
+      kind: "guest",
+      rawId: "22222222-2222-4222-8222-222222222222",
+    });
+
+    // Bill 1: Bạn ứng 300k ăn lẩu chia đều 3 người (Bạn + Tuấn + Hải => mỗi người 100k)
+    const split1 = calculateExpenseSplits({
+      totalAmount: 300_000,
+      splitMethod: "equal",
+      participantUserIds: [uMe, gTuan, gHai],
+    });
+    expect(split1.ok).toBe(true);
+    if (!split1.ok) return;
+
+    // Bill 2: Khách Tuấn ứng 60k trà đá chia đều 3 người (mỗi người 20k)
+    const split2 = calculateExpenseSplits({
+      totalAmount: 60_000,
+      splitMethod: "equal",
+      participantUserIds: [uMe, gTuan, gHai],
+    });
+    expect(split2.ok).toBe(true);
+    if (!split2.ok) return;
+
+    // Trước khi chốt: Bạn +180k, Tuấn -60k, Hải -120k
+    const beforeSettle = simplifyGroupDebts({
+      memberIds: [uMe, gTuan, gHai],
+      expenses: [
+        { id: "lau", paid_by: uMe, total_amount: 300_000, entry_type: "split_bill" },
+        { id: "trada", paid_by: gTuan, total_amount: 60_000, entry_type: "split_bill" },
+      ],
+      splits: [
+        ...split1.splits.map((s) => ({ expense_id: "lau", ...s })),
+        ...split2.splits.map((s) => ({ expense_id: "trada", ...s })),
+      ],
+      settlements: [],
+    });
+
+    expect(beforeSettle.balances[uMe]).toBe(180_000);
+    expect(beforeSettle.balances[gTuan]).toBe(-60_000);
+    expect(beforeSettle.balances[gHai]).toBe(-120_000);
+    expect(beforeSettle.transfers).toEqual([
+      { from_user_id: gHai, to_user_id: uMe, amount: 120_000 },
+      { from_user_id: gTuan, to_user_id: uMe, amount: 60_000 },
+    ]);
+
+    // Bạn bấm 1 chạm "Đánh dấu đã thu" 60k từ Tuấn (auto confirmed) -> chỉ còn Hải nợ 120k
+    const afterGuestPaid = simplifyGroupDebts({
+      memberIds: [uMe, gTuan, gHai],
+      expenses: [
+        { id: "lau", paid_by: uMe, total_amount: 300_000, entry_type: "split_bill" },
+        { id: "trada", paid_by: gTuan, total_amount: 60_000, entry_type: "split_bill" },
+      ],
+      splits: [
+        ...split1.splits.map((s) => ({ expense_id: "lau", ...s })),
+        ...split2.splits.map((s) => ({ expense_id: "trada", ...s })),
+      ],
+      settlements: [
+        { from_user_id: gTuan, to_user_id: uMe, amount: 60_000, status: "confirmed" },
+      ],
+    });
+
+    expect(afterGuestPaid.balances[gTuan]).toBe(0);
+    expect(afterGuestPaid.balances[uMe]).toBe(120_000);
+    expect(afterGuestPaid.transfers).toEqual([
+      { from_user_id: gHai, to_user_id: uMe, amount: 120_000 },
+    ]);
   });
 });

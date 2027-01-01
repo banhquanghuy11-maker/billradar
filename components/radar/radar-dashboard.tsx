@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { AlertCircle, ArrowRight, Search, X } from "lucide-react";
+import { AlertCircle, Search } from "lucide-react";
 import { cn } from "cn";
 import type { ItemStatus } from "@/types/database";
 import {
@@ -18,16 +18,16 @@ import type { PiggyBankDTO } from "@/src/lib/piggy";
 import type { StudentPreset } from "@/src/lib/presets";
 import {
   getVnMonthKey,
+  hasStaleTrackingGap,
+  isBalanceAdjustmentCategory,
   type TransactionDTO,
   type WalletDTO,
 } from "@/src/lib/wallets";
-import { isSundayOrMonday } from "@/src/lib/weekly-wrapped";
 import { AnnouncementBanner } from "@/components/home/announcement-banner";
 import { HomeBillsList } from "@/components/home/home-bills-list";
 import { HomeHeroCard } from "@/components/home/home-hero-card";
 import { HomeJournalList } from "@/components/home/home-journal-list";
 import { HomeTopBar } from "@/components/home/home-top-bar";
-import { WeeklyWrappedDialog } from "@/components/insights/weekly-wrapped-dialog";
 import { ItemDetailDialog } from "@/components/items/item-detail-dialog";
 import { ItemFormDialog } from "@/components/items/item-form-dialog";
 import { PayItemDialog } from "@/components/items/pay-item-dialog";
@@ -38,9 +38,8 @@ import {
   WalletHealthSkeleton,
 } from "@/components/shared/tingvi-skeletons";
 import { QuickPinsBar } from "@/components/transactions/quick-pins-bar";
-import { useProTour } from "@/components/tour/pro-tour-context";
+import { ReconcileWalletDialog } from "@/components/wallets/reconcile-wallet-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 
 export interface CategoryBreakdownItem {
   category: string;
@@ -78,7 +77,6 @@ interface HomeCachePayload {
 const HOME_CACHE_KEY = "tingvi:home:v1";
 
 export function RadarDashboard() {
-  const { showWheelTourPrompt, markWheelTourSeen, startTour } = useProTour();
   const currentMonthKey = React.useMemo(() => getVnMonthKey(), []);
   const todayKey = React.useMemo(() => getTodayInHoChiMinh(), []);
 
@@ -103,23 +101,7 @@ export function RadarDashboard() {
   const [detailItemId, setDetailItemId] = React.useState<string | null>(null);
   const [payingItem, setPayingItem] = React.useState<RecurringItemDTO | null>(null);
   const [qrItem, setQrItem] = React.useState<RecurringItemDTO | null>(null);
-  const [weeklyOpen, setWeeklyOpen] = React.useState(false);
-  const [weeklyChipDismissed, setWeeklyChipDismissed] = React.useState(false);
-
-  const showSundayWeeklyChip = React.useMemo(
-    () => isSundayOrMonday(todayKey) && !weeklyChipDismissed,
-    [todayKey, weeklyChipDismissed]
-  );
-
-  React.useEffect(() => {
-    try {
-      if (window.sessionStorage.getItem(`tingvi_weekly_chip_${todayKey}`) === "1") {
-        setWeeklyChipDismissed(true);
-      }
-    } catch {
-      // Bỏ qua
-    }
-  }, [todayKey]);
+  const [reconcileOpen, setReconcileOpen] = React.useState(false);
 
   const fetchAll = React.useCallback(async (silent = false) => {
     if (!silent) setErrorMessage(null);
@@ -407,9 +389,17 @@ export function RadarDashboard() {
   const monthlyExpense = React.useMemo(
     () =>
       monthTransactions
-        .filter((tx) => tx.type === "expense")
+        .filter(
+          (tx) =>
+            tx.type === "expense" && !isBalanceAdjustmentCategory(tx.category)
+        )
         .reduce((sum, tx) => sum + tx.amount, 0),
     [monthTransactions]
+  );
+
+  const isStaleTracking = React.useMemo(
+    () => hasStaleTrackingGap(transactions),
+    [transactions]
   );
 
   const monthlyRecurringBurn = React.useMemo(
@@ -444,63 +434,6 @@ export function RadarDashboard() {
       {/* Chỉ hiện nếu Quản trị viên có bật thông báo toàn app */}
       <AnnouncementBanner />
 
-      {/* Gợi ý 1 lần khi lần đầu đủ >= 50 Điểm Ting */}
-      {showWheelTourPrompt && (
-        <div className="rounded-2xl border-2 border-amber-300 bg-gradient-to-r from-[#FEF3C7]/90 via-card to-[#E8FBF3]/85 px-3.5 py-2.5 shadow-xs space-y-2 dark:border-amber-800/80 dark:from-amber-950/45 dark:via-card dark:to-emerald-950/35">
-          <div className="flex items-start justify-between gap-2">
-            <p className="text-xs font-black leading-snug text-foreground">
-              🎉 Bạn đã đủ 50 Điểm Ting! Xem hướng dẫn quay quà &amp; đổi thưởng
-              trong 20 giây?
-            </p>
-            <button
-              type="button"
-              onClick={markWheelTourSeen}
-              aria-label="Đóng gợi ý quay thưởng"
-              className="flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted cursor-pointer"
-            >
-              <X className="size-3.5" />
-            </button>
-          </div>
-          <Button
-            type="button"
-            size="xs"
-            onClick={() => startTour("rewards_wheel_guide")}
-            className="font-black"
-          >
-            <span>Dẫn mình đi xem</span>
-            <ArrowRight className="size-3.5" />
-          </Button>
-        </div>
-      )}
-
-      {/* Chip Bản tin tuần gọn gàng — chỉ tự hiện Chủ Nhật & Thứ Hai */}
-      {showSundayWeeklyChip && (
-        <div className="flex items-center justify-between gap-2 rounded-2xl border-2 border-emerald-200 bg-gradient-to-r from-[#E8FBF3] via-card to-[#FEF3C7]/70 px-3 py-2 dark:border-emerald-900/70 dark:from-emerald-950/40 dark:via-card dark:to-amber-950/25">
-          <button
-            type="button"
-            onClick={() => setWeeklyOpen(true)}
-            className="flex min-w-0 flex-1 items-center gap-2 text-left text-xs font-black text-foreground cursor-pointer"
-          >
-            <span>📊 Bản tin tuần đã sẵn sàng — xem rò rỉ tiền lẻ &amp; tạo Story!</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setWeeklyChipDismissed(true);
-              try {
-                window.sessionStorage.setItem(`tingvi_weekly_chip_${todayKey}`, "1");
-              } catch {
-                // Bỏ qua
-              }
-            }}
-            aria-label="Đóng bản tin tuần"
-            className="flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted cursor-pointer"
-          >
-            <X className="size-3.5" />
-          </button>
-        </div>
-      )}
-
       {errorMessage && (
         <Alert variant="destructive" className="rounded-2xl border-2">
           <AlertCircle className="size-4" />
@@ -523,6 +456,10 @@ export function RadarDashboard() {
         piggyBanks={piggyBanks}
         groups={groups}
         onPiggyDeposited={() => void fetchAll(true)}
+        onOpenReconcile={
+          wallets.length > 0 ? () => setReconcileOpen(true) : undefined
+        }
+        showStaleReconcileHint={isStaleTracking}
       />
 
       {/* Khối 2: Hàng Ghim nhanh 1 chạm theo đối tượng */}
@@ -681,7 +618,18 @@ export function RadarDashboard() {
         onProfileUpdated={(updated) => setProfile(updated)}
       />
 
-      <WeeklyWrappedDialog open={weeklyOpen} onOpenChange={setWeeklyOpen} />
+      <ReconcileWalletDialog
+        open={reconcileOpen}
+        onOpenChange={setReconcileOpen}
+        wallets={wallets}
+        initialWalletId={defaultWalletId}
+        onReconciled={(updatedWallet) => {
+          setWallets((prev) =>
+            prev.map((w) => (w.id === updatedWallet.id ? updatedWallet : w))
+          );
+          void fetchAll(true);
+        }}
+      />
     </div>
   );
 }

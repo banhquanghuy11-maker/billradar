@@ -13,6 +13,7 @@ import {
 import { checkUserAndIpRateLimit } from "@/lib/security/rate-limit";
 import { getTodayInHoChiMinh } from "@/src/lib/billing-date";
 import {
+  filterRealPrizesForUserEligibility,
   isRealPrizeType,
   pickWeightedWheelPrize,
   WHEEL_SPIN_XP,
@@ -21,6 +22,7 @@ import {
 import { applyRewardBudgetCircuitBreaker } from "@/src/lib/reward-economy";
 import { FREE_LIMITS, PRO_LIMITS } from "@/src/lib/pro-entitlements";
 import { computeNextProExpiry, isUserPro } from "@/src/lib/subscription";
+import { getVnMonthKey } from "@/src/lib/wallets";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -54,24 +56,38 @@ export async function POST(request: Request) {
     const admin = createAdminClient();
     const todayISO = getTodayInHoChiMinh();
 
-    const [prizes, economySettings, profileRes, todaySpinsRes, activityStats] =
-      await Promise.all([
-        loadAndSyncWheelPrizes(admin),
-        getRewardEconomySettings(admin),
-        admin
-          .from("profiles")
-          .select(
-            "ting_coins, streak_freezes, plan, pro_expires_at, mascot_xp, mascot_stage"
-          )
-          .eq("id", user.id)
-          .maybeSingle(),
-        admin
-          .from("wheel_spins")
-          .select("id", { count: "exact", head: true })
-          .eq("user_id", user.id)
-          .eq("spin_date", todayISO),
-        countUserActiveTxDays(admin, user.id),
-      ]);
+    const currentMonthStartDate = `${getVnMonthKey()}-01`;
+
+    const [
+      prizes,
+      economySettings,
+      profileRes,
+      todaySpinsRes,
+      activityStats30d,
+      monthRealWinsRes,
+    ] = await Promise.all([
+      loadAndSyncWheelPrizes(admin),
+      getRewardEconomySettings(admin),
+      admin
+        .from("profiles")
+        .select(
+          "ting_coins, streak_freezes, plan, pro_expires_at, mascot_xp, mascot_stage"
+        )
+        .eq("id", user.id)
+        .maybeSingle(),
+      admin
+        .from("wheel_spins")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", user.id)
+        .eq("spin_date", todayISO),
+      countUserActiveTxDays(admin, user.id, { windowDays: 30 }),
+      admin
+        .from("wheel_spins")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", user.id)
+        .eq("requires_payout", true)
+        .gte("spin_date", currentMonthStartDate),
+    ]);
 
     const maxDailySpins = economySettings.wheel_max_daily_spins;
     const spinCost = economySettings.wheel_spin_cost;
@@ -103,14 +119,23 @@ export async function POST(request: Request) {
       );
     }
 
-    // Kiểm tra Cầu dao Quỹ Thưởng tháng hiện tại (spent + pending vs monthly_budget_vnd)
+    // Kiểm tra Cầu dao Quỹ Thưởng tháng hiện tại + Luật chống thợ săn quà (7 ngày GD thật/30 ngày & tối đa 1 suất thật/tháng)
     const monthlyStats = await getMonthlyEconomyStats(admin, economySettings);
-    const { allowedPrizes } = applyRewardBudgetCircuitBreaker(prizes, {
-      monthlyBudgetVnd: economySettings.monthly_budget_vnd,
-      spentVnd: monthlyStats.spentVnd,
-      pendingVnd: monthlyStats.pendingVnd,
-      emergencyPauseCashPrizes: economySettings.emergency_pause_cash_prizes,
-    });
+    const { allowedPrizes: budgetPrizes } = applyRewardBudgetCircuitBreaker(
+      prizes,
+      {
+        monthlyBudgetVnd: economySettings.monthly_budget_vnd,
+        spentVnd: monthlyStats.spentVnd,
+        pendingVnd: monthlyStats.pendingVnd,
+        emergencyPauseCashPrizes: economySettings.emergency_pause_cash_prizes,
+      }
+    );
+
+    const { eligiblePrizes: allowedPrizes } =
+      filterRealPrizesForUserEligibility(budgetPrizes, {
+        activeDays30d: activityStats30d.activeDays,
+        realWinsThisMonth: Number(monthRealWinsRes.count ?? 0),
+      });
 
     // 1. Trừ Điểm Ting nguyên tử theo phí cấu hình động (chống double-click âm điểm)
     const now = new Date();
@@ -135,10 +160,10 @@ export async function POST(request: Request) {
       );
     }
 
-    // 2. Bốc thăm 100% trên server từ danh sách ĐÃ QUA CẦU DAO QUỸ THƯỞNG
+    // 2. Bốc thăm 100% trên server từ danh sách ĐÃ QUA CẦU DAO QUỸ THƯỞNG & LỌC THỢ SĂN QUÀ
     let chosen: WheelPrizeDTO | null = pickWeightedWheelPrize(
       allowedPrizes,
-      activityStats.activeDays
+      activityStats30d.activeDays
     );
 
     if (!chosen) {
@@ -174,7 +199,10 @@ export async function POST(request: Request) {
       } else {
         // Bị người khác lấy mất suất cuối cùng đồng thời -> tự động bốc lại trong nhóm quà 0đ
         const virtualOnly = prizes.filter((p) => !isRealPrizeType(p.reward_type));
-        const fallback = pickWeightedWheelPrize(virtualOnly, activityStats.activeDays);
+        const fallback = pickWeightedWheelPrize(
+          virtualOnly,
+          activityStats30d.activeDays
+        );
         if (!fallback) {
           await admin
             .from("profiles")

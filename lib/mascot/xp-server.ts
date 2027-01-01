@@ -76,17 +76,29 @@ export async function grantMascotXp(
 }
 
 /**
- * Đếm số ngày riêng biệt (theo giờ Việt Nam) mà user có ít nhất 1 giao dịch trong `transactions`.
- * Dùng cho chống clone Vòng quay (min_active_days), thưởng mời bạn 3 ngày và chỉ số tin cậy trên /admin.
+ * Đếm số ngày riêng biệt (theo giờ Việt Nam) mà user có ít nhất 1 giao dịch THẬT trong `transactions`
+ * (loại trừ hoàn toàn các dòng `balance_adjustment` khớp số dư).
+ * Hỗ trợ `windowDays` (VD: 30 ngày gần nhất cho luật chống thợ săn quà 7 ngày/30 ngày).
  */
 export async function countUserActiveTxDays(
   admin: AdminSupabaseClient,
-  userId: string
+  userId: string,
+  options?: { windowDays?: number }
 ): Promise<{ activeDays: number; totalTransactions: number }> {
-  const { data, error } = await admin
+  let query = admin
     .from("transactions")
-    .select("occurred_at")
-    .eq("user_id", userId);
+    .select("occurred_at, category")
+    .eq("user_id", userId)
+    .neq("category", "balance_adjustment");
+
+  if (options?.windowDays && options.windowDays > 0) {
+    const sinceIso = new Date(
+      Date.now() - options.windowDays * 24 * 60 * 60 * 1000
+    ).toISOString();
+    query = query.gte("occurred_at", sinceIso);
+  }
+
+  const { data, error } = await query;
 
   if (error || !data) {
     return { activeDays: 0, totalTransactions: 0 };
@@ -101,7 +113,7 @@ export async function countUserActiveTxDays(
 
   const daySet = new Set<string>();
   for (const row of data) {
-    if (!row.occurred_at) continue;
+    if (!row.occurred_at || row.category === "balance_adjustment") continue;
     const d = new Date(row.occurred_at);
     if (!Number.isNaN(d.getTime())) {
       daySet.add(vnFormatter.format(d));

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowRight, Loader2, PiggyBank, Users } from "lucide-react";
+import { ArrowRight, Loader2, PiggyBank, Scale, Users } from "lucide-react";
 import { cn } from "cn";
 import {
   formatVND,
@@ -21,6 +21,7 @@ import {
   calculateDailyAllowance,
   getTxCategoryMeta,
   getVnDateKey,
+  isBalanceAdjustmentCategory,
   type TransactionDTO,
 } from "@/src/lib/wallets";
 import { triggerSparkleBurst } from "@/components/brand/sparkle-burst";
@@ -43,6 +44,8 @@ interface HomeHeroCardProps {
   piggyBanks: PiggyBankDTO[];
   groups: GroupDTO[];
   onPiggyDeposited?: () => void;
+  onOpenReconcile?: () => void;
+  showStaleReconcileHint?: boolean;
 }
 
 const QUICK_SAVE_AMOUNTS = [50_000, 100_000, 200_000];
@@ -59,6 +62,8 @@ export function HomeHeroCard({
   piggyBanks,
   groups,
   onPiggyDeposited,
+  onOpenReconcile,
+  showStaleReconcileHint = false,
 }: HomeHeroCardProps) {
   const {
     financialGoal,
@@ -120,11 +125,13 @@ export function HomeHeroCard({
     [piggyBanks]
   );
 
-  // Top 3 danh mục tốn nhất trong tháng (cho chế độ simple_track)
+  // Top 3 danh mục tốn nhất trong tháng (cho chế độ simple_track — loại trừ balance_adjustment)
   const top3Categories = React.useMemo(() => {
     const totals = new Map<string, number>();
     for (const tx of transactions) {
-      if (tx.type !== "expense") continue;
+      if (tx.type !== "expense" || isBalanceAdjustmentCategory(tx.category)) {
+        continue;
+      }
       totals.set(tx.category, (totals.get(tx.category) ?? 0) + tx.amount);
     }
     return Array.from(totals.entries())
@@ -200,6 +207,7 @@ export function HomeHeroCard({
     let count = 0;
     let spent = 0;
     for (const tx of transactions) {
+      if (isBalanceAdjustmentCategory(tx.category)) continue;
       if (getVnDateKey(tx.occurred_at) === todayKey) {
         count += 1;
         if (tx.type === "expense") spent += tx.amount;
@@ -285,6 +293,33 @@ export function HomeHeroCard({
       </button>
     </div>
   );
+
+  // Nút khớp số dư nhỏ gọn & 1 dòng nhắc nhẹ nếu > 48h chưa ghi giao dịch
+  const reconcileFooter = onOpenReconcile ? (
+    <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-black/6 pt-2.5 dark:border-white/10">
+      {showStaleReconcileHint ? (
+        <button
+          type="button"
+          onClick={onOpenReconcile}
+          className="min-w-0 flex-1 truncate text-left text-[11px] font-extrabold text-amber-800 hover:underline dark:text-amber-300 cursor-pointer"
+        >
+          Lâu rồi chưa ghi · Khớp nhanh số dư trong 3 giây?
+        </button>
+      ) : (
+        <span className="truncate text-[11px] font-bold text-muted-foreground tabular-nums">
+          Tổng ví: {hideAmounts ? "••••••" : formatShortCompactVnd(totalWalletBalance)}
+        </span>
+      )}
+      <button
+        type="button"
+        onClick={onOpenReconcile}
+        className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-border bg-card/90 px-2.5 text-[11px] font-extrabold text-foreground transition-colors hover:border-emerald-300 active:scale-95 cursor-pointer"
+      >
+        <Scale className="size-3 text-emerald-600 dark:text-emerald-400" />
+        <span>Khớp số dư</span>
+      </button>
+    </div>
+  ) : null;
 
   // =========================================================================
   // CHẾ ĐỘ 1: CONTROL_SPENDING (Mặc định) — Hôm nay được tiêu
@@ -377,6 +412,7 @@ export function HomeHeroCard({
             </strong>
           </div>
         </div>
+        {reconcileFooter}
       </section>
     );
   }
@@ -481,6 +517,7 @@ export function HomeHeroCard({
             <ArrowRight className="size-4" />
           </Link>
         )}
+        {reconcileFooter}
       </section>
     );
   }
@@ -562,6 +599,7 @@ export function HomeHeroCard({
             <ArrowRight className="size-4" />
           </span>
         </Link>
+        {reconcileFooter}
       </section>
     );
   }
@@ -628,6 +666,7 @@ export function HomeHeroCard({
           Chưa có khoản chi nào tháng này — chạm nút + để ghi gọn nhé!
         </p>
       )}
+      {reconcileFooter}
     </section>
   );
 }

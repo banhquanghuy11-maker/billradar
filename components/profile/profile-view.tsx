@@ -223,76 +223,111 @@ export function ProfileView() {
         </div>
       </section>
 
-      {/* 1.5 THẺ TIẾN HÓA BÉ VÍ + XP + LỐI TẮT VÒNG QUAY & MỜI BẠN */}
-      <MascotEvolutionCard
-        onOpenWheel={openLuckyWheel}
-        onOpenReferral={() => setReferralOpen(true)}
-      />
+      {/* 2. KHU VỰC ĐIỂM & QUÀ GỌN SẠCH (Bé Ví · Vòng quay · Bản tin Chủ Nhật · Mời bạn) */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between px-1">
+          <h2 className="text-xs font-black uppercase tracking-wider text-muted-foreground">
+            Điểm &amp; Quà
+          </h2>
+          <span className="text-[11px] font-bold text-muted-foreground tabular-nums">
+            ✨ {tingCoins} điểm · 🛡️ {streakFreezes} khiên
+          </span>
+        </div>
 
-      {/* 2. THẺ ĐIỂM TING NỔI BẬT */}
-      <section
-        data-tour-id="pro-profile-streak"
-        className="rounded-3xl border-2 border-amber-200 bg-gradient-to-br from-[#FEF3C7]/85 via-card to-[#E8FBF3]/60 p-4 shadow-[0_4px_0_0_rgba(245,158,11,0.08)] space-y-3 dark:border-amber-900/70 dark:from-amber-950/35 dark:via-card dark:to-emerald-950/20"
-      >
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0 space-y-1">
-            <p className="text-xs font-extrabold text-muted-foreground">
-              Điểm Ting tích lũy
-            </p>
-            <div className="flex items-center gap-3">
-              <span className="text-2xl sm:text-3xl font-black text-amber-700 dark:text-amber-300 tabular-nums">
-                ✨ {tingCoins}
+        <MascotEvolutionCard
+          onOpenWheel={openLuckyWheel}
+          onOpenReferral={() => setReferralOpen(true)}
+        />
+
+        <section
+          data-tour-id="pro-profile-streak"
+          className="rounded-3xl border-2 border-amber-200 bg-gradient-to-br from-[#FEF3C7]/85 via-card to-[#E8FBF3]/60 p-4 shadow-[0_4px_0_0_rgba(245,158,11,0.08)] space-y-3 dark:border-amber-900/70 dark:from-amber-950/35 dark:via-card dark:to-emerald-950/20"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0 space-y-1">
+              <p className="text-xs font-extrabold text-muted-foreground">
+                Điểm Ting tích lũy
+              </p>
+              <div className="flex items-center gap-3">
+                <span className="text-2xl sm:text-3xl font-black text-amber-700 dark:text-amber-300 tabular-nums">
+                  ✨ {tingCoins}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-black text-rose-700 tabular-nums dark:bg-rose-950/70 dark:text-rose-300">
+                  <Flame className="size-3.5 text-rose-500" />
+                  {gamification.currentStreak} ngày
+                </span>
+                <span className="text-[11px] font-bold text-muted-foreground tabular-nums">
+                  🛡️ {streakFreezes}
+                </span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={openRewardShop}
+              aria-label="Mở Cửa hàng Điểm Ting"
+              className="flex size-13 shrink-0 items-center justify-center rounded-2xl border-2 border-white/80 bg-card/90 shadow-xs active:scale-95 cursor-pointer dark:border-border"
+            >
+              <TingViMascot variant="happy" className="size-11" />
+            </button>
+          </div>
+
+          {/* Thanh tiến độ tới mốc Pro 3 ngày (150 điểm) */}
+          <div className="space-y-1">
+            <div className="flex items-center justify-between text-[11px] font-extrabold">
+              <span className="text-foreground">
+                {pro3d.canRedeem
+                  ? "Đủ điểm đổi Thẻ Pro 3 ngày miễn phí!"
+                  : `Còn ${pro3d.remaining} điểm nữa đổi Pro 3 ngày`}
               </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-black text-rose-700 tabular-nums dark:bg-rose-950/70 dark:text-rose-300">
-                <Flame className="size-3.5 text-rose-500" />
-                {gamification.currentStreak} ngày
-              </span>
-              <span className="text-[11px] font-bold text-muted-foreground tabular-nums">
-                🛡️ {streakFreezes}
+              <span className="text-amber-700 dark:text-amber-300 tabular-nums">
+                {pro3d.current}/{pro3d.target}
               </span>
             </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-black/8 dark:bg-white/10">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-amber-400 to-emerald-500 transition-all duration-500"
+                style={{ width: `${pro3d.percent}%` }}
+              />
+            </div>
+          </div>
+
+          {/* 4 Lối tắt gọn trong Điểm & Quà */}
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              type="button"
+              size="sm"
+              onClick={openLuckyWheel}
+              className="w-full"
+            >
+              <Gift className="size-4" />
+              <span>Vòng quay &amp; Đổi quà</span>
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setWeeklyOpen(true)}
+              className="w-full"
+            >
+              <Sparkles className="size-4 text-violet-500" />
+              <span>Bản tin Chủ Nhật</span>
+            </Button>
           </div>
 
           <button
             type="button"
-            onClick={openRewardShop}
-            aria-label="Mở Cửa hàng Điểm Ting"
-            className="flex size-13 shrink-0 items-center justify-center rounded-2xl border-2 border-white/80 bg-card/90 shadow-xs active:scale-95 cursor-pointer dark:border-border"
+            onClick={() => setReferralOpen(true)}
+            className="flex w-full items-center justify-between rounded-2xl border border-border bg-card/85 px-3 py-2 text-xs font-extrabold text-foreground hover:bg-muted/60 cursor-pointer"
           >
-            <TingViMascot variant="happy" className="size-11" />
+            <span className="inline-flex items-center gap-2">
+              <UserPlus className="size-3.5 text-rose-500" />
+              <span>Mời bạn bè nhận Điểm Ting</span>
+            </span>
+            <ChevronRight className="size-3.5 text-muted-foreground" />
           </button>
-        </div>
-
-        {/* Thanh tiến độ tới mốc Pro 3 ngày (150 điểm) */}
-        <div className="space-y-1">
-          <div className="flex items-center justify-between text-[11px] font-extrabold">
-            <span className="text-foreground">
-              {pro3d.canRedeem
-                ? "🎉 Đủ điểm đổi Thẻ Pro 3 ngày miễn phí!"
-                : `Còn ${pro3d.remaining} điểm nữa đổi Pro 3 ngày`}
-            </span>
-            <span className="text-amber-700 dark:text-amber-300 tabular-nums">
-              {pro3d.current}/{pro3d.target}
-            </span>
-          </div>
-          <div className="h-2 w-full overflow-hidden rounded-full bg-black/8 dark:bg-white/10">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-amber-400 to-emerald-500 transition-all duration-500"
-              style={{ width: `${pro3d.percent}%` }}
-            />
-          </div>
-        </div>
-
-        <Button
-          type="button"
-          size="default"
-          onClick={openRewardShop}
-          className="w-full"
-        >
-          <Gift className="size-4" />
-          <span>Đổi quà Pro</span>
-        </Button>
-      </section>
+        </section>
+      </div>
 
       {/* 3. DANH SÁCH LỐI TẮT SẠCH KIỂU APP NGÂN HÀNG */}
       <nav
@@ -326,34 +361,6 @@ export function ProfileView() {
           </span>
           <ChevronRight className="size-4 text-muted-foreground" />
         </Link>
-
-        <button
-          type="button"
-          onClick={() => setWeeklyOpen(true)}
-          className="flex min-h-13 w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm font-extrabold text-foreground hover:bg-muted/45 active:bg-muted/70 cursor-pointer"
-        >
-          <span className="flex items-center gap-3">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-[#F3E8FF] text-violet-600 dark:bg-violet-950/60 dark:text-violet-300">
-              <Sparkles className="size-4.5" />
-            </span>
-            <span>Bản tin tuần &amp; Tạo Story</span>
-          </span>
-          <ChevronRight className="size-4 text-muted-foreground" />
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setReferralOpen(true)}
-          className="flex min-h-13 w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm font-extrabold text-foreground hover:bg-muted/45 active:bg-muted/70 cursor-pointer"
-        >
-          <span className="flex items-center gap-3">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-[#FFE4EC] text-rose-500 dark:bg-rose-950/60 dark:text-rose-300">
-              <UserPlus className="size-4.5" />
-            </span>
-            <span>Mời bạn bè nhận Điểm</span>
-          </span>
-          <ChevronRight className="size-4 text-muted-foreground" />
-        </button>
 
         <Link
           href="/pro"

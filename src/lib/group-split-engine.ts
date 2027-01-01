@@ -1,5 +1,54 @@
 export type GroupSplitMethod = "equal" | "custom";
 
+export type ParticipantKind = "user" | "guest";
+
+export interface ParsedParticipantId {
+  kind: ParticipantKind;
+  rawId: string;
+  participantId: string;
+}
+
+export function toUserParticipantId(userId: string): string {
+  const clean = userId.trim();
+  return clean.startsWith("u:") ? clean : `u:${clean}`;
+}
+
+export function toGuestParticipantId(guestId: string): string {
+  const clean = guestId.trim();
+  return clean.startsWith("g:") ? clean : `g:${clean}`;
+}
+
+export function isGuestParticipantId(id: string | null | undefined): boolean {
+  return typeof id === "string" && id.trim().startsWith("g:");
+}
+
+/**
+ * Chuẩn hóa mã định danh người tham gia chia tiền:
+ * - `u:<userId>` -> thành viên thật có tài khoản TingVí
+ * - `g:<guestId>` -> thành viên ảo (khách không cần tài khoản)
+ * - UUID trần cũ (không có tiền tố) -> tự coi là thành viên thật `u:<uuid>` để tương thích ngược 100%.
+ */
+export function parseParticipantId(id: string): ParsedParticipantId | null {
+  const trimmed = id.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("g:")) {
+    const rawId = trimmed.slice(2).trim();
+    if (!rawId) return null;
+    return { kind: "guest", rawId, participantId: `g:${rawId}` };
+  }
+  if (trimmed.startsWith("u:")) {
+    const rawId = trimmed.slice(2).trim();
+    if (!rawId) return null;
+    return { kind: "user", rawId, participantId: `u:${rawId}` };
+  }
+  return { kind: "user", rawId: trimmed, participantId: `u:${trimmed}` };
+}
+
+export function normalizeParticipantId(id: string): string {
+  const parsed = parseParticipantId(id);
+  return parsed ? parsed.participantId : id.trim();
+}
+
 export interface SplitAllocation {
   user_id: string;
   share_amount: number;

@@ -2,12 +2,10 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { CalendarDays, Eye, EyeOff, Gift } from "lucide-react";
-import { cn } from "cn";
+import { CalendarDays, Eye, EyeOff } from "lucide-react";
 import { getPersonaConfig } from "@/src/lib/persona-config";
 import { NotificationsPopover } from "@/components/layout/notifications-popover";
 import { useUserPrefs } from "@/components/layout/user-prefs-context";
-import { useMascot } from "@/components/mascot/mascot-context";
 import { usePrivacy } from "@/components/privacy/privacy-context";
 import { UserAvatar } from "@/components/profile/user-avatar";
 
@@ -26,9 +24,9 @@ function getShortName(name: string): string {
 }
 
 /**
- * Thanh trên cùng 1 dòng siêu gọn cho Trang chủ:
+ * Thanh trên cùng tĩnh, sạch kiểu app ngân hàng:
  * Trái: Avatar + lời chào ngắn.
- * Phải: Đúng 3 nút icon tròn (Lịch · Quà/Điểm có chấm đỏ · Ẩn/hiện tiền).
+ * Phải: Đúng 3 nút gọn (Chuông thông báo · Lịch · Ẩn/hiện tiền), không có chấm đỏ gây nhiễu.
  */
 export function HomeTopBar({
   userId = "",
@@ -37,7 +35,6 @@ export function HomeTopBar({
   streakCount = 0,
 }: HomeTopBarProps) {
   const { userPersona } = useUserPrefs();
-  const { openRewardShop, claimableQuestsCount } = useMascot();
   const { hideAmounts, toggleHideAmounts } = usePrivacy();
 
   const personaCfg = getPersonaConfig(userPersona);
@@ -59,10 +56,10 @@ export function HomeTopBar({
         />
         <div className="min-w-0 leading-tight">
           <p className="truncate text-sm font-black text-foreground">
-            Chào {shortName} 👋
+            Chào {shortName}
           </p>
           <p className="truncate text-[11px] font-bold text-muted-foreground">
-            {personaCfg.emoji} {personaCfg.shortLabel}
+            {personaCfg.shortLabel}
           </p>
         </div>
       </Link>
@@ -79,26 +76,6 @@ export function HomeTopBar({
         >
           <CalendarDays className="size-4 text-emerald-600 dark:text-emerald-400" />
         </Link>
-
-        <button
-          type="button"
-          onClick={openRewardShop}
-          aria-label="Cửa hàng Điểm Ting & Quà"
-          title="Đổi Điểm Ting"
-          className={cn(
-            "relative flex size-9 items-center justify-center rounded-full border-2 border-b-3 bg-card text-foreground transition-all hover:bg-muted/60 active:border-b-0 active:translate-y-0.5 cursor-pointer",
-            claimableQuestsCount > 0
-              ? "border-rose-300 border-b-rose-400 bg-[#FFE4EC] dark:border-rose-800 dark:bg-rose-950/60"
-              : "border-border"
-          )}
-        >
-          <Gift className="size-4 text-rose-500" />
-          {claimableQuestsCount > 0 && (
-            <span className="absolute -right-0.5 -top-0.5 flex size-3.5 items-center justify-center rounded-full bg-rose-500 text-[9px] font-black text-white ring-2 ring-background">
-              {claimableQuestsCount}
-            </span>
-          )}
-        </button>
 
         <button
           type="button"

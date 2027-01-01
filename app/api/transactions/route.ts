@@ -14,8 +14,10 @@ import {
 import {
   getTxCategoryMeta,
   getVnMonthKey,
+  isBalanceAdjustmentCategory,
   normalizeWalletColor,
   normalizeWalletType,
+  summarizeTransactionsExcludingAdjustments,
   type TransactionDTO,
   type WalletDTO,
 } from "@/src/lib/wallets";
@@ -100,7 +102,7 @@ export async function GET(request: Request) {
       includeTrend
         ? admin
             .from("transactions")
-            .select("type, amount, occurred_at")
+            .select("type, amount, category, occurred_at")
             .eq("user_id", user.id)
             .gte("occurred_at", trendStartUtc)
             .lt("occurred_at", trendEndUtc)
@@ -141,21 +143,8 @@ export async function GET(request: Request) {
       };
     });
 
-    let totalExpense = 0;
-    let totalIncome = 0;
-    const categoryTotals = new Map<string, { amount: number; count: number }>();
-
-    for (const tx of transactions) {
-      if (tx.type === "income") {
-        totalIncome += tx.amount;
-      } else {
-        totalExpense += tx.amount;
-        const curr = categoryTotals.get(tx.category) ?? { amount: 0, count: 0 };
-        curr.amount += tx.amount;
-        curr.count += 1;
-        categoryTotals.set(tx.category, curr);
-      }
-    }
+    const { totalExpense, totalIncome, categoryTotals } =
+      summarizeTransactionsExcludingAdjustments(transactions);
 
     const categoryBreakdown = Array.from(categoryTotals.entries())
       .map(([categoryId, stats]) => {
@@ -181,6 +170,7 @@ export async function GET(request: Request) {
           let expense = 0;
           let count = 0;
           for (const row of trendRes.data ?? []) {
+            if (isBalanceAdjustmentCategory(row.category)) continue;
             if (getVnMonthKey(row.occurred_at) !== mk) continue;
             const amt = Number(row.amount ?? 0);
             if (row.type === "income") {

@@ -10,7 +10,12 @@ import {
 } from "@/lib/security/rate-limit";
 import { signAdminOrderToken } from "@/src/lib/admin-action-token";
 import { getProPaymentConfig } from "@/src/lib/payment-config";
+import {
+  evaluateProGraceActivation,
+  PRO_GRACE_CONFIRM_MESSAGE,
+} from "@/src/lib/pro-grace";
 import { resolveOrderPlan } from "@/src/lib/pro-plans";
+import { isUserPro } from "@/src/lib/subscription";
 import { uuidSchema } from "@/src/lib/validators";
 
 export const runtime = "nodejs";
@@ -152,9 +157,42 @@ export async function POST(
 
     const { data: profile } = await admin
       .from("profiles")
-      .select("display_name, full_name")
+      .select("display_name, full_name, plan, pro_expires_at, pro_grace_used")
       .eq("id", user.id)
       .maybeSingle();
+
+    const isCurrentlyPro = isUserPro(
+      {
+        plan: profile?.plan,
+        pro_expires_at: profile?.pro_expires_at,
+      },
+      user.email
+    );
+
+    const graceDecision = evaluateProGraceActivation({
+      isCurrentlyPro,
+      proGraceUsed: Boolean(profile?.pro_grace_used),
+      now: new Date(nowIso),
+    });
+
+    let graceActivated = false;
+    let graceExpiresAt: string | null = null;
+    if (graceDecision.grantGrace && graceDecision.graceExpiresAt) {
+      const { error: graceErr } = await admin.from("profiles").upsert(
+        {
+          id: user.id,
+          plan: "pro",
+          pro_expires_at: graceDecision.graceExpiresAt,
+          pro_grace_used: true,
+          updated_at: nowIso,
+        },
+        { onConflict: "id" }
+      );
+      if (!graceErr) {
+        graceActivated = true;
+        graceExpiresAt = graceDecision.graceExpiresAt;
+      }
+    }
 
     const buyerName =
       profile?.display_name?.trim() ||
@@ -206,8 +244,11 @@ export async function POST(
       ok: true,
       order: formatProOrderRow(updated, paymentConfig),
       adminNotified: mailResult.ok,
-      message:
-        "Đã gửi yêu cầu xác nhận tới Admin — gói Pro sẽ kích hoạt ngay sau khi duyệt!",
+      graceActivated,
+      pro_expires_at: graceExpiresAt,
+      message: graceActivated
+        ? PRO_GRACE_CONFIRM_MESSAGE
+        : "Đã gửi yêu cầu xác nhận tới Admin — Admin sẽ đối chiếu và kích hoạt trong khung giờ 8h–22h.",
     });
   } catch (err) {
     console.error("[POST /api/pro/order/[id]/mark-paid] Error:", err);

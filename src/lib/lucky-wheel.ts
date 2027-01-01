@@ -3,6 +3,10 @@ import type { PayoutStatus, PayoutType, WheelRewardType } from "@/types/database
 export const WHEEL_SPIN_COST = 50;
 export const WHEEL_MAX_DAILY_SPINS = 2;
 export const WHEEL_SPIN_XP = 15;
+export const WHEEL_REAL_PRIZE_MIN_ACTIVE_DAYS_30D = 7;
+export const WHEEL_REAL_PRIZE_MAX_PER_MONTH = 1;
+export const WHEEL_PAYOUT_SCHEDULE_TEXT =
+  "Quà tiền mặt & thẻ cào được đối chiếu và trao định kỳ lúc 20h Chủ Nhật hằng tuần";
 
 export const TELCO_OPTIONS = [
   "Viettel",
@@ -113,6 +117,32 @@ export function shouldResetPrizeMonthStock(
     return false;
   }
   return prize.stock_month !== currentMonthKey;
+}
+
+/**
+ * Bộ lọc chống thợ săn quà cho các ô quà tiền thật (`cash_bank` / `phone_card`):
+ * - Yêu cầu tối thiểu 7 ngày có giao dịch thật (không tính `balance_adjustment`) trong 30 ngày gần nhất.
+ * - Giới hạn tối đa 1 suất quà tiền mặt/thẻ cào mỗi tháng cho mỗi người dùng.
+ * Khi chưa đạt -> chuyển 100% xác suất sang quà 0đ (Pro / Khiên / Điểm).
+ */
+export function filterRealPrizesForUserEligibility<
+  T extends Pick<WheelPrizeDTO, "reward_type">,
+>(
+  prizes: T[],
+  params: { activeDays30d: number; realWinsThisMonth: number }
+): { eligiblePrizes: T[]; realPrizeAllowed: boolean } {
+  const realPrizeAllowed =
+    params.activeDays30d >= WHEEL_REAL_PRIZE_MIN_ACTIVE_DAYS_30D &&
+    params.realWinsThisMonth < WHEEL_REAL_PRIZE_MAX_PER_MONTH;
+
+  if (realPrizeAllowed) {
+    return { eligiblePrizes: prizes, realPrizeAllowed: true };
+  }
+
+  return {
+    eligiblePrizes: prizes.filter((p) => !isRealPrizeType(p.reward_type)),
+    realPrizeAllowed: false,
+  };
 }
 
 /**

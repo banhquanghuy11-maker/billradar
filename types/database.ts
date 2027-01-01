@@ -88,6 +88,7 @@ export interface Database {
           reminder_hour: number;
           plan: string;
           pro_expires_at: string | null;
+          pro_grace_used: boolean;
           ting_coins: number;
           equipped_hat: string | null;
           equipped_eyewear: string | null;
@@ -134,6 +135,7 @@ export interface Database {
           reminder_hour?: number;
           plan?: string;
           pro_expires_at?: string | null;
+          pro_grace_used?: boolean;
           ting_coins?: number;
           equipped_hat?: string | null;
           equipped_eyewear?: string | null;
@@ -180,6 +182,7 @@ export interface Database {
           reminder_hour?: number;
           plan?: string;
           pro_expires_at?: string | null;
+          pro_grace_used?: boolean;
           ting_coins?: number;
           equipped_hat?: string | null;
           equipped_eyewear?: string | null;
@@ -1093,11 +1096,44 @@ export interface Database {
         };
         Relationships: [];
       };
+      group_guests: {
+        Row: {
+          id: string;
+          group_id: string;
+          display_name: string;
+          created_by: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          group_id: string;
+          display_name: string;
+          created_by: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          group_id?: string;
+          display_name?: string;
+          created_by?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "group_guests_group_id_fkey";
+            columns: ["group_id"];
+            isOneToOne: false;
+            referencedRelation: "groups";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       group_expenses: {
         Row: {
           id: string;
           group_id: string;
-          paid_by: string;
+          paid_by: string | null;
+          paid_by_guest_id: string | null;
           entry_type: string;
           title: string;
           category: string;
@@ -1110,7 +1146,8 @@ export interface Database {
         Insert: {
           id?: string;
           group_id: string;
-          paid_by: string;
+          paid_by?: string | null;
+          paid_by_guest_id?: string | null;
           entry_type?: string;
           title: string;
           category?: string;
@@ -1123,7 +1160,8 @@ export interface Database {
         Update: {
           id?: string;
           group_id?: string;
-          paid_by?: string;
+          paid_by?: string | null;
+          paid_by_guest_id?: string | null;
           entry_type?: string;
           title?: string;
           category?: string;
@@ -1148,7 +1186,8 @@ export interface Database {
           id: string;
           expense_id: string;
           group_id: string;
-          user_id: string;
+          user_id: string | null;
+          guest_id: string | null;
           share_amount: number;
           is_settled: boolean;
           settled_at: string | null;
@@ -1158,7 +1197,8 @@ export interface Database {
           id?: string;
           expense_id: string;
           group_id: string;
-          user_id: string;
+          user_id?: string | null;
+          guest_id?: string | null;
           share_amount: number;
           is_settled?: boolean;
           settled_at?: string | null;
@@ -1168,7 +1208,8 @@ export interface Database {
           id?: string;
           expense_id?: string;
           group_id?: string;
-          user_id?: string;
+          user_id?: string | null;
+          guest_id?: string | null;
           share_amount?: number;
           is_settled?: boolean;
           settled_at?: string | null;
@@ -1195,8 +1236,10 @@ export interface Database {
         Row: {
           id: string;
           group_id: string;
-          from_user_id: string;
-          to_user_id: string;
+          from_user_id: string | null;
+          to_user_id: string | null;
+          from_guest_id: string | null;
+          to_guest_id: string | null;
           amount: number;
           status: string;
           note: string | null;
@@ -1206,8 +1249,10 @@ export interface Database {
         Insert: {
           id?: string;
           group_id: string;
-          from_user_id: string;
-          to_user_id: string;
+          from_user_id?: string | null;
+          to_user_id?: string | null;
+          from_guest_id?: string | null;
+          to_guest_id?: string | null;
           amount: number;
           status?: string;
           note?: string | null;
@@ -1217,8 +1262,10 @@ export interface Database {
         Update: {
           id?: string;
           group_id?: string;
-          from_user_id?: string;
-          to_user_id?: string;
+          from_user_id?: string | null;
+          to_user_id?: string | null;
+          from_guest_id?: string | null;
+          to_guest_id?: string | null;
           amount?: number;
           status?: string;
           note?: string | null;
