@@ -386,7 +386,7 @@ export function WalletsDashboard() {
                       className="inline-flex h-8 shrink-0 items-center gap-1 rounded-xl border-2 border-border bg-muted/50 px-2.5 text-[11px] font-extrabold text-foreground transition-colors hover:border-emerald-300 hover:bg-[#E8FBF3]/60 active:scale-95 cursor-pointer dark:hover:bg-emerald-950/40"
                     >
                       <Scale className="size-3.5 text-emerald-600 dark:text-emerald-400" />
-                      <span>Khớp số dư</span>
+                      <span>Sửa tiền thật</span>
                     </button>
                   </div>
                 );

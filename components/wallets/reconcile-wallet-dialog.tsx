@@ -83,7 +83,7 @@ export function ReconcileWalletDialog({
     e.preventDefault();
     if (!selectedWallet || saving) return;
     if (parsedActual === null || !Number.isFinite(parsedActual)) {
-      setErrorMessage("Nhập số dư thực tế đang có trong ví/ngân hàng nhé!");
+      setErrorMessage("Nhập đúng số tiền đang có trong ví/ngân hàng nhé!");
       return;
     }
 
@@ -97,7 +97,7 @@ export function ReconcileWalletDialog({
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.wallet) {
-        setErrorMessage(json.error || "Chưa khớp được số dư lúc này.");
+        setErrorMessage(json.error || "Chưa sửa được số tiền lúc này.");
         return;
       }
 
@@ -114,8 +114,8 @@ export function ReconcileWalletDialog({
           detail: {
             text:
               delta === 0
-                ? `Ví ${updatedWallet.name} đã khớp số dư thực tế!`
-                : `Đã khớp số dư ${updatedWallet.name} (${delta > 0 ? "+" : "-"}${formatVND(Math.abs(delta))})`,
+                ? `Đã sửa tiền thật cho ví ${updatedWallet.name}!`
+                : `Đã sửa tiền thật cho ví ${updatedWallet.name} (${delta > 0 ? "+" : "-"}${formatVND(Math.abs(delta))})`,
           },
         })
       );
@@ -136,10 +136,10 @@ export function ReconcileWalletDialog({
               <span className="flex size-8 items-center justify-center rounded-2xl bg-[#E8FBF3] text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-300">
                 <Scale className="size-4" />
               </span>
-              <span>Khớp số dư thực tế</span>
+              <span>Sửa tiền thật</span>
             </DialogTitle>
             <DialogDescription className="text-xs font-semibold text-muted-foreground">
-              Quên ghi vài bữa? Nhập số tiền thật trong ví để chuẩn ngay 100%.
+              Tiền trên app khác với ví/ngân hàng ngoài đời? Nhập đúng số đang có để app chỉnh lại trong 3 giây.
             </DialogDescription>
           </DialogHeader>
         </div>

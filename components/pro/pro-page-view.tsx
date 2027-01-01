@@ -6,12 +6,10 @@ import {
   AlertCircle,
   Check,
   CheckCircle2,
-  Compass,
   Crown,
   Gift,
   History,
   Loader2,
-  Lock,
   Sparkles,
   Tag,
   X,
@@ -21,9 +19,6 @@ import { formatVND } from "@/src/lib/billing-date";
 import { playCoinTing } from "@/src/lib/chibi-sound";
 import { getProPaymentConfig } from "@/src/lib/payment-config";
 import {
-  DEFAULT_PRO_PLAN_TYPE,
-  PRO_COMPARISON_ROWS,
-  PRO_LAUNCH_BANNER_TEXT,
   PRO_VIP_PLAN_LIST,
   PRO_VIP_PLANS,
 } from "@/src/lib/pro-plans";
@@ -36,11 +31,12 @@ import {
   type ProOrderDTO,
 } from "@/src/lib/subscription";
 import type { ProPlanType } from "@/types/database";
-import { TingViMascot } from "@/components/brand/tingvi-mascot";
+import { ChibiAvatar } from "@/components/avatar/chibi-avatar";
+import { DEFAULT_CHIBI_AVATAR_CONFIG } from "@/src/lib/chibi-avatar-config";
+import { useMascot } from "@/components/mascot/mascot-context";
 import { usePro } from "@/components/pro/pro-context";
 import { useProTour } from "@/components/tour/pro-tour-context";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -77,6 +73,70 @@ function getOrderBadgeStyle(status: ProOrderDTO["status"]) {
   return "bg-[#FEF3C7] text-amber-800 dark:bg-amber-950/70 dark:text-amber-300";
 }
 
+const PRO_FEATURES = [
+  {
+    icon: "📊",
+    title: "Xuất báo cáo chi tiêu không giới hạn",
+    description: "Tải bảng CSV, mở trực tiếp bằng Excel.",
+  },
+  {
+    icon: "👛",
+    title: "Không giới hạn Ví",
+    description:
+      "Bản thường tối đa 3 Ví; quản lý Trả góp và Vay & Nợ cùng chỗ.",
+  },
+  {
+    icon: "👕",
+    title: "Mở sẵn Tủ đồ Chibi VIP",
+    description: "Vest, Streetwear, Phi hành gia, Áo dài và Vương miện.",
+  },
+  {
+    icon: "✨",
+    title: "x2 Điểm Ting mỗi ngày",
+    description: "Tích điểm nhanh hơn để đổi Pro, Excel và quà thật.",
+  },
+  {
+    icon: "🛡️",
+    title: "Tặng 2 Khiên giữ chuỗi mỗi tháng",
+    description: "Lỡ quên ghi vài hôm vẫn có thể giữ chuỗi.",
+  },
+  {
+    icon: "📅",
+    title: "Bản tin Chủ Nhật khung VIP",
+    description: "Kèm tính năng đồng bộ Lịch tự động.",
+  },
+] as const;
+
+function ProBenefits() {
+  return (
+    <section aria-label="Quyền lợi TingVí Pro" className="space-y-2.5">
+      <h2 className="text-sm font-black text-foreground">
+        Có gì trong TingVí Pro?
+      </h2>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {PRO_FEATURES.map((feature) => (
+          <div
+            key={feature.title}
+            className="flex items-start gap-3 rounded-2xl border border-border bg-card p-3"
+          >
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-lg">
+              {feature.icon}
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-black leading-snug text-foreground">
+                {feature.title}
+              </p>
+              <p className="mt-1 text-[11px] font-semibold leading-relaxed text-muted-foreground">
+                {feature.description}
+              </p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 interface AppliedVoucherState {
   voucher: Pick<
     ProVoucherRecord,
@@ -92,6 +152,7 @@ export function ProPageView({ initialDisplayName }: ProPageViewProps) {
   const router = useRouter();
   const { isPro, isAdmin, proExpiresAt, refreshProStatus } = usePro();
   const { startTour, markCurrentProWelcomeSeen } = useProTour();
+  const { openDirectRewards } = useMascot();
 
   const defaultAccount = React.useMemo<PaymentAccountDisplay>(() => {
     const cfg = getProPaymentConfig();
@@ -110,9 +171,8 @@ export function ProPageView({ initialDisplayName }: ProPageViewProps) {
 
   // Chế độ hiển thị: nếu đã là Pro mặc định hiện Thẻ thành viên VIP + lịch sử, bấm Gia hạn mới mở chọn gói
   const [showUpgradePlans, setShowUpgradePlans] = React.useState(!isPro);
-  const [selectedPlan, setSelectedPlan] = React.useState<ProPlanType>(
-    DEFAULT_PRO_PLAN_TYPE
-  );
+  const [selectedPlan, setSelectedPlan] =
+    React.useState<ProPlanType>("lifetime");
 
   // Mã ưu đãi
   const [voucherBoxOpen, setVoucherBoxOpen] = React.useState(false);
@@ -393,17 +453,7 @@ export function ProPageView({ initialDisplayName }: ProPageViewProps) {
           onRenewClick={() => setShowUpgradePlans(true)}
         />
 
-        {/* Nút bật lại chuyến hướng dẫn A–Z bất cứ lúc nào */}
-        <Button
-          type="button"
-          size="default"
-          variant="outline"
-          onClick={() => startTour("full_pro")}
-          className="w-full border-emerald-300 bg-[#E8FBF3]/60 text-emerald-800 hover:bg-[#E8FBF3] font-black dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"
-        >
-          <Compass className="size-4 text-emerald-600 dark:text-emerald-400" />
-          <span>Xem lại hướng dẫn dùng Pro (A–Z)</span>
-        </Button>
+        <ProBenefits />
 
         {/* Ô nhập mã ưu đãi tặng ngày ngay cho thành viên Pro */}
         <Card className="border-amber-200/80 dark:border-amber-900/60">
@@ -588,7 +638,7 @@ export function ProPageView({ initialDisplayName }: ProPageViewProps) {
 
   // ==================== TRANG NÂNG CẤP TINGVÍ PRO VIP ====================
   return (
-    <div className="mx-auto max-w-2xl space-y-5 pb-28 sm:pb-24">
+    <div className="mx-auto max-w-2xl space-y-4 pb-[15rem] sm:pb-24">
       {isPro && (
         <div className="flex items-center justify-between gap-2">
           <button
@@ -604,68 +654,35 @@ export function ProPageView({ initialDisplayName }: ProPageViewProps) {
         </div>
       )}
 
-      {/* 0. BANNER ƯU ĐÃI RA MẮT 1 DÒNG GỌN */}
-      <div className="flex items-center justify-center rounded-2xl border-2 border-amber-300 bg-gradient-to-r from-[#FEF3C7] via-[#FFE4EC] to-[#E8FBF3] px-3.5 py-2 text-center shadow-xs dark:border-amber-700/80 dark:from-[#362814] dark:via-[#371F33] dark:to-[#132C24]">
-        <p className="text-xs sm:text-sm font-black text-amber-950 dark:text-amber-100">
-          {PRO_LAUNCH_BANNER_TEXT}
-        </p>
-      </div>
-
-      {/* 1. KHỐI ĐẦU TRANG — HERO VIP CHIBI CUTE */}
-      <section className="relative overflow-hidden rounded-3xl border-2 border-amber-300 bg-gradient-to-br from-[#FEF3C7] via-[#FFFBF5] to-[#E8FBF3] px-4 py-6 text-center shadow-[0_8px_0_0_rgba(245,158,11,0.16)] dark:border-amber-700/80 dark:from-[#342613] dark:via-[#1E2231] dark:to-[#132B23]">
-        {/* Ngôi sao lấp lánh nhẹ (chỉ dùng transform/opacity mượt GPU) */}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute left-6 top-6 text-lg animate-twinkle"
-        >
-          ✨
-        </span>
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute right-7 top-8 text-base animate-twinkle"
-          style={{ animationDelay: "0.9s" }}
-        >
-          ⭐
-        </span>
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-6 left-9 text-sm animate-twinkle"
-          style={{ animationDelay: "1.5s" }}
-        >
-          ✨
-        </span>
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-8 right-8 text-lg animate-twinkle"
-          style={{ animationDelay: "0.4s" }}
-        >
-          💛
-        </span>
-
-        <div className="relative z-10 flex flex-col items-center">
-          <span className="inline-flex items-center gap-1 rounded-full border-2 border-amber-300 bg-white/90 px-3 py-0.5 text-[11px] font-black text-amber-800 shadow-xs dark:border-amber-700 dark:bg-amber-950/70 dark:text-amber-200">
-            <Crown className="size-3.5 text-amber-500" />
-            <span>ĐẶC QUYỀN HOÀNG GIA</span>
-          </span>
-
-          <div className="my-3 flex size-32 items-center justify-center rounded-full border-2 border-amber-200 bg-white/85 shadow-inner dark:border-amber-800 dark:bg-card/80">
-            <TingViMascot
-              variant="happy"
-              equipped={{ hat: "hat_crown", accessory: "acc_wings" }}
-              animated
-              className="size-28"
+      <section className="relative overflow-hidden rounded-3xl border border-amber-200 bg-gradient-to-br from-amber-50 via-card to-emerald-50 p-4 shadow-sm dark:border-amber-900/70 dark:from-amber-950/35 dark:via-card dark:to-emerald-950/30">
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-white/80 px-2.5 py-1 text-[10px] font-black text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200">
+              <Crown className="size-3" />
+              TingVí Pro
+            </span>
+            <h1 className="mt-2 text-xl font-black leading-tight tracking-tight text-foreground sm:text-3xl">
+              Mở khóa toàn bộ TingVí —
+              <span className="block bg-gradient-to-r from-amber-600 to-emerald-600 bg-clip-text text-transparent dark:from-amber-300 dark:to-emerald-300">
+                Rẻ hơn một cốc trà đá.
+              </span>
+            </h1>
+            <p className="mt-2 text-[11px] font-semibold leading-relaxed text-muted-foreground sm:text-sm">
+              Xuất báo cáo · Không giới hạn Ví · Trả góp &amp; Sổ vay nợ · Tủ
+              đồ Chibi VIP.
+            </p>
+          </div>
+          <div className="flex size-[4.5rem] shrink-0 items-center justify-center rounded-2xl border border-amber-200 bg-white/80 p-1 dark:border-amber-800 dark:bg-card/70 sm:size-24">
+            <ChibiAvatar
+              config={{
+                ...DEFAULT_CHIBI_AVATAR_CONFIG,
+                outfit: "business",
+                hat: "crown",
+              }}
+              isPro
+              className="size-full"
             />
           </div>
-
-          <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-foreground">
-            TingVí{" "}
-            <span className="bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 bg-clip-text text-transparent">
-              Pro
-            </span>
-          </h1>
-          <p className="mt-1.5 max-w-md text-xs sm:text-sm font-bold text-muted-foreground leading-relaxed">
-            Mở khóa toàn bộ sức mạnh nuôi Bé Ví &amp; quản lý tiền nhàn tênh
-          </p>
         </div>
       </section>
 
@@ -678,12 +695,12 @@ export function ProPageView({ initialDisplayName }: ProPageViewProps) {
         </Alert>
       )}
 
-      {/* 2. BA THẺ CHỌN GÓI TƯƠNG TÁC 1 CHẠM */}
+      {/* Gói và giá hiển thị ngay đầu trang */}
       <section className="space-y-2.5">
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+        <div className="grid grid-cols-3 gap-2">
           {PRO_VIP_PLAN_LIST.map((plan) => {
             const selected = selectedPlan === plan.type;
-            const isYearly = plan.type === "yearly";
+            const isLifetime = plan.type === "lifetime";
             const planCalc = appliedVoucher
               ? calculateVoucherDiscount(plan.price, appliedVoucher.voucher)
               : null;
@@ -698,83 +715,63 @@ export function ProPageView({ initialDisplayName }: ProPageViewProps) {
                   playCoinTing();
                 }}
                 className={cn(
-                  "relative flex flex-col justify-between gap-2 rounded-3xl border-2 border-b-4 p-4 text-left transition-all active:translate-y-0.5 active:border-b-2 cursor-pointer",
+                  "relative flex min-h-32 flex-col justify-between gap-2 rounded-2xl border-2 border-b-4 p-2.5 pt-4 text-left transition-all active:translate-y-0.5 active:border-b-2 cursor-pointer sm:min-h-36 sm:rounded-3xl sm:p-4 sm:pt-5",
                   selected
-                    ? isYearly
-                      ? "border-amber-500 border-b-amber-600 bg-gradient-to-b from-[#FEF3C7]/90 via-card to-card ring-2 ring-amber-400/40 dark:border-amber-500 dark:from-amber-950/50"
-                      : plan.isLifetime
-                        ? "border-rose-400 border-b-rose-600 bg-gradient-to-b from-[#FFE4EC]/80 via-card to-card ring-2 ring-rose-300/40 dark:from-rose-950/45"
-                        : "border-emerald-500 border-b-emerald-600 bg-gradient-to-b from-[#E8FBF3]/85 via-card to-card ring-2 ring-emerald-400/35 dark:from-emerald-950/45"
-                    : isYearly
-                      ? "border-amber-300 border-b-amber-400 bg-card hover:bg-[#FEF3C7]/25 dark:border-amber-800 dark:border-b-amber-900"
-                      : "border-border border-b-[#DCD3C4] bg-card hover:bg-muted/35 dark:border-b-[#151A28]"
+                    ? isLifetime
+                      ? "border-amber-400 border-b-amber-600 bg-gradient-to-b from-amber-100/80 via-card to-card ring-2 ring-amber-300/40 dark:border-amber-500 dark:from-amber-950/50"
+                      : "border-emerald-500 border-b-emerald-600 bg-gradient-to-b from-emerald-50/90 via-card to-card ring-2 ring-emerald-400/30 dark:from-emerald-950/45"
+                    : "border-border border-b-[#DCD3C4] bg-card hover:bg-muted/35 dark:border-b-[#151A28]"
                 )}
               >
-                {/* Nhãn nổi góc trên */}
-                {(plan.popularLabel || plan.badge) && (
+                {isLifetime && (
                   <span
-                    className={cn(
-                      "absolute -top-3 right-3 rounded-full px-2.5 py-0.5 text-[10px] font-black shadow-xs whitespace-nowrap",
-                      isYearly
-                        ? "bg-gradient-to-r from-amber-400 via-orange-400 to-rose-500 text-white"
-                        : plan.isLifetime
-                          ? "bg-gradient-to-r from-amber-300 to-yellow-400 text-amber-950"
-                          : "bg-emerald-500 text-white"
-                    )}
+                    className="absolute -top-2 right-1 rounded-full bg-gradient-to-r from-amber-400 to-yellow-300 px-2 py-0.5 text-[8px] font-black text-amber-950 shadow-xs sm:right-2 sm:text-[10px]"
                   >
-                    {plan.badge || plan.popularLabel}
+                    🔥 Đáng mua nhất
                   </span>
                 )}
 
-                <div className="flex items-start justify-between gap-2">
-                  <div className="space-y-0.5">
-                    <p className="text-sm font-black text-foreground">
-                      {plan.name}
+                <div className="flex items-start justify-between gap-1">
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="truncate text-[11px] font-black text-foreground sm:text-sm">
+                      {plan.shortLabel}
                     </p>
-                    <p className="text-[11px] font-bold text-muted-foreground">
-                      {plan.durationLabel}
+                    <p className="truncate text-[9px] font-bold text-muted-foreground sm:text-[11px]">
+                      {plan.type === "monthly"
+                        ? "Gói ngắn hạn"
+                        : plan.type === "yearly"
+                          ? "Tiết kiệm"
+                          : "Không gia hạn"}
                     </p>
                   </div>
                   <span
                     className={cn(
-                      "flex size-6 shrink-0 items-center justify-center rounded-full border-2",
+                      "flex size-5 shrink-0 items-center justify-center rounded-full border-2 sm:size-6",
                       selected
-                        ? isYearly
+                        ? isLifetime
                           ? "border-amber-500 bg-amber-500 text-white"
-                          : plan.isLifetime
-                            ? "border-rose-500 bg-rose-500 text-white"
-                            : "border-emerald-500 bg-emerald-500 text-white"
+                          : "border-emerald-500 bg-emerald-500 text-white"
                         : "border-border bg-muted/40"
                     )}
                   >
-                    {selected && <Check className="size-3.5 stroke-[3]" />}
+                    {selected && <Check className="size-3 stroke-[3]" />}
                   </span>
                 </div>
 
                 <div className="pt-1">
-                  <div className="flex flex-wrap items-baseline gap-1.5">
-                    <span className="text-2xl font-black tracking-tight text-foreground tabular-nums">
+                  <div className="flex flex-wrap items-baseline gap-1">
+                    <span className="text-base font-black tracking-tight text-foreground tabular-nums sm:text-2xl">
                       {displayPrice === 0 ? "0đ" : formatVND(displayPrice)}
                     </span>
                     {planCalc && planCalc.discountAmount > 0 ? (
-                      <span className="text-xs font-bold text-muted-foreground line-through tabular-nums">
+                      <span className="text-[9px] font-bold text-muted-foreground line-through tabular-nums sm:text-xs">
                         {formatVND(plan.price)}
                       </span>
                     ) : plan.originalPrice ? (
-                      <span className="text-xs font-bold text-muted-foreground line-through tabular-nums">
+                      <span className="text-[9px] font-bold text-muted-foreground line-through tabular-nums sm:text-xs">
                         {formatVND(plan.originalPrice)}
                       </span>
                     ) : null}
-                  </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                    <p className="text-[11px] font-bold text-muted-foreground">
-                      {plan.tagline}
-                    </p>
-                    {isYearly && (
-                      <Badge className="rounded-full bg-[#FFE4EC] text-rose-700 hover:bg-[#FFE4EC] px-2 py-0 text-[10px] font-black dark:bg-rose-950/70 dark:text-rose-300">
-                        Phổ biến nhất
-                      </Badge>
-                    )}
                   </div>
                 </div>
               </button>
@@ -782,6 +779,8 @@ export function ProPageView({ initialDisplayName }: ProPageViewProps) {
           })}
         </div>
       </section>
+
+      <ProBenefits />
 
       {/* 3. Ô NHẬP MÃ ƯU ĐÃI GỌN GÀNG */}
       <section className="rounded-3xl border-2 border-dashed border-amber-300/90 bg-card p-3.5 dark:border-amber-800/80">
@@ -864,47 +863,7 @@ export function ProPageView({ initialDisplayName }: ProPageViewProps) {
         )}
       </section>
 
-      {/* 4. BẢNG SO SÁNH SIÊU GỌN 2 CỘT: THƯỜNG VS PRO 👑 */}
-      <Card>
-        <CardContent className="p-0 overflow-hidden">
-          <div className="grid grid-cols-[1fr_76px_104px] sm:grid-cols-[1fr_110px_140px] items-center border-b-2 border-border bg-muted/40 px-3.5 py-2.5 text-xs font-black">
-            <span className="text-foreground">Quyền lợi</span>
-            <span className="text-center text-muted-foreground">Thường</span>
-            <span className="text-center text-amber-700 dark:text-amber-300">
-              Pro 👑
-            </span>
-          </div>
-
-          <div className="divide-y divide-border/70">
-            {PRO_COMPARISON_ROWS.map((row) => {
-              const isLockedFree = row.freeValue === "Khóa";
-              return (
-                <div
-                  key={row.label}
-                  className="grid grid-cols-[1fr_76px_104px] sm:grid-cols-[1fr_110px_140px] items-center gap-1.5 px-3.5 py-3 text-xs"
-                >
-                  <span className="font-extrabold text-foreground leading-snug">
-                    {row.label}
-                  </span>
-                  <span className="flex items-center justify-center text-center text-[11px] font-bold text-muted-foreground">
-                    {isLockedFree ? (
-                      <Lock className="size-3.5 text-muted-foreground/60" />
-                    ) : (
-                      row.freeValue
-                    )}
-                  </span>
-                  <span className="flex items-center justify-center gap-1 rounded-xl bg-[#FEF3C7]/65 px-2 py-1 text-center text-[11px] font-black text-amber-950 dark:bg-amber-950/50 dark:text-amber-200">
-                    <Check className="size-3 shrink-0 text-emerald-600 dark:text-emerald-400 stroke-[3]" />
-                    <span>{row.proValue}</span>
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* 5. THANH NÚT BẤM CỐ ĐỊNH ĐÁY MÀN HÌNH (STICKY CTA) */}
+      {/* Nút thanh toán luôn nằm phía trên thanh điều hướng mobile */}
       <div className="fixed inset-x-0 bottom-[calc(4.1rem+env(safe-area-inset-bottom,0px))] z-30 border-t-2 border-amber-200/80 bg-[#FFFBF5]/95 px-3.5 py-3 backdrop-blur-md dark:border-amber-900/60 dark:bg-[#131722]/95 md:sticky md:bottom-3 md:rounded-3xl md:border-2 md:shadow-xl">
         <div className="mx-auto max-w-2xl space-y-1.5">
           <Button
@@ -924,12 +883,21 @@ export function ProPageView({ initialDisplayName }: ProPageViewProps) {
             <span>
               {pricing.isFreeActivation
                 ? "Kích hoạt miễn phí ngay"
-                : `Nâng cấp ngay · ${formatVND(pricing.finalAmount)}`}
+                : `Mở TingVí Pro ngay · ${formatVND(pricing.finalAmount)}`}
             </span>
           </Button>
-          <p className="text-center text-[11px] font-bold text-muted-foreground">
-            Thanh toán 1 lần qua VietQR · Không tự động trừ tiền
+          <p className="text-center text-[10px] font-bold leading-snug text-muted-foreground">
+            ⚡ Dùng thử Pro 24h ngay khi bấm “Tôi đã chuyển”.
+            <br />
+            🔒 Quét VietQR 1 lần · Không liên kết thẻ · Không tự động trừ tiền.
           </p>
+          <button
+            type="button"
+            onClick={openDirectRewards}
+            className="mx-auto block text-[10px] font-extrabold text-emerald-700 hover:underline dark:text-emerald-300"
+          >
+            Chưa muốn mua? Tích Điểm Ting để đổi Pro miễn phí →
+          </button>
         </div>
       </div>
 

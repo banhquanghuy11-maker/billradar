@@ -157,7 +157,7 @@ export function GroupsManager() {
               Chưa có nhóm chia tiền hoặc quỹ chung
             </h2>
             <p className="text-xs font-semibold text-muted-foreground">
-              Tạo nhóm phòng trọ chia bill tự cấn trừ hoặc Quỹ chung gia đình minh bạch 100%.
+              Tạo nhóm phòng trọ để biết ai trả ai, hoặc cùng gia đình theo dõi Quỹ chung.
             </p>
           </div>
           <div className="flex w-full max-w-xs gap-2 pt-1">

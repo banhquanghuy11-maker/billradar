@@ -15,6 +15,7 @@ import type {
   DailyQuestKey,
 } from "@/app/api/quests/route";
 import { triggerSparkleBurst } from "@/components/brand/sparkle-burst";
+import { TingPointBadge } from "@/components/rewards/ting-coin-badge";
 import { TingViMascot } from "@/components/brand/tingvi-mascot";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -129,9 +130,7 @@ export function DailyQuestsDialog() {
             </DialogTitle>
           </DialogHeader>
 
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full border-2 border-amber-300 bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-black text-amber-950 tabular-nums dark:border-amber-700 dark:bg-amber-950/70 dark:text-amber-200">
-            ✨ {tingCoins} điểm
-          </span>
+          <TingPointBadge points={tingCoins} size="sm" />
         </div>
 
         <div className="flex-1 overflow-y-auto overscroll-y-contain space-y-3 px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] md:px-5">
@@ -189,9 +188,11 @@ export function DailyQuestsDialog() {
                         <p className="text-xs sm:text-sm font-black text-foreground leading-snug">
                           {q.title}
                         </p>
-                        <p className="text-[11px] font-extrabold text-amber-700 dark:text-amber-300">
-                          ✨ +{q.reward_coins} Điểm Ting
-                        </p>
+                        <TingPointBadge
+                          points={q.reward_coins}
+                          size="sm"
+                          className="mt-1"
+                        />
                       </div>
                     </div>
 

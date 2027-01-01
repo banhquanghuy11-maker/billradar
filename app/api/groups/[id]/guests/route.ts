@@ -50,7 +50,7 @@ export async function POST(
         {
           error:
             parsed.error.issues[0]?.message ||
-            "Tên thành viên ảo chưa hợp lệ.",
+            "Tên bạn chưa hợp lệ.",
         },
         { status: 400 }
       );
@@ -80,7 +80,7 @@ export async function POST(
       return NextResponse.json(
         {
           error: formatGroupDbError(
-            "Chưa thể thêm thành viên ảo (hãy chạy SQL migration 007)",
+            "Chưa thể thêm tên bạn lúc này. Vui lòng thử lại sau.",
             guestsRes.error
           ),
         },
@@ -111,7 +111,7 @@ export async function POST(
     if (insertErr || !created) {
       return NextResponse.json(
         {
-          error: formatGroupDbError("Không thể thêm thành viên ảo", insertErr),
+          error: formatGroupDbError("Không thể thêm tên bạn", insertErr),
         },
         { status: 500 }
       );
@@ -122,7 +122,7 @@ export async function POST(
   } catch (err) {
     console.error("[POST /api/groups/[id]/guests] Error:", err);
     return NextResponse.json(
-      { error: "Đã xảy ra lỗi khi thêm thành viên ảo." },
+      { error: "Đã xảy ra lỗi khi thêm tên bạn." },
       { status: 500 }
     );
   }

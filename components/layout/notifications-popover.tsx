@@ -159,7 +159,7 @@ export function NotificationsPopover() {
         <div
           role="dialog"
           aria-label="Hộp thông báo TingVí"
-          className="absolute right-0 mt-2 z-50 w-80 max-w-[calc(100vw-1.5rem)] rounded-3xl border-2 border-border bg-popover p-3 text-popover-foreground shadow-xl animate-in fade-in-0 zoom-in-95 duration-100"
+          className="fixed inset-x-3 top-16 z-50 max-h-[70dvh] overflow-y-auto rounded-3xl border-2 border-border bg-popover p-3 text-popover-foreground shadow-xl animate-in fade-in-0 zoom-in-95 duration-100 sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:max-h-[70dvh] sm:w-96"
         >
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-border/70">
             <p className="text-xs font-black text-foreground">
@@ -177,7 +177,7 @@ export function NotificationsPopover() {
             )}
           </div>
 
-          <div className="mt-2 max-h-72 overflow-y-auto overscroll-y-contain space-y-1.5">
+          <div className="mt-2 space-y-1.5">
             {items.length === 0 ? (
               <p className="py-6 text-center text-xs font-bold text-muted-foreground">
                 Chưa có thông báo mới nào.

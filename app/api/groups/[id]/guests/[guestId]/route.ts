@@ -78,7 +78,7 @@ export async function DELETE(
     const guest = guestRes.data;
     if (!guest) {
       return NextResponse.json(
-        { error: "Không tìm thấy thành viên ảo." },
+        { error: "Không tìm thấy tên bạn." },
         { status: 404 }
       );
     }
@@ -145,7 +145,7 @@ export async function DELETE(
 
     if (delErr) {
       return NextResponse.json(
-        { error: formatGroupDbError("Không thể xóa thành viên ảo", delErr) },
+        { error: formatGroupDbError("Không thể xóa tên bạn", delErr) },
         { status: 500 }
       );
     }
@@ -155,7 +155,7 @@ export async function DELETE(
   } catch (err) {
     console.error("[DELETE /api/groups/[id]/guests/[guestId]] Error:", err);
     return NextResponse.json(
-      { error: "Đã xảy ra lỗi khi xóa thành viên ảo." },
+      { error: "Đã xảy ra lỗi khi xóa tên bạn." },
       { status: 500 }
     );
   }

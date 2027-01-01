@@ -50,7 +50,7 @@ const QUEST_DEFS: Array<{
   },
   {
     key: "under_budget",
-    title: "Giữ chi hôm nay dưới hạn mức ngày",
+    title: "Chi trong mức Hôm nay được tiêu",
     emoji: "🎯",
     reward_coins: 15,
   },

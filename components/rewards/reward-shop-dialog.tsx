@@ -11,11 +11,9 @@ import {
   History,
   Loader2,
   Sparkles,
-  X,
 } from "lucide-react";
 import { cn } from "cn";
 import { playPiggyComplete } from "@/src/lib/chibi-sound";
-import type { ProTourKey } from "@/src/lib/pro-tour-steps";
 import {
   computePro3dProgress,
   EARN_POINTS_TIPS,
@@ -25,22 +23,24 @@ import {
 } from "@/src/lib/reward-shop";
 import { triggerSparkleBurst } from "@/components/brand/sparkle-burst";
 import { MascotEvolutionCard } from "@/components/mascot/mascot-evolution-card";
+import { ChibiCatchGame } from "@/components/rewards/chibi-catch-game";
 import {
   useMascot,
   type RewardShopTabKey,
 } from "@/components/mascot/mascot-context";
 import { usePro } from "@/components/pro/pro-context";
-import { useProTour } from "@/components/tour/pro-tour-context";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { LuckyWheel } from "./lucky-wheel";
 import { RewardShopMascotTab } from "./reward-shop-mascot-tab";
+import { TingCoinIcon, TingPointBadge } from "./ting-coin-badge";
 
 interface RedemptionHistoryRow {
   id: string;
@@ -65,13 +65,7 @@ function formatShortDate(iso: string): string {
 }
 
 export function RewardShopDialog() {
-  const { refreshProStatus } = usePro();
-  const {
-    startTour,
-    isDialogTourStep,
-    showWheelTourPrompt,
-    markWheelTourSeen,
-  } = useProTour();
+  const { refreshProStatus, isPro } = usePro();
   const {
     tingCoins,
     excelExportCredits,
@@ -93,11 +87,10 @@ export function RewardShopDialog() {
   );
   const [tipsOpen, setTipsOpen] = React.useState(false);
   const [historyOpen, setHistoryOpen] = React.useState(false);
+  const [helpOpen, setHelpOpen] = React.useState(false);
   const [feedback, setFeedback] = React.useState<{
     type: "success" | "error";
     text: string;
-    tourKey?: ProTourKey;
-    tourCtaLabel?: string;
   } | null>(null);
 
   const loadShop = React.useCallback(async () => {
@@ -163,24 +156,9 @@ export function RewardShopDialog() {
       playPiggyComplete();
       triggerSparkleBurst();
 
-      let tourKey: ProTourKey | undefined;
-      let tourCtaLabel: string | undefined;
-      if (item.code === "excel_export_1x") {
-        tourKey = "excel_export";
-        tourCtaLabel = "Đi xuất Excel ngay";
-      } else if (item.code === "streak_freeze_1x") {
-        tourKey = "streak_shield";
-        tourCtaLabel = "Xem cách dùng Khiên";
-      } else if (item.code === "pro_3d" || item.code === "pro_7d") {
-        tourKey = "full_pro";
-        tourCtaLabel = "Dẫn đi khám phá Pro A–Z";
-      }
-
       setFeedback({
         type: "success",
         text: json.message || `Đã đổi thành công ${item.title}!`,
-        tourKey,
-        tourCtaLabel,
       });
 
       if (item.code === "pro_3d" || item.code === "pro_7d") {
@@ -199,12 +177,7 @@ export function RewardShopDialog() {
   return (
     <Dialog
       open={rewardShopOpen}
-      modal={!isDialogTourStep}
-      disablePointerDismissal={isDialogTourStep}
-      onOpenChange={(nextOpen) => {
-        if (!nextOpen && isDialogTourStep) return;
-        setRewardShopOpen(nextOpen);
-      }}
+      onOpenChange={setRewardShopOpen}
     >
       <DialogContent className="p-0 pb-0 md:p-0 md:max-w-md max-h-[90dvh] flex flex-col overflow-hidden">
         {/* Header gọn + số Điểm Ting + nút ? Hướng dẫn (không chật trên 360px) */}
@@ -217,29 +190,41 @@ export function RewardShopDialog() {
                 </span>
                 <span className="truncate">Cửa hàng Điểm Ting</span>
               </DialogTitle>
+              <DialogDescription className="pl-10 text-[11px] font-semibold leading-snug">
+                Ghi chi tiêu nhận Điểm Ting → Quay quà thật hoặc Đổi thẳng Pro
+                &amp; Excel
+              </DialogDescription>
             </DialogHeader>
           </div>
 
-          <div className="flex items-center justify-between gap-2">
-            <span
-              data-tour-id="reward-points-balance"
-              className="inline-flex shrink-0 items-center gap-1 rounded-full border-2 border-amber-300 bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-black text-amber-950 tabular-nums dark:border-amber-700 dark:bg-amber-950/70 dark:text-amber-200"
-            >
-              ✨ {tingCoins} Điểm Ting
+          <div className="flex items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-500 via-teal-500 to-amber-400 px-3 py-2 shadow-sm dark:border-emerald-900">
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold text-white/85">Số dư của bạn</p>
+              <TingPointBadge
+                points={tingCoins}
+                label="Điểm Ting"
+                size="lg"
+                className="mt-1 border-white/60"
+              />
+            </div>
+            <span className="shrink-0 rounded-full border border-white/40 bg-white/20 px-2.5 py-1 text-[10px] font-black text-white">
+              {isPro ? "x2 Pro" : "Tích mỗi ngày"}
             </span>
+          </div>
 
+          <div className="flex justify-end">
             <button
               type="button"
-              onClick={() => startTour("rewards_wheel_guide")}
-              aria-label="Hướng dẫn Đổi thưởng và Vòng quay"
-              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border-2 border-border bg-muted/60 px-2.5 text-[11px] font-black text-foreground transition-colors hover:bg-muted active:scale-95 cursor-pointer"
+              onClick={() => setHelpOpen(true)}
+              aria-label="Mẹo đổi thưởng"
+              title="Mẹo đổi thưởng"
+              className="inline-flex size-7 shrink-0 items-center justify-center rounded-full border-2 border-border bg-muted/60 text-foreground transition-colors hover:bg-muted active:scale-95 cursor-pointer"
             >
               <HelpCircle className="size-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>Hướng dẫn</span>
             </button>
           </div>
 
-          {/* 2 Tab chính nổi bật (Vòng quay | Đổi thẳng) + tab phụ kiện Bé Ví */}
+          {/* Ba lối chơi và đổi quà gọn trong một hàng */}
           <div
             role="tablist"
             className="grid grid-cols-3 gap-1 rounded-2xl border-2 border-border bg-muted/50 p-1"
@@ -265,7 +250,7 @@ export function RewardShopDialog() {
             <button
               type="button"
               role="tab"
-              aria-selected={tab === "pro"}
+              aria-selected={tab === "pro" || tab === "mascot"}
               onClick={() => {
                 setTab("pro");
                 setRewardShopTab("pro");
@@ -273,64 +258,36 @@ export function RewardShopDialog() {
               }}
               className={cn(
                 "min-h-9 rounded-xl text-xs font-black transition-all cursor-pointer",
-                tab === "pro"
+                tab === "pro" || tab === "mascot"
                   ? "bg-card text-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
-              👑 Đổi thẳng
+              🎁 Đổi thẳng
             </button>
             <button
               type="button"
               role="tab"
-              aria-selected={tab === "mascot"}
+              aria-selected={tab === "minigame"}
               onClick={() => {
-                setTab("mascot");
-                setRewardShopTab("mascot");
+                setTab("minigame");
+                setRewardShopTab("minigame");
                 setFeedback(null);
               }}
               className={cn(
                 "min-h-9 rounded-xl text-xs font-black transition-all cursor-pointer",
-                tab === "mascot"
+                tab === "minigame"
                   ? "bg-card text-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
-              🎀 Bé Ví
+              🎮 Hứng xu
             </button>
           </div>
         </div>
 
         {/* Nội dung cuộn mượt */}
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain space-y-3 px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] md:px-5">
-          {/* Mời xem hướng dẫn 20 giây cho lần đầu đạt >= 50 Điểm Ting */}
-          {showWheelTourPrompt && !isDialogTourStep && (
-            <div className="rounded-2xl border-2 border-amber-300 bg-gradient-to-r from-[#FEF3C7]/90 via-card to-[#E8FBF3]/80 p-3 space-y-2 dark:border-amber-800 dark:from-amber-950/50 dark:via-card dark:to-emerald-950/35">
-              <div className="flex items-start justify-between gap-2">
-                <p className="text-xs font-black leading-snug text-foreground">
-                  🎉 Bạn đã đủ 50 Điểm Ting! Xem hướng dẫn quay quà &amp; đổi
-                  thưởng trong 20 giây?
-                </p>
-                <button
-                  type="button"
-                  onClick={markWheelTourSeen}
-                  aria-label="Đóng gợi ý hướng dẫn"
-                  className="flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted cursor-pointer"
-                >
-                  <X className="size-3.5" />
-                </button>
-              </div>
-              <Button
-                type="button"
-                size="xs"
-                onClick={() => startTour("rewards_wheel_guide")}
-                className="font-black"
-              >
-                <span>Dẫn mình đi xem</span>
-                <ArrowRight className="size-3.5" />
-              </Button>
-            </div>
-          )}
           {feedback && (
             <Alert
               variant={feedback.type === "error" ? "destructive" : "default"}
@@ -345,25 +302,8 @@ export function RewardShopDialog() {
               ) : (
                 <Sparkles className="size-4 text-emerald-600 dark:text-emerald-400" />
               )}
-              <AlertDescription className="space-y-2 text-xs font-bold">
-                <p>{feedback.text}</p>
-                {feedback.type === "success" &&
-                  feedback.tourKey &&
-                  feedback.tourCtaLabel && (
-                    <Button
-                      type="button"
-                      size="xs"
-                      onClick={() => {
-                        const targetTour = feedback.tourKey!;
-                        setRewardShopOpen(false);
-                        startTour(targetTour);
-                      }}
-                      className="font-black"
-                    >
-                      <span>{feedback.tourCtaLabel}</span>
-                      <ArrowRight className="size-3.5" />
-                    </Button>
-                  )}
+              <AlertDescription className="text-xs font-bold">
+                {feedback.text}
               </AlertDescription>
             </Alert>
           )}
@@ -371,13 +311,33 @@ export function RewardShopDialog() {
           {tab === "wheel" ? (
             <LuckyWheel
               onFeedback={setFeedback}
-              onCloseShop={() => setRewardShopOpen(false)}
               onSwitchToDirect={() => {
                 setTab("pro");
                 setRewardShopTab("pro");
               }}
             />
-          ) : tab === "pro" ? (
+          ) : tab === "minigame" ? (
+            <ChibiCatchGame />
+          ) : tab === "mascot" ? (
+            <div className="space-y-3">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setTab("pro");
+                  setRewardShopTab("pro");
+                }}
+              >
+                <ArrowRight className="size-3.5 rotate-180" />
+                Quay lại Đổi thẳng
+              </Button>
+              <RewardShopMascotTab
+                onCloseShop={() => setRewardShopOpen(false)}
+                onFeedback={setFeedback}
+              />
+            </div>
+          ) : (
             <>
               <MascotEvolutionCard
                 compact
@@ -405,16 +365,24 @@ export function RewardShopDialog() {
                 </button>
               )}
 
-              {/* Thanh tiến độ tới mốc Pro 3 ngày (150 điểm) */}
+              {/* Thanh tiến độ tới mốc Pro 3 ngày */}
               <div className="rounded-2xl border-2 border-amber-200 bg-gradient-to-r from-[#FEF3C7]/75 via-card to-[#E8FBF3]/60 p-3 space-y-2 dark:border-amber-900/60 dark:from-amber-950/35">
                 <div className="flex items-center justify-between gap-2 text-xs font-black">
                   <span className="text-foreground">
                     {pro3d.canRedeem
-                      ? "🎉 Đủ điểm đổi Thẻ Pro 3 ngày!"
-                      : `Còn thiếu ${pro3d.remaining} điểm để đổi Pro 3 ngày`}
+                      ? "🎉 Đã đủ xu đổi Thẻ Pro 3 ngày!"
+                      : (
+                        <>
+                          Còn thiếu{" "}
+                          <TingPointBadge points={pro3d.remaining} size="sm" />{" "}
+                          để đổi Pro 3 ngày
+                        </>
+                      )}
                   </span>
-                  <span className="text-amber-700 dark:text-amber-300 tabular-nums">
-                    {pro3d.current}/{pro3d.target}
+                  <span className="inline-flex items-center gap-1">
+                    <TingPointBadge points={pro3d.current} size="sm" />
+                    <span className="text-muted-foreground">/</span>
+                    <TingPointBadge points={pro3d.target} size="sm" />
                   </span>
                 </div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-black/8 dark:bg-white/10">
@@ -429,8 +397,20 @@ export function RewardShopDialog() {
                 </div>
               </div>
 
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setTab("mascot");
+                  setRewardShopTab("mascot");
+                }}
+                className="w-full rounded-2xl font-black"
+              >
+                🎀 Mở Tủ đồ Chibi
+              </Button>
+
               {/* 4 Thẻ quyền lợi thực tế */}
-              <div data-tour-id="reward-tab-direct" className="space-y-2">
+              <div className="space-y-2">
                 {REWARD_SHOP_ITEMS.map((item) => {
                   const isProDay =
                     item.code === "pro_3d" || item.code === "pro_7d";
@@ -441,51 +421,98 @@ export function RewardShopDialog() {
                   return (
                     <div
                       key={item.code}
-                      className="flex items-center justify-between gap-2.5 rounded-2xl border-2 border-border bg-card p-3"
+                      className="flex flex-col gap-2 rounded-2xl border-2 border-border bg-card p-3"
                     >
-                      <div className="flex items-start gap-2.5 min-w-0">
-                        <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-muted text-xl">
-                          {item.emoji}
-                        </span>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <p className="truncate text-sm font-black text-foreground">
-                              {item.title}
-                            </p>
-                            {item.badge && (
-                              <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-black text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
-                                {item.badge}
-                              </span>
+                      <div className="flex items-start justify-between gap-2.5">
+                        <div className="flex min-w-0 items-start gap-2.5">
+                          <span
+                            className={cn(
+                              "flex size-10 shrink-0 items-center justify-center rounded-2xl text-xl",
+                              item.code === "excel_export_1x"
+                                ? "bg-emerald-100 dark:bg-emerald-950/70"
+                                : item.code === "streak_freeze_1x"
+                                  ? "bg-sky-100 dark:bg-sky-950/70"
+                                  : item.code === "pro_3d" || item.code === "pro_7d"
+                                    ? "bg-amber-100 dark:bg-amber-950/70"
+                                    : "bg-violet-100 dark:bg-violet-950/70"
                             )}
+                          >
+                            {item.emoji}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <p className="truncate text-sm font-black text-foreground">
+                                {item.title}
+                              </p>
+                              {item.badge && (
+                                <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-black text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
+                                  {item.badge}
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-0.5 line-clamp-2 text-[11px] font-semibold leading-snug text-muted-foreground">
+                              {item.description}
+                            </p>
                           </div>
-                          <p className="mt-0.5 text-[11px] font-semibold leading-snug text-muted-foreground">
-                            {item.description}
-                          </p>
                         </div>
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant={enough && !blockedLifetime ? "default" : "outline"}
+                          disabled={
+                            Boolean(redeemingCode) ||
+                            blockedLifetime ||
+                            !enough
+                          }
+                          onClick={() => void handleRedeem(item)}
+                          aria-label={
+                            blockedLifetime
+                              ? `${item.title}: Trọn đời`
+                              : enough
+                                ? `Đổi ${item.title} bằng ${item.points} Điểm Ting`
+                                : `Thiếu ${item.points - tingCoins} Điểm Ting để đổi ${item.title}`
+                          }
+                          className="shrink-0 gap-1.5 rounded-full px-2.5 tabular-nums"
+                        >
+                          {busy ? (
+                            <Loader2 className="size-3.5 animate-spin" />
+                          ) : blockedLifetime ? (
+                            "Trọn đời"
+                          ) : enough ? (
+                            <>
+                              <span>Đổi</span>
+                              <TingCoinIcon size={17} />
+                              <span>{item.points}</span>
+                            </>
+                          ) : (
+                            <>
+                              <span>Thiếu</span>
+                              <TingCoinIcon size={17} />
+                              <span>{item.points - tingCoins}</span>
+                            </>
+                          )}
+                        </Button>
                       </div>
-
-                      <Button
-                        type="button"
-                        size="xs"
-                        variant={enough && !blockedLifetime ? "default" : "outline"}
-                        disabled={
-                          Boolean(redeemingCode) ||
-                          blockedLifetime ||
-                          !enough
-                        }
-                        onClick={() => void handleRedeem(item)}
-                        className="shrink-0 min-w-[78px] tabular-nums"
-                      >
-                        {busy ? (
-                          <Loader2 className="size-3.5 animate-spin" />
-                        ) : blockedLifetime ? (
-                          "Trọn đời"
-                        ) : enough ? (
-                          `${item.points} điểm`
-                        ) : (
-                          `Thiếu ${item.points - tingCoins}`
-                        )}
-                      </Button>
+                      {!enough && !blockedLifetime && (
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between text-[10px] font-bold text-muted-foreground">
+                            <span className="inline-flex items-center gap-1">
+                              Đang có <TingPointBadge points={tingCoins} size="sm" />
+                            </span>
+                            <span className="inline-flex items-center gap-1">
+                              Cần <TingPointBadge points={item.points} size="sm" />
+                            </span>
+                          </div>
+                          <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                            <div
+                              className="h-full rounded-full bg-gradient-to-r from-amber-400 to-emerald-500"
+                              style={{
+                                width: `${Math.min(100, (tingCoins / item.points) * 100)}%`,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -519,8 +546,21 @@ export function RewardShopDialog() {
                         <span className="font-bold text-foreground">
                           {tip.emoji} {tip.title}
                         </span>
-                        <span className="shrink-0 font-black text-emerald-600 dark:text-emerald-400">
-                          {tip.rewardLabel}
+                        <span className="inline-flex items-center gap-1">
+                          {(tip.id === "log_tx"
+                            ? [5, 10]
+                            : tip.id === "pay_bill"
+                              ? [10]
+                              : tip.id === "under_budget"
+                                ? [15]
+                                : [20]
+                          ).map((points) => (
+                            <TingPointBadge
+                              key={points}
+                              points={points}
+                              size="sm"
+                            />
+                          ))}
                         </span>
                       </div>
                     ))}
@@ -579,8 +619,15 @@ export function RewardShopDialog() {
                               {formatShortDate(row.created_at)}
                             </p>
                           </div>
-                          <span className="shrink-0 font-black text-amber-700 dark:text-amber-300 tabular-nums">
-                            -{row.points_spent} đ
+                          <span className="inline-flex items-center gap-0.5">
+                            <span className="text-xs font-black text-rose-600 dark:text-rose-300">
+                              −
+                            </span>
+                            <TingPointBadge
+                              points={row.points_spent}
+                              size="sm"
+                              className="text-rose-700 dark:text-rose-200"
+                            />
                           </span>
                         </div>
                       ))
@@ -589,13 +636,39 @@ export function RewardShopDialog() {
                 )}
               </div>
             </>
-          ) : (
-            <RewardShopMascotTab
-              onCloseShop={() => setRewardShopOpen(false)}
-              onFeedback={setFeedback}
-            />
           )}
         </div>
+
+        <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
+          <DialogContent className="max-h-[90dvh] flex flex-col overflow-y-auto rounded-3xl p-4 sm:max-w-sm">
+            <DialogHeader className="text-left">
+              <DialogTitle className="text-base font-black">
+                Đổi quà thật nhanh
+              </DialogTitle>
+              <DialogDescription className="text-xs font-semibold">
+                Ba điều cần biết về Điểm Ting:
+              </DialogDescription>
+            </DialogHeader>
+            <ul className="space-y-2 text-xs font-bold leading-relaxed text-foreground">
+              <li className="rounded-2xl bg-muted/50 p-3">
+                Ghi chi tiêu mỗi ngày để nhận Điểm Ting.
+              </li>
+              <li className="rounded-2xl bg-muted/50 p-3">
+                Dùng điểm quay quà thật hoặc đổi Pro và lượt xuất báo cáo.
+              </li>
+              <li className="rounded-2xl bg-muted/50 p-3">
+                Yêu cầu nhận quà sẽ hiện trạng thái ngay trong ứng dụng.
+              </li>
+            </ul>
+            <Button
+              type="button"
+              onClick={() => setHelpOpen(false)}
+              className="w-full font-black"
+            >
+              Đã hiểu
+            </Button>
+          </DialogContent>
+        </Dialog>
       </DialogContent>
     </Dialog>
   );

@@ -14,6 +14,13 @@ import {
 } from "@/src/lib/mascot-items";
 import { getMascotStageForXp, type MascotStageLevel } from "@/src/lib/mascot-evolution";
 import { formatShortCompactVnd } from "@/src/lib/piggy";
+import { TingPointBadge } from "@/components/rewards/ting-coin-badge";
+import {
+  DEFAULT_CHIBI_AVATAR_CONFIG,
+  normalizeChibiAvatarConfig,
+  type ChibiAvatarConfig,
+} from "@/src/lib/chibi-avatar-config";
+import { WardrobeDialog } from "@/components/avatar/wardrobe-dialog";
 
 export interface BudgetAlertPayload {
   category: string;
@@ -43,7 +50,7 @@ export function notifyCoinReward(payload: CoinToastPayload | null | undefined) {
   );
 }
 
-export type RewardShopTabKey = "wheel" | "pro" | "mascot";
+export type RewardShopTabKey = "wheel" | "pro" | "minigame" | "mascot";
 
 interface MascotContextValue {
   userId: string;
@@ -61,6 +68,16 @@ interface MascotContextValue {
   allQuestsClaimed: boolean;
   equipped: MascotEquipped;
   inventory: string[];
+  avatarConfig: ChibiAvatarConfig;
+  unlockedAvatarItems: string[];
+  wardrobeOpen: boolean;
+  setWardrobeOpen: (open: boolean) => void;
+  syncAvatarState: (patch: {
+    avatarConfig?: ChibiAvatarConfig;
+    unlockedAvatarItems?: string[];
+    tingCoins?: number;
+  }) => void;
+  refreshAvatar: () => Promise<boolean>;
   soundEnabled: boolean;
   rewardShopTab: RewardShopTabKey;
   setRewardShopTab: (tab: RewardShopTabKey) => void;
@@ -160,6 +177,11 @@ export function MascotProvider({
     initialEquipped ?? { hat: null, eyewear: null, accessory: null }
   );
   const [inventory, setInventory] = React.useState<string[]>(initialInventory);
+  const [avatarConfig, setAvatarConfig] = React.useState<ChibiAvatarConfig>(
+    DEFAULT_CHIBI_AVATAR_CONFIG
+  );
+  const [unlockedAvatarItems, setUnlockedAvatarItems] = React.useState<string[]>([]);
+  const [wardrobeOpen, setWardrobeOpen] = React.useState(false);
   const [soundEnabled, setSoundEnabled] = React.useState(initialSoundEnabled);
   const [rewardShopTab, setRewardShopTab] = React.useState<RewardShopTabKey>(
     "wheel"
@@ -181,6 +203,7 @@ export function MascotProvider({
   // Floating coin reward toast & friendly category budget alert toast
   const [coinToast, setCoinToast] = React.useState<{
     id: number;
+    granted: number;
     text: string;
   } | null>(null);
   const [budgetToast, setBudgetToast] = React.useState<{
@@ -218,9 +241,16 @@ export function MascotProvider({
     if (toastTimerRef.current) {
       window.clearTimeout(toastTimerRef.current);
     }
+    const extraText = (label ?? "")
+      .replace(`+${granted}`, "")
+      .replace(/Điểm Ting/gi, "")
+      .replace(/[🪙✨]/gu, "")
+      .replace(/\s+/g, " ")
+      .trim();
     setCoinToast({
       id: Date.now(),
-      text: label || `+${granted} Điểm Ting!`,
+      granted,
+      text: extraText,
     });
     toastTimerRef.current = window.setTimeout(() => {
       setCoinToast(null);
@@ -278,6 +308,54 @@ export function MascotProvider({
       // Bỏ qua
     }
   }, []);
+
+  const refreshAvatar = React.useCallback(async () => {
+    if (!userId) return false;
+    try {
+      const res = await fetch("/api/profile/avatar", { cache: "no-store" });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        console.error("[MascotProvider] Avatar load error:", json.error);
+        return false;
+      }
+      setAvatarConfig(normalizeChibiAvatarConfig(json.avatar_config));
+      setUnlockedAvatarItems(
+        Array.isArray(json.unlocked_avatar_items)
+          ? json.unlocked_avatar_items.filter(
+              (item: unknown): item is string => typeof item === "string"
+            )
+          : []
+      );
+      if (typeof json.ting_coins === "number") {
+        setTingCoins(Math.max(0, json.ting_coins));
+      }
+      return true;
+    } catch (error) {
+      console.error("[MascotProvider] Avatar load failed:", error);
+      return false;
+    }
+  }, [userId]);
+
+  React.useEffect(() => {
+    void refreshAvatar();
+  }, [refreshAvatar]);
+
+  const syncAvatarState = React.useCallback(
+    (patch: {
+      avatarConfig?: ChibiAvatarConfig;
+      unlockedAvatarItems?: string[];
+      tingCoins?: number;
+    }) => {
+      if (patch.avatarConfig) setAvatarConfig(patch.avatarConfig);
+      if (patch.unlockedAvatarItems) {
+        setUnlockedAvatarItems(patch.unlockedAvatarItems);
+      }
+      if (typeof patch.tingCoins === "number") {
+        setTingCoins(Math.max(0, patch.tingCoins));
+      }
+    },
+    []
+  );
 
   React.useEffect(() => {
     if (userId) {
@@ -362,8 +440,7 @@ export function MascotProvider({
     };
 
     const onOpenWardrobe = () => {
-      setRewardShopTab("mascot");
-      setRewardShopOpen(true);
+      setWardrobeOpen(true);
     };
     const onOpenRewardShop = () => {
       setRewardShopTab("pro");
@@ -581,12 +658,17 @@ export function MascotProvider({
       allQuestsClaimed,
       equipped,
       inventory,
+      avatarConfig,
+      unlockedAvatarItems,
+      wardrobeOpen,
+      setWardrobeOpen,
+      syncAvatarState,
+      refreshAvatar,
       soundEnabled,
       rewardShopTab,
       setRewardShopTab,
       openWardrobe: () => {
-        setRewardShopTab("mascot");
-        setRewardShopOpen(true);
+        setWardrobeOpen(true);
       },
       openLuckyWheel: () => {
         setRewardShopTab("wheel");
@@ -628,6 +710,11 @@ export function MascotProvider({
       allQuestsClaimed,
       equipped,
       inventory,
+      avatarConfig,
+      unlockedAvatarItems,
+      wardrobeOpen,
+      syncAvatarState,
+      refreshAvatar,
       soundEnabled,
       rewardShopTab,
       rewardShopOpen,
@@ -644,6 +731,14 @@ export function MascotProvider({
   return (
     <MascotContext.Provider value={value}>
       {children}
+      <WardrobeDialog
+        open={wardrobeOpen}
+        onOpenChange={setWardrobeOpen}
+        avatarConfig={avatarConfig}
+        unlockedAvatarItems={unlockedAvatarItems}
+        tingCoins={tingCoins}
+        syncAvatarState={syncAvatarState}
+      />
 
       {/* Thông báo nổi nhỏ xinh mỗi khi Bé Ví nhận được Xu */}
       {coinToast && (
@@ -653,8 +748,10 @@ export function MascotProvider({
           className="pointer-events-none fixed left-1/2 top-[calc(4.1rem+env(safe-area-inset-top,0px))] z-[85] -translate-x-1/2 animate-in fade-in-0 slide-in-from-top-2 duration-200"
         >
           <div className="inline-flex items-center gap-1.5 rounded-full border-2 border-amber-300 bg-[#FEF3C7] px-3.5 py-1.5 text-xs font-black text-amber-950 shadow-md dark:border-amber-700 dark:bg-amber-950/95 dark:text-amber-100">
-            <span className="text-sm leading-none">🪙</span>
-            <span className="whitespace-nowrap">{coinToast.text}</span>
+            <TingPointBadge points={coinToast.granted} size="sm" />
+            <span className="whitespace-nowrap">
+              {coinToast.text || "Điểm Ting vừa tới!"}
+            </span>
           </div>
         </div>
       )}

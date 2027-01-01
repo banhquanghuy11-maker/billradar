@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   computeWheelStopRotation,
+  FALLBACK_WHEEL_PRIZES,
   formatRealStockSummary,
   getEligibleWheelPrizes,
+  getWheelDisplayPrizes,
   pickWeightedWheelPrize,
   shouldResetPrizeMonthStock,
   type WheelPrizeDTO,
@@ -81,6 +83,17 @@ const SAMPLE_PRIZES: WheelPrizeDTO[] = [
 ];
 
 describe("lucky-wheel server draw algorithm", () => {
+  it("keeps at least six display slices and preserves server prize order", () => {
+    expect(getWheelDisplayPrizes([])).toEqual(FALLBACK_WHEEL_PRIZES);
+
+    const displayPrizes = getWheelDisplayPrizes(SAMPLE_PRIZES);
+    expect(displayPrizes).toHaveLength(6);
+    expect(displayPrizes.slice(0, SAMPLE_PRIZES.length)).toEqual(SAMPLE_PRIZES);
+    expect(displayPrizes.slice(SAMPLE_PRIZES.length)).toEqual(
+      FALLBACK_WHEEL_PRIZES.slice(0, 2)
+    );
+  });
+
   it("chặn ô quà thật khi số ngày hoạt động < min_active_days", () => {
     const day0 = getEligibleWheelPrizes(SAMPLE_PRIZES, 0);
     expect(day0.map((p) => p.code)).toEqual(["pro_3d", "points_30"]);

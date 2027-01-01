@@ -86,7 +86,7 @@ export async function POST(
 
     if (fetchErr || !walletRow) {
       return NextResponse.json(
-        { error: "Không tìm thấy ví bạn muốn khớp số dư." },
+        { error: "Không tìm thấy ví bạn muốn sửa tiền thật." },
         { status: 404 }
       );
     }
@@ -129,7 +129,7 @@ export async function POST(
           type: plan.type,
           amount: plan.absDelta,
           category: BALANCE_ADJUSTMENT_CATEGORY,
-          note: "Khớp số dư thực tế",
+          note: "Sửa tiền thật",
           occurred_at: nowIso,
           created_at: nowIso,
         })
@@ -146,7 +146,7 @@ export async function POST(
           type: plan.type,
           amount: plan.absDelta,
           category: BALANCE_ADJUSTMENT_CATEGORY,
-          note: insertedTx.note ?? "Khớp số dư thực tế",
+          note: insertedTx.note ?? "Sửa tiền thật",
           occurred_at: insertedTx.occurred_at,
           created_at: insertedTx.created_at,
         };
@@ -162,7 +162,7 @@ export async function POST(
   } catch (err) {
     console.error("[POST /api/wallets/[id]/reconcile] Error:", err);
     return NextResponse.json(
-      { error: "Đã xảy ra lỗi khi khớp số dư ví." },
+      { error: "Đã xảy ra lỗi khi sửa tiền thật cho ví." },
       { status: 500 }
     );
   }

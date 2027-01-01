@@ -50,7 +50,7 @@ export function ProCelebrationOverlay({
       ? "Thành viên Trọn đời ♾️ — Dùng mãi mãi!"
       : proExpiresAt
         ? `Hiệu lực đến ${formatProExpiryDateVn(proExpiresAt)}`
-        : "Toàn bộ đặc quyền Hoàng gia đã mở khóa!";
+        : "Toàn bộ quyền lợi TingVí Pro đã sẵn sàng!";
 
   return (
     <div
@@ -103,7 +103,7 @@ export function ProCelebrationOverlay({
         </p>
 
         <p className="mt-1.5 text-xs font-bold text-muted-foreground">
-          Bé Ví đã sẵn sàng đồng hành cùng toàn bộ đặc quyền VIP rồi nè!
+          Tủ đồ Chibi VIP và các tính năng Pro đã được mở khóa.
         </p>
 
         {onStartTour ? (

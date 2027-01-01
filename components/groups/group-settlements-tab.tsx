@@ -217,7 +217,7 @@ export function GroupSettlementsTab({
 
   const shareBillPayload: Omit<GroupBillCardPayload, "qrRecipient"> = {
     groupName: group.name,
-    subtitle: "Tổng kết cấn trừ",
+    subtitle: "Ai trả ai",
     dateLabel: formatDisplayDate(getTodayInHoChiMinh()),
     totalAmount: totalGroupSplitSpend,
     lines: simplifiedDebts.transfers.map((tr) => {

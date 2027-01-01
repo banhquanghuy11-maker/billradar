@@ -25,7 +25,10 @@ const prizePatchSchema = z.object({
 const patchEconomySchema = z.object({
   settings: z
     .object({
-      monthly_budget_vnd: z.coerce.number().int().min(0).max(100_000_000).optional(),
+      monthly_budget_vnd: z.coerce.number().int().min(0).max(50_000).optional(),
+      revenue_share_percent: z.coerce.number().int().min(0).max(100).optional(),
+      seed_budget_vnd: z.coerce.number().int().min(0).max(50_000).optional(),
+      weekly_cap_vnd: z.coerce.number().int().min(0).max(50_000).optional(),
       emergency_pause_cash_prizes: z.boolean().optional(),
       wheel_spin_cost: z.coerce.number().int().min(1).max(10_000).optional(),
       wheel_max_daily_spins: z.coerce.number().int().min(1).max(50).optional(),

@@ -254,7 +254,7 @@ export function GroupDetailDialog({
                   { id: "activity" as const, label: "Hoạt động" },
                   {
                     id: "settle" as const,
-                    label: isFundMode ? "Thống kê quỹ" : "Cấn trừ",
+                    label: isFundMode ? "Thống kê quỹ" : "Ai trả ai",
                   },
                   { id: "members" as const, label: "Thành viên" },
                 ] as const

@@ -74,6 +74,8 @@ export interface Database {
           display_name: string | null;
           bio: string | null;
           avatar_url: string | null;
+          avatar_config: Json;
+          unlocked_avatar_items: string[];
           cover_theme: string;
           share_bank_in_groups: boolean;
           monthly_budget_limit: number;
@@ -90,6 +92,7 @@ export interface Database {
           pro_expires_at: string | null;
           pro_grace_used: boolean;
           ting_coins: number;
+          minigame_last_played_date: string | null;
           equipped_hat: string | null;
           equipped_eyewear: string | null;
           equipped_accessory: string | null;
@@ -121,6 +124,8 @@ export interface Database {
           display_name?: string | null;
           bio?: string | null;
           avatar_url?: string | null;
+          avatar_config?: Json;
+          unlocked_avatar_items?: string[];
           cover_theme?: string;
           share_bank_in_groups?: boolean;
           monthly_budget_limit?: number;
@@ -137,6 +142,7 @@ export interface Database {
           pro_expires_at?: string | null;
           pro_grace_used?: boolean;
           ting_coins?: number;
+          minigame_last_played_date?: string | null;
           equipped_hat?: string | null;
           equipped_eyewear?: string | null;
           equipped_accessory?: string | null;
@@ -168,6 +174,8 @@ export interface Database {
           display_name?: string | null;
           bio?: string | null;
           avatar_url?: string | null;
+          avatar_config?: Json;
+          unlocked_avatar_items?: string[];
           cover_theme?: string;
           share_bank_in_groups?: boolean;
           monthly_budget_limit?: number;
@@ -184,6 +192,7 @@ export interface Database {
           pro_expires_at?: string | null;
           pro_grace_used?: boolean;
           ting_coins?: number;
+          minigame_last_played_date?: string | null;
           equipped_hat?: string | null;
           equipped_eyewear?: string | null;
           equipped_accessory?: string | null;
@@ -1762,6 +1771,9 @@ export interface Database {
         Row: {
           id: number;
           monthly_budget_vnd: number;
+          revenue_share_percent: number;
+          seed_budget_vnd: number;
+          weekly_cap_vnd: number;
           emergency_pause_cash_prizes: boolean;
           wheel_spin_cost: number;
           wheel_max_daily_spins: number;
@@ -1775,6 +1787,9 @@ export interface Database {
         Insert: {
           id?: number;
           monthly_budget_vnd?: number;
+          revenue_share_percent?: number;
+          seed_budget_vnd?: number;
+          weekly_cap_vnd?: number;
           emergency_pause_cash_prizes?: boolean;
           wheel_spin_cost?: number;
           wheel_max_daily_spins?: number;
@@ -1788,6 +1803,9 @@ export interface Database {
         Update: {
           id?: number;
           monthly_budget_vnd?: number;
+          revenue_share_percent?: number;
+          seed_budget_vnd?: number;
+          weekly_cap_vnd?: number;
           emergency_pause_cash_prizes?: boolean;
           wheel_spin_cost?: number;
           wheel_max_daily_spins?: number;

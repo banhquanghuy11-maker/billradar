@@ -13,6 +13,9 @@ import {
 
 export interface RewardEconomySettingsDTO {
   monthly_budget_vnd: number;
+  revenue_share_percent: number;
+  seed_budget_vnd: number;
+  weekly_cap_vnd: number;
   emergency_pause_cash_prizes: boolean;
   wheel_spin_cost: number;
   wheel_max_daily_spins: number;
@@ -25,7 +28,10 @@ export interface RewardEconomySettingsDTO {
 }
 
 export const DEFAULT_REWARD_ECONOMY_SETTINGS: RewardEconomySettingsDTO = {
-  monthly_budget_vnd: 200_000,
+  monthly_budget_vnd: 50_000,
+  revenue_share_percent: 50,
+  seed_budget_vnd: 0,
+  weekly_cap_vnd: 20_000,
   emergency_pause_cash_prizes: false,
   wheel_spin_cost: WHEEL_SPIN_COST,
   wheel_max_daily_spins: WHEEL_MAX_DAILY_SPINS,
@@ -36,18 +42,44 @@ export const DEFAULT_REWARD_ECONOMY_SETTINGS: RewardEconomySettingsDTO = {
   weekly_share_points: WEEKLY_SHARE_REWARD_POINTS,
 };
 
-export interface BudgetCircuitBreakerParams {
+export const REWARD_MONTHLY_HARD_CAP_VND = 50_000;
+
+export function computeEffectiveMonthlyBudgetVnd(params: {
   monthlyBudgetVnd: number;
+  proRevenueMonthVnd: number;
+  revenueSharePercent: number;
+  seedBudgetVnd: number;
+}): number {
+  const monthlyBudgetVnd = Math.min(
+    REWARD_MONTHLY_HARD_CAP_VND,
+    Math.max(0, Math.floor(Number(params.monthlyBudgetVnd) || 0))
+  );
+  const revenueVnd = Math.max(0, Math.floor(Number(params.proRevenueMonthVnd) || 0));
+  const revenueSharePercent = Math.min(
+    100,
+    Math.max(0, Number(params.revenueSharePercent) || 0)
+  );
+  const seedBudgetVnd = Math.max(0, Math.floor(Number(params.seedBudgetVnd) || 0));
+  const earnedBudgetVnd =
+    seedBudgetVnd + Math.floor((revenueVnd * revenueSharePercent) / 100);
+
+  return Math.min(monthlyBudgetVnd, earnedBudgetVnd);
+}
+
+export interface BudgetCircuitBreakerParams {
+  effectiveMonthlyBudgetVnd: number;
   spentVnd: number;
   pendingVnd: number;
+  weeklyCapVnd: number;
+  weeklySpentVnd: number;
+  weeklyPendingVnd: number;
   emergencyPauseCashPrizes: boolean;
 }
 
 /**
  * Cầu dao khóa trần Quỹ thưởng tuyệt đối (chạy 100% server-side trước khi bốc thăm):
  * - Nếu `emergencyPauseCashPrizes === true` -> loại toàn bộ quà tiền mặt / thẻ cào.
- * - Với từng ô quà thật (`cash_bank` / `phone_card`): nếu `(spentVnd + pendingVnd + prize.reward_value) > monthlyBudgetVnd`
- *   -> loại ngay ô đó để chuyển 100% xác suất sang quà 0đ, tuyệt đối không bao giờ vượt trần tháng.
+ * - Với từng ô quà thật (`cash_bank` / `phone_card`): chỉ giữ ô khi còn đủ quỹ tháng và hạn mức tuần.
  */
 export function applyRewardBudgetCircuitBreaker<
   T extends Pick<WheelPrizeDTO, "reward_type" | "reward_value">,
@@ -58,11 +90,23 @@ export function applyRewardBudgetCircuitBreaker<
   allowedPrizes: T[];
   blockedCashCount: number;
   remainingBudgetVnd: number;
+  monthlyUsedVnd: number;
+  weeklyUsedVnd: number;
 } {
-  const budget = Math.max(0, Math.round(Number(params.monthlyBudgetVnd) || 0));
+  const budget = Math.min(
+    REWARD_MONTHLY_HARD_CAP_VND,
+    Math.max(0, Math.floor(Number(params.effectiveMonthlyBudgetVnd) || 0))
+  );
   const spent = Math.max(0, Math.round(Number(params.spentVnd) || 0));
   const pending = Math.max(0, Math.round(Number(params.pendingVnd) || 0));
   const committed = spent + pending;
+  const weeklySpent = Math.max(0, Math.round(Number(params.weeklySpentVnd) || 0));
+  const weeklyPending = Math.max(
+    0,
+    Math.round(Number(params.weeklyPendingVnd) || 0)
+  );
+  const weeklyUsedVnd = weeklySpent + weeklyPending;
+  const weeklyCapVnd = Math.max(0, Math.floor(Number(params.weeklyCapVnd) || 0));
   const remainingBudgetVnd = Math.max(0, budget - committed);
 
   let blockedCashCount = 0;
@@ -75,7 +119,10 @@ export function applyRewardBudgetCircuitBreaker<
       return false;
     }
     const prizeValue = Math.max(0, Math.round(Number(prize.reward_value) || 0));
-    if (committed + prizeValue > budget) {
+    if (
+      committed + prizeValue > budget ||
+      (weeklyCapVnd > 0 && weeklyUsedVnd + prizeValue > weeklyCapVnd)
+    ) {
       blockedCashCount += 1;
       return false;
     }
@@ -86,6 +133,8 @@ export function applyRewardBudgetCircuitBreaker<
     allowedPrizes,
     blockedCashCount,
     remainingBudgetVnd,
+    monthlyUsedVnd: committed,
+    weeklyUsedVnd,
   };
 }
 

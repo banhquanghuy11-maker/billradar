@@ -35,6 +35,124 @@ export interface WheelPrizeDTO {
   is_active: boolean;
 }
 
+export const FALLBACK_WHEEL_PRIZES: WheelPrizeDTO[] = [
+  {
+    id: "fallback-points-20",
+    code: "fallback_points_20",
+    name: "+20 Điểm",
+    short_label: "+20 Điểm",
+    emoji: "🪙",
+    color: "#2DD4BF",
+    reward_type: "points",
+    reward_value: 20,
+    weight: 1,
+    monthly_limit: null,
+    remaining_stock: null,
+    stock_month: null,
+    min_active_days: 0,
+    sort_order: 1,
+    is_active: true,
+  },
+  {
+    id: "fallback-shield-1",
+    code: "fallback_shield_1",
+    name: "Khiên giữ chuỗi",
+    short_label: "+1 Khiên",
+    emoji: "🛡️",
+    color: "#FDE68A",
+    reward_type: "shield",
+    reward_value: 1,
+    weight: 1,
+    monthly_limit: null,
+    remaining_stock: null,
+    stock_month: null,
+    min_active_days: 0,
+    sort_order: 2,
+    is_active: true,
+  },
+  {
+    id: "fallback-pro-1d",
+    code: "fallback_pro_1d",
+    name: "Pro 1 ngày",
+    short_label: "Pro 1 ngày",
+    emoji: "👑",
+    color: "#FDBA74",
+    reward_type: "pro_days",
+    reward_value: 1,
+    weight: 1,
+    monthly_limit: null,
+    remaining_stock: null,
+    stock_month: null,
+    min_active_days: 0,
+    sort_order: 3,
+    is_active: true,
+  },
+  {
+    id: "fallback-pro-3d",
+    code: "fallback_pro_3d",
+    name: "Pro 3 ngày",
+    short_label: "Pro 3 ngày",
+    emoji: "✨",
+    color: "#93C5FD",
+    reward_type: "pro_days",
+    reward_value: 3,
+    weight: 1,
+    monthly_limit: null,
+    remaining_stock: null,
+    stock_month: null,
+    min_active_days: 0,
+    sort_order: 4,
+    is_active: true,
+  },
+  {
+    id: "fallback-card-10k",
+    code: "fallback_card_10k",
+    name: "Card 10k",
+    short_label: "Card 10k",
+    emoji: "📱",
+    color: "#C4B5FD",
+    reward_type: "phone_card",
+    reward_value: 10_000,
+    weight: 1,
+    monthly_limit: null,
+    remaining_stock: null,
+    stock_month: null,
+    min_active_days: 0,
+    sort_order: 5,
+    is_active: true,
+  },
+  {
+    id: "fallback-coffee-20k",
+    code: "fallback_coffee_20k",
+    name: "Cà phê 20k",
+    short_label: "Cà phê 20k",
+    emoji: "☕",
+    color: "#FB7185",
+    reward_type: "cash_bank",
+    reward_value: 20_000,
+    weight: 1,
+    monthly_limit: null,
+    remaining_stock: null,
+    stock_month: null,
+    min_active_days: 0,
+    sort_order: 6,
+    is_active: true,
+  },
+];
+
+export function getWheelDisplayPrizes(prizes: WheelPrizeDTO[]): WheelPrizeDTO[] {
+  const displayPrizes = [...prizes];
+  const usedCodes = new Set(prizes.map((prize) => prize.code));
+  for (const fallbackPrize of FALLBACK_WHEEL_PRIZES) {
+    if (displayPrizes.length >= 6) break;
+    if (!usedCodes.has(fallbackPrize.code)) {
+      displayPrizes.push(fallbackPrize);
+      usedCodes.add(fallbackPrize.code);
+    }
+  }
+  return displayPrizes.length >= 6 ? displayPrizes : FALLBACK_WHEEL_PRIZES;
+}
+
 export interface UnclaimedWinSpinDTO {
   id: string;
   prize_code: string;

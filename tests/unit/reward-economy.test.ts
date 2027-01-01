@@ -6,6 +6,7 @@ import {
 } from "@/src/lib/lucky-wheel";
 import {
   applyRewardBudgetCircuitBreaker,
+  computeEffectiveMonthlyBudgetVnd,
   computeMonthlyBudgetUsage,
 } from "@/src/lib/reward-economy";
 
@@ -76,53 +77,117 @@ const SAMPLE_WHEEL: WheelPrizeDTO[] = [
   }),
 ];
 
-describe("applyRewardBudgetCircuitBreaker (Cầu dao khóa trần Quỹ thưởng)", () => {
-  it("cắt sạch 100% quà tiền thật khi bật Cầu dao khẩn cấp (kể cả khi còn ngân sách)", () => {
-    const res = applyRewardBudgetCircuitBreaker(SAMPLE_WHEEL, {
-      monthlyBudgetVnd: 5_000_000,
-      spentVnd: 0,
-      pendingVnd: 0,
-      emergencyPauseCashPrizes: true,
-    });
+const BASE_BUDGET = {
+  monthlyBudgetVnd: 50_000,
+  revenueSharePercent: 50,
+  seedBudgetVnd: 0,
+  proRevenueMonthVnd: 0,
+  spentVnd: 0,
+  pendingVnd: 0,
+  weeklyCapVnd: 20_000,
+  weeklySpentVnd: 0,
+  weeklyPendingVnd: 0,
+  emergencyPauseCashPrizes: false,
+};
 
+function applyBudget(
+  overrides: Partial<typeof BASE_BUDGET> = {}
+) {
+  const params = { ...BASE_BUDGET, ...overrides };
+  const effectiveMonthlyBudgetVnd = computeEffectiveMonthlyBudgetVnd({
+    monthlyBudgetVnd: params.monthlyBudgetVnd,
+    proRevenueMonthVnd: params.proRevenueMonthVnd,
+    revenueSharePercent: params.revenueSharePercent,
+    seedBudgetVnd: params.seedBudgetVnd,
+  });
+  return {
+    effectiveMonthlyBudgetVnd,
+    ...applyRewardBudgetCircuitBreaker(SAMPLE_WHEEL, {
+      effectiveMonthlyBudgetVnd,
+      spentVnd: params.spentVnd,
+      pendingVnd: params.pendingVnd,
+      weeklyCapVnd: params.weeklyCapVnd,
+      weeklySpentVnd: params.weeklySpentVnd,
+      weeklyPendingVnd: params.weeklyPendingVnd,
+      emergencyPauseCashPrizes: params.emergencyPauseCashPrizes,
+    }),
+  };
+}
+
+describe("applyRewardBudgetCircuitBreaker (Khóa lỗ quỹ thưởng)", () => {
+  it("không mở quà thật khi chưa có doanh thu Pro và không có quỹ mồi", () => {
+    const res = applyBudget();
+
+    expect(res.effectiveMonthlyBudgetVnd).toBe(0);
     expect(res.blockedCashCount).toBe(2);
-    expect(res.allowedPrizes).toHaveLength(3);
     expect(res.allowedPrizes.every((p) => !isRealPrizeType(p.reward_type))).toBe(
       true
     );
   });
 
-  it("chỉ chặn ô quà vượt phần ngân sách còn lại (tính cả Đã chi + Đang chờ duyệt)", () => {
-    // Trần 100k, đã chi 70k, đang chờ duyệt 15k => còn đúng 15k
-    // Cà phê 20k bị chặn (70+15+20 = 105k > 100k), thẻ cào 10k vẫn hợp lệ (70+15+10 = 95k <= 100k)
-    const res = applyRewardBudgetCircuitBreaker(SAMPLE_WHEEL, {
-      monthlyBudgetVnd: 100_000,
-      spentVnd: 70_000,
-      pendingVnd: 15_000,
-      emergencyPauseCashPrizes: false,
+  it("chỉ cho quay Card 10k khi doanh thu 20k trích 50%, khóa Cà phê 20k", () => {
+    const res = applyBudget({ proRevenueMonthVnd: 20_000 });
+
+    expect(res.effectiveMonthlyBudgetVnd).toBe(10_000);
+    expect(res.allowedPrizes.some((p) => p.code === "card_10k")).toBe(true);
+    expect(res.allowedPrizes.some((p) => p.code === "coffee_20k")).toBe(false);
+  });
+
+  it("không vượt trần cứng 50k dù doanh thu Pro đạt 200k", () => {
+    const res = applyBudget({ proRevenueMonthVnd: 200_000 });
+
+    expect(res.effectiveMonthlyBudgetVnd).toBe(50_000);
+  });
+
+  it("khóa toàn bộ quà thật khi đã chạm trần tuần dù quỹ tháng còn", () => {
+    const res = applyBudget({
+      proRevenueMonthVnd: 200_000,
+      weeklySpentVnd: 20_000,
     });
 
-    expect(res.remainingBudgetVnd).toBe(15_000);
+    expect(res.effectiveMonthlyBudgetVnd).toBe(50_000);
+    expect(res.allowedPrizes.every((p) => !isRealPrizeType(p.reward_type))).toBe(
+      true
+    );
+    expect(res.weeklyUsedVnd).toBe(20_000);
+  });
+
+  it("cắt quà thật khi bật Khóa khẩn cấp", () => {
+    const res = applyBudget({
+      proRevenueMonthVnd: 200_000,
+      emergencyPauseCashPrizes: true,
+    });
+
+    expect(res.blockedCashCount).toBe(2);
+    expect(res.allowedPrizes).toHaveLength(3);
+  });
+
+  it("không vượt phần ngân sách tháng còn lại sau chi và khoản đang chờ", () => {
+    const res = applyBudget({
+      proRevenueMonthVnd: 100_000,
+      spentVnd: 35_000,
+      pendingVnd: 5_000,
+    });
+
+    expect(res.effectiveMonthlyBudgetVnd).toBe(50_000);
+    expect(res.remainingBudgetVnd).toBe(10_000);
     expect(res.blockedCashCount).toBe(1);
     expect(res.allowedPrizes.some((p) => p.code === "coffee_20k")).toBe(false);
     expect(res.allowedPrizes.some((p) => p.code === "card_10k")).toBe(true);
   });
 
-  it("chuyển 100% xác suất sang quà 0đ khi quỹ gần cạn — quay 100 lần không bao giờ trúng quà tiền", () => {
-    // Trần 100k, đã chi 80k, đang chờ 15k => còn 5k < mọi ô quà thật (10k, 20k)
-    const res = applyRewardBudgetCircuitBreaker(SAMPLE_WHEEL, {
-      monthlyBudgetVnd: 100_000,
-      spentVnd: 80_000,
-      pendingVnd: 15_000,
-      emergencyPauseCashPrizes: false,
+  it("chuyển xác suất sang quà 0đ khi mọi ô thật bị khóa", () => {
+    const res = applyBudget({
+      proRevenueMonthVnd: 200_000,
+      weeklySpentVnd: 20_000,
     });
 
-    expect(res.blockedCashCount).toBe(2);
-    expect(res.remainingBudgetVnd).toBe(5_000);
-
     for (let i = 0; i < 100; i += 1) {
-      const r = i / 100;
-      const picked = pickWeightedWheelPrize(res.allowedPrizes, 30, () => r);
+      const picked = pickWeightedWheelPrize(
+        res.allowedPrizes,
+        30,
+        () => i / 100
+      );
       expect(picked).not.toBeNull();
       expect(isRealPrizeType(picked!.reward_type)).toBe(false);
     }

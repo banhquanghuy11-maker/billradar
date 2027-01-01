@@ -7,7 +7,6 @@ import {
   Loader2,
   Save,
   SlidersHorizontal,
-  TrendingUp,
 } from "lucide-react";
 import { cn } from "cn";
 import { formatVND } from "@/src/lib/billing-date";
@@ -32,10 +31,16 @@ import type { AdminUserRow } from "./admin-types";
 interface MonthlyStatsDTO {
   monthKey: string;
   monthlyBudgetVnd: number;
+  effectiveMonthlyBudgetVnd: number;
   spentVnd: number;
   pendingVnd: number;
+  monthlyUsedVnd: number;
   remainingBudgetVnd: number;
-  proRevenueThisMonthVnd: number;
+  weeklySpentVnd: number;
+  weeklyPendingVnd: number;
+  weeklyUsedVnd: number;
+  weeklyCapVnd: number;
+  proRevenueMonthVnd: number;
   netBalanceVnd: number;
 }
 
@@ -127,10 +132,14 @@ export function RewardBudgetPanel({ users, onNotice }: RewardBudgetPanelProps) {
   }
 
   const usage = computeMonthlyBudgetUsage({
-    monthlyBudgetVnd: settings.monthly_budget_vnd,
+    monthlyBudgetVnd: stats.effectiveMonthlyBudgetVnd,
     spentVnd: stats.spentVnd,
     pendingVnd: stats.pendingVnd,
   });
+  const weeklyUsedPercent =
+    stats.weeklyCapVnd > 0
+      ? Math.min(100, Math.round((stats.weeklyUsedVnd / stats.weeklyCapVnd) * 100))
+      : 0;
 
   const barColor =
     usage.tone === "danger"
@@ -162,7 +171,7 @@ export function RewardBudgetPanel({ users, onNotice }: RewardBudgetPanelProps) {
                   Quỹ Thưởng tháng {stats.monthKey}
                 </h2>
                 <p className="text-[11px] font-bold text-muted-foreground">
-                  Tự ngắt quà tiền mặt / card ngay khi chạm trần
+                  Quà thật chỉ mở theo doanh thu Pro đã có
                 </p>
               </div>
             </div>
@@ -181,30 +190,67 @@ export function RewardBudgetPanel({ users, onNotice }: RewardBudgetPanelProps) {
             </span>
           </div>
 
-          {/* 4 ô số liệu Quỹ Thưởng */}
+          {/* 4 chỉ số khóa lỗ */}
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <div className="rounded-2xl border bg-muted/30 p-2.5">
-              <p className="text-[10px] font-bold text-muted-foreground">Trần tháng</p>
+            <div className="rounded-2xl border-2 border-emerald-200/80 bg-emerald-50/50 p-2.5 dark:border-emerald-900/60 dark:bg-emerald-950/25">
+              <p className="text-[10px] font-bold text-muted-foreground">
+                Doanh thu Pro tháng này
+              </p>
               <p className="text-sm font-black tabular-nums text-foreground">
-                {formatVND(settings.monthly_budget_vnd)}
+                {formatVND(stats.proRevenueMonthVnd)}
               </p>
             </div>
             <div className="rounded-2xl border bg-muted/30 p-2.5">
-              <p className="text-[10px] font-bold text-muted-foreground">Đã chi</p>
-              <p className="text-sm font-black tabular-nums text-rose-600 dark:text-rose-400">
-                {formatVND(stats.spentVnd)}
+              <p className="text-[10px] font-bold text-muted-foreground">
+                Quỹ thưởng tự mở
+              </p>
+              <p className="text-sm font-black tabular-nums text-foreground">
+                {formatVND(stats.effectiveMonthlyBudgetVnd)}
+              </p>
+              <p className="text-[9px] font-bold text-muted-foreground">
+                Trần {formatVND(settings.monthly_budget_vnd)}
               </p>
             </div>
             <div className="rounded-2xl border bg-muted/30 p-2.5">
-              <p className="text-[10px] font-bold text-muted-foreground">Đang chờ duyệt</p>
-              <p className="text-sm font-black tabular-nums text-amber-600 dark:text-amber-400">
+              <p className="text-[10px] font-bold text-muted-foreground">
+                Đã cam kết phát
+              </p>
+              <p className="text-sm font-black tabular-nums text-foreground">
+                {formatVND(stats.monthlyUsedVnd)}
+              </p>
+              <p className="text-[9px] font-bold text-muted-foreground">
+                Trả {formatVND(stats.spentVnd)} · Chờ{" "}
                 {formatVND(stats.pendingVnd)}
               </p>
+              <p className="text-[9px] font-bold text-muted-foreground">
+                Tuần: {formatVND(stats.weeklyUsedVnd)} /{" "}
+                {stats.weeklyCapVnd === 0
+                  ? "không giới hạn"
+                  : formatVND(stats.weeklyCapVnd)}
+              </p>
+              {stats.weeklyCapVnd > 0 && (
+                <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-muted">
+                  <div
+                    className="h-full rounded-full bg-amber-400"
+                    style={{ width: `${weeklyUsedPercent}%` }}
+                  />
+                </div>
+              )}
             </div>
             <div className="rounded-2xl border bg-muted/30 p-2.5">
-              <p className="text-[10px] font-bold text-muted-foreground">Còn lại</p>
-              <p className="text-sm font-black tabular-nums text-emerald-600 dark:text-emerald-400">
-                {formatVND(usage.remainingVnd)}
+              <p className="text-[10px] font-bold text-muted-foreground">
+                Lãi ròng giữ lại
+              </p>
+              <p
+                className={cn(
+                  "text-sm font-black tabular-nums",
+                  stats.netBalanceVnd >= 0
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : "text-rose-600 dark:text-rose-400"
+                )}
+              >
+                {stats.netBalanceVnd >= 0 ? "+" : ""}
+                {formatVND(stats.netBalanceVnd)}
               </p>
             </div>
           </div>
@@ -216,13 +262,12 @@ export function RewardBudgetPanel({ users, onNotice }: RewardBudgetPanelProps) {
             />
           </div>
 
-          {/* Chỉnh trần tháng + Công tắc Khóa khẩn cấp */}
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            <div className="flex items-center gap-2 rounded-2xl border-2 border-border bg-card px-3 py-2">
-              <div className="flex-1 min-w-0">
-                <p className="text-[10px] font-extrabold text-muted-foreground">
-                  Chỉnh trần tháng (VNĐ)
-                </p>
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="space-y-1">
+                <Label className="text-[10px] font-extrabold text-muted-foreground">
+                  Trần chi tối đa / tháng
+                </Label>
                 <MoneyInput
                   value={String(settings.monthly_budget_vnd)}
                   onValueChange={(v) =>
@@ -230,117 +275,151 @@ export function RewardBudgetPanel({ users, onNotice }: RewardBudgetPanelProps) {
                       prev
                         ? {
                             ...prev,
-                            monthly_budget_vnd: Math.max(
-                              0,
-                              Math.round(Number(v) || 0)
+                            monthly_budget_vnd: Math.min(
+                              50_000,
+                              Math.max(0, Math.round(Number(v) || 0))
                             ),
                           }
                         : prev
                     )
                   }
-                  className="mt-0.5 h-8 border-0 p-0 text-sm font-black tabular-nums shadow-none focus-visible:ring-0"
+                  className="h-9 text-xs font-black tabular-nums"
                 />
               </div>
+              <div className="space-y-1">
+                <Label className="text-[10px] font-extrabold text-muted-foreground">
+                  Trích % từ doanh thu Pro
+                </Label>
+                <Input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={settings.revenue_share_percent}
+                  onChange={(e) => {
+                    const value = Math.min(
+                      100,
+                      Math.max(0, Math.trunc(Number(e.target.value) || 0))
+                    );
+                    setSettings((prev) =>
+                      prev
+                        ? { ...prev, revenue_share_percent: value }
+                        : prev
+                    );
+                  }}
+                  className="h-9 text-xs font-black tabular-nums"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[10px] font-extrabold text-muted-foreground">
+                  Trần rải đều / tuần
+                </Label>
+                <MoneyInput
+                  value={String(settings.weekly_cap_vnd)}
+                  onValueChange={(v) =>
+                    setSettings((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            weekly_cap_vnd: Math.min(
+                              50_000,
+                              Math.max(0, Math.round(Number(v) || 0))
+                            ),
+                          }
+                        : prev
+                    )
+                  }
+                  className="h-9 text-xs font-black tabular-nums"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[10px] font-extrabold text-muted-foreground">
+                  Quỹ mồi khởi động
+                </Label>
+                <MoneyInput
+                  value={String(settings.seed_budget_vnd)}
+                  onValueChange={(v) =>
+                    setSettings((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            seed_budget_vnd: Math.min(
+                              50_000,
+                              Math.max(0, Math.round(Number(v) || 0))
+                            ),
+                          }
+                        : prev
+                    )
+                  }
+                  className="h-9 text-xs font-black tabular-nums"
+                />
+              </div>
+            </div>
+
+            <p className="text-[10px] font-bold text-muted-foreground">
+              Để quỹ mồi 0đ là cam kết không bao giờ lỗ. Trần tuần 0đ nghĩa là
+              không giới hạn riêng theo tuần.
+            </p>
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <Button
                 type="button"
-                size="xs"
                 disabled={saving}
                 onClick={() =>
                   void savePatch({
                     settings: {
                       monthly_budget_vnd: settings.monthly_budget_vnd,
+                      revenue_share_percent: settings.revenue_share_percent,
+                      weekly_cap_vnd: settings.weekly_cap_vnd,
+                      seed_budget_vnd: settings.seed_budget_vnd,
                     },
                   })
                 }
+                className="font-black"
               >
-                Lưu
+                {saving ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <Save className="size-4" />
+                )}
+                Lưu giới hạn quỹ
               </Button>
-            </div>
 
-            <div
-              className={cn(
-                "flex items-center justify-between gap-2.5 rounded-2xl border-2 px-3 py-2",
-                settings.emergency_pause_cash_prizes
-                  ? "border-rose-400 bg-[#FFE4EC] dark:border-rose-700 dark:bg-rose-950/55"
-                  : "border-border bg-card"
-              )}
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <AlertTriangle className="size-4 shrink-0 text-rose-500" />
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-black text-foreground">
-                    🛑 Khóa khẩn cấp quà tiền/card
-                  </p>
-                  <p className="truncate text-[10px] font-bold text-muted-foreground">
-                    {settings.emergency_pause_cash_prizes
-                      ? "Đang khóa — 100% rơi vào quà 0đ"
-                      : "Đang mở theo trần ngân sách"}
-                  </p>
-                </div>
-              </div>
-              <Switch
-                checked={settings.emergency_pause_cash_prizes}
-                disabled={saving}
-                onCheckedChange={(checked) => {
-                  setSettings((prev) =>
-                    prev
-                      ? { ...prev, emergency_pause_cash_prizes: checked }
-                      : prev
-                  );
-                  void savePatch({
-                    settings: { emergency_pause_cash_prizes: checked },
-                  });
-                }}
-              />
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* KHỐI 2: ĐỐI CHIẾU KINH DOANH THÁNG NÀY */}
-      <Card>
-        <CardContent className="p-4 space-y-2.5">
-          <div className="flex items-center gap-2">
-            <span className="flex size-8 items-center justify-center rounded-xl bg-[#E0F2FE] text-sky-600 dark:bg-sky-950/70 dark:text-sky-300">
-              <TrendingUp className="size-4" />
-            </span>
-            <h2 className="text-sm sm:text-base font-black text-foreground">
-              Đối chiếu Kinh doanh tháng {stats.monthKey}
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2">
-            <div className="rounded-2xl border-2 border-emerald-200/80 bg-[#E8FBF3]/45 p-2.5 dark:border-emerald-900/60 dark:bg-emerald-950/25">
-              <p className="text-[10px] font-extrabold text-muted-foreground">
-                Thu gói Pro
-              </p>
-              <p className="mt-0.5 text-sm sm:text-base font-black text-emerald-600 dark:text-emerald-400 tabular-nums">
-                {formatVND(stats.proRevenueThisMonthVnd)}
-              </p>
-            </div>
-            <div className="rounded-2xl border-2 border-rose-200/80 bg-[#FFE4EC]/40 p-2.5 dark:border-rose-900/60 dark:bg-rose-950/25">
-              <p className="text-[10px] font-extrabold text-muted-foreground">
-                Chi quỹ thưởng
-              </p>
-              <p className="mt-0.5 text-sm sm:text-base font-black text-rose-600 dark:text-rose-400 tabular-nums">
-                {formatVND(stats.spentVnd)}
-              </p>
-            </div>
-            <div className="rounded-2xl border-2 border-border bg-muted/35 p-2.5">
-              <p className="text-[10px] font-extrabold text-muted-foreground">
-                Cân đối ròng
-              </p>
-              <p
+              <div
                 className={cn(
-                  "mt-0.5 text-sm sm:text-base font-black tabular-nums",
-                  stats.netBalanceVnd >= 0
-                    ? "text-emerald-600 dark:text-emerald-400"
-                    : "text-rose-600 dark:text-rose-400"
+                  "flex items-center justify-between gap-2.5 rounded-2xl border-2 px-3 py-2",
+                  settings.emergency_pause_cash_prizes
+                    ? "border-rose-400 bg-[#FFE4EC] dark:border-rose-700 dark:bg-rose-950/55"
+                    : "border-border bg-card"
                 )}
               >
-                {stats.netBalanceVnd >= 0 ? "+" : ""}
-                {formatVND(stats.netBalanceVnd)}
-              </p>
+                <div className="flex items-center gap-2 min-w-0">
+                  <AlertTriangle className="size-4 shrink-0 text-rose-500" />
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-black text-foreground">
+                      Khóa khẩn cấp quà tiền/card
+                    </p>
+                    <p className="truncate text-[10px] font-bold text-muted-foreground">
+                      {settings.emergency_pause_cash_prizes
+                        ? "Đang khóa — chỉ còn quà 0đ"
+                        : "Đang mở theo quỹ đã duyệt"}
+                    </p>
+                  </div>
+                </div>
+                <Switch
+                  checked={settings.emergency_pause_cash_prizes}
+                  disabled={saving}
+                  onCheckedChange={(checked) => {
+                    setSettings((prev) =>
+                      prev
+                        ? { ...prev, emergency_pause_cash_prizes: checked }
+                        : prev
+                    );
+                    void savePatch({
+                      settings: { emergency_pause_cash_prizes: checked },
+                    });
+                  }}
+                />
+              </div>
             </div>
           </div>
         </CardContent>

@@ -28,11 +28,12 @@ import {
   isBalanceAdjustmentCategory,
   type TransactionDTO,
 } from "@/src/lib/wallets";
-import { TingViMascot } from "@/components/brand/tingvi-mascot";
+import { ChibiAvatar } from "@/components/avatar/chibi-avatar";
 import type { RecurringItemDTO } from "@/components/items/types";
 import { useUserPrefs } from "@/components/layout/user-prefs-context";
 import { useMascot } from "@/components/mascot/mascot-context";
 import { usePrivacy } from "@/components/privacy/privacy-context";
+import { usePro } from "@/components/pro/pro-context";
 import { AnimatedNumber } from "@/components/shared/animated-number";
 
 interface HomeHeroCardProps {
@@ -72,17 +73,8 @@ export function HomeHeroCard({
   const effectiveMonthlyBudgetLimit =
     prefsBudgetLimit > 0 ? prefsBudgetLimit : monthlyBudgetLimit;
   const { hideAmounts } = usePrivacy();
-  const { openWardrobe, petMascot, isMascotExcited } = useMascot();
-
-  const [petBounce, setPetBounce] = React.useState(false);
-  const [bubbleText, setBubbleText] = React.useState<string | null>(null);
-  const bubbleTimerRef = React.useRef<number | null>(null);
-
-  React.useEffect(() => {
-    return () => {
-      if (bubbleTimerRef.current) window.clearTimeout(bubbleTimerRef.current);
-    };
-  }, []);
+  const { openWardrobe, avatarConfig, isMascotExcited } = useMascot();
+  const { isPro } = usePro();
 
   const cycleWindow = React.useMemo(
     () => getCycleWindow(cycleType, cycleStartDay),
@@ -201,20 +193,6 @@ export function HomeHeroCard({
     [isMascotExcited, todayTxCount, dailyBudgetUsedPercent, streakCount, heroMood]
   );
 
-  function handleMascotTap() {
-    setPetBounce(true);
-    window.setTimeout(() => setPetBounce(false), 380);
-    setBubbleText(emotionState.quote);
-    if (bubbleTimerRef.current) window.clearTimeout(bubbleTimerRef.current);
-    bubbleTimerRef.current = window.setTimeout(() => {
-      setBubbleText(null);
-      bubbleTimerRef.current = null;
-    }, 3000);
-    void petMascot();
-  }
-
-  const mascotVariant = emotionState.mascotVariant;
-
   const cardTone =
     heroMood === "alarm" && financialGoal === "control_spending"
       ? "border-rose-200 bg-gradient-to-br from-[#FFE4EC]/85 via-card to-[#FEF3C7]/35 dark:border-rose-900/70 dark:from-rose-950/35 dark:via-card dark:to-card"
@@ -222,38 +200,35 @@ export function HomeHeroCard({
         ? "border-amber-200 bg-gradient-to-br from-[#FEF3C7]/85 via-card to-card dark:border-amber-900/70 dark:from-amber-950/30 dark:via-card dark:to-card"
         : "border-emerald-200 bg-gradient-to-br from-[#E8FBF3]/95 via-card to-[#E0F2FE]/40 dark:border-emerald-900/70 dark:from-emerald-950/35 dark:via-card dark:to-card";
 
-  // Biểu tượng Bé Ví mini ở góc phải trên của thẻ + bong bóng thoại 1 câu tự tắt sau 3 giây
+  const avatarMood =
+    emotionState.emotion === "sleepy"
+      ? "sleepy"
+      : emotionState.emotion === "sweating"
+        ? "worried"
+        : ["excited", "sparkling", "proud"].includes(emotionState.emotion)
+          ? "radiant"
+          : "happy";
+
   const miniMascotBadge = (
     <div className="relative shrink-0">
-      {bubbleText && (
-        <div
-          role="status"
-          className="pointer-events-none absolute right-0 -top-11 z-20 w-max max-w-[215px] rounded-2xl border-2 border-emerald-200 bg-card px-2.5 py-1 text-[11px] font-extrabold text-foreground shadow-md animate-in fade-in-0 zoom-in-95 duration-150 dark:border-emerald-800"
-        >
-          {bubbleText}
-        </div>
-      )}
       <button
         type="button"
-        onClick={handleMascotTap}
-        onDoubleClick={openWardrobe}
-        aria-label="Chạm xoa đầu Bé Ví"
-        title="Chạm xoa đầu Bé Ví"
-        className={cn(
-          "flex size-12 shrink-0 items-center justify-center rounded-2xl border-2 border-white/80 bg-card/90 shadow-xs transition-transform active:scale-90 cursor-pointer dark:border-border",
-          petBounce && "scale-110 -rotate-6"
-        )}
+        onClick={openWardrobe}
+        aria-label="Mở Phòng thay đồ"
+        title="Mở Phòng thay đồ"
+        className="flex size-12 shrink-0 items-center justify-center rounded-2xl border-2 border-white/80 bg-card/90 shadow-xs transition-transform active:scale-90 cursor-pointer dark:border-border"
       >
-        <TingViMascot
-          variant={mascotVariant}
-          emotion={emotionState.emotion}
+        <ChibiAvatar
+          config={avatarConfig}
+          mood={avatarMood}
+          isPro={isPro}
           className="size-10"
         />
       </button>
     </div>
   );
 
-  // Nút khớp số dư nhỏ gọn & 1 dòng nhắc nhẹ nếu > 48h chưa ghi giao dịch
+  // Nút sửa tiền thật nhỏ gọn & 1 dòng nhắc nhẹ nếu > 48h chưa ghi giao dịch
   const reconcileFooter = onOpenReconcile ? (
     <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-black/6 pt-2.5 dark:border-white/10">
       {showStaleReconcileHint ? (
@@ -262,11 +237,11 @@ export function HomeHeroCard({
           onClick={onOpenReconcile}
           className="min-w-0 flex-1 truncate text-left text-[11px] font-extrabold text-amber-800 hover:underline dark:text-amber-300 cursor-pointer"
         >
-          Lâu rồi chưa ghi · Khớp nhanh số dư trong 3 giây?
+          Lâu rồi chưa ghi · Sửa tiền thật trong 3 giây?
         </button>
       ) : (
         <span className="truncate text-[11px] font-bold text-muted-foreground tabular-nums">
-          Tổng ví: {hideAmounts ? "••••••" : formatShortCompactVnd(totalWalletBalance)}
+          Tiền đang có: {hideAmounts ? "••••••" : formatShortCompactVnd(totalWalletBalance)}
         </span>
       )}
       <button
@@ -275,7 +250,7 @@ export function HomeHeroCard({
         className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-border bg-card/90 px-2.5 text-[11px] font-extrabold text-foreground transition-colors hover:border-emerald-300 active:scale-95 cursor-pointer"
       >
         <Scale className="size-3 text-emerald-600 dark:text-emerald-400" />
-        <span>Khớp số dư</span>
+        <span>Sửa tiền thật</span>
       </button>
     </div>
   ) : null;
@@ -362,7 +337,7 @@ export function HomeHeroCard({
           </div>
           <div>
             <span className="font-bold text-muted-foreground">
-              Hóa đơn &amp; Trả góp sắp tới:{" "}
+              Tiền sắp phải đóng:{" "}
             </span>
             <strong className="font-black text-foreground tabular-nums">
               {hideAmounts

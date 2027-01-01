@@ -155,7 +155,7 @@ export function GroupMembersTab({
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.detail) {
-        setGuestError(json.error || "Chưa thêm được thành viên ảo.");
+        setGuestError(json.error || "Chưa thêm được tên bạn.");
         return;
       }
       setGuestName("");
@@ -201,7 +201,7 @@ export function GroupMembersTab({
               onGroupUpdated(nextDetail.group, `Đã xóa ${name} khỏi nhóm.`);
             }
           } else {
-            setGuestError(forceJson.error || "Chưa xóa được thành viên ảo.");
+            setGuestError(forceJson.error || "Chưa xóa được tên bạn.");
           }
         } else if (!json.canForceDelete) {
           setGuestError(
@@ -212,7 +212,7 @@ export function GroupMembersTab({
       }
 
       if (!res.ok || !json.detail) {
-        setGuestError(json.error || "Chưa xóa được thành viên ảo.");
+        setGuestError(json.error || "Chưa xóa được tên bạn.");
         return;
       }
       const nextDetail = json.detail as GroupDetailPayload;
@@ -332,12 +332,12 @@ export function GroupMembersTab({
         </div>
       </div>
 
-      {/* Thêm nhanh Thành viên ảo (bạn bè không cần tải app hay đăng ký) */}
+      {/* Thêm nhanh tên bạn bè không cần tài khoản */}
       <div className="rounded-2xl border-2 border-border bg-muted/25 p-3 space-y-2">
         <div className="flex items-center gap-1.5">
           <UserPlus className="size-3.5 text-emerald-600 dark:text-emerald-400" />
           <p className="text-xs font-black text-foreground">
-            Thêm bạn chia bill (không cần đăng ký)
+            Thêm tên bạn (không cần nick)
           </p>
         </div>
         <form onSubmit={(e) => void handleAddGuest(e)} className="flex gap-2">

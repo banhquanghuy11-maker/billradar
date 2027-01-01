@@ -110,7 +110,7 @@ export function PayInstallmentDialog({
             {([
               ["single", "Đóng 1 kỳ"],
               ["multi", "Đóng gộp"],
-              ["settle_all", "Tất toán"],
+              ["settle_all", "Trả hết 1 lần"],
             ] as const).map(([value, label]) => (
               <button
                 key={value}

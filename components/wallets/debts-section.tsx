@@ -361,7 +361,7 @@ export function DebtsSection({
       window.dispatchEvent(new CustomEvent("tingvi:data-updated"));
       showToast(
         json.debt?.is_settled
-          ? `Đã tất toán khoản với ${settlingDebt.person_name}!`
+          ? `Đã trả xong khoản với ${settlingDebt.person_name}!`
           : `Đã ghi nhận ${formatVND(amount)} cho ${settlingDebt.person_name}.`
       );
     } catch {
@@ -701,7 +701,7 @@ export function DebtsSection({
         </div>
       )}
 
-      {/* Danh sách đã tất toán (thu gọn) */}
+      {/* Danh sách đã trả xong (thu gọn) */}
       {settledDebts.length > 0 && (
         <div className="space-y-2 pt-1">
           <button

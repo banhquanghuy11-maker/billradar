@@ -415,7 +415,7 @@ export function InstallmentsSection({
               <div className="grid grid-cols-2 gap-2 pt-2">
                 {details.status === "active" && (
                   <Button type="button" onClick={() => openPay(details)}>
-                    Đóng kỳ / Tất toán
+                    Đóng kỳ / Trả hết 1 lần
                   </Button>
                 )}
                 <Button type="button" variant="outline" onClick={() => openEdit(details)}>

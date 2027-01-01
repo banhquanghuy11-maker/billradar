@@ -4,7 +4,6 @@ export type ProTourKey =
   | "full_pro"
   | "excel_export"
   | "streak_shield"
-  | "rewards_wheel_guide"
   | "payout_tracking";
 
 export type RewardShopTourAction = "open_wheel" | "open_direct" | "close";
@@ -29,8 +28,6 @@ export interface ProTourDefinition {
   mascotCrown: boolean;
   steps: ProTourStep[];
 }
-
-export const WHEEL_TOUR_MIN_POINTS = 50;
 
 export const PRO_TOUR_DEFINITIONS: Record<ProTourKey, ProTourDefinition> = {
   full_pro: {
@@ -99,14 +96,14 @@ export const PRO_TOUR_DEFINITIONS: Record<ProTourKey, ProTourDefinition> = {
         route: "/profile",
         rewardShopAction: "close",
         targetTourId: "pro-profile-streak",
-        title: "x2 Điểm Ting, Khiên Streak & Bé Ví Hoàng gia",
+        title: "x2 Điểm Ting, Khiên giữ chuỗi & Tủ đồ Chibi VIP",
         badge: "Đặc quyền VIP",
         stepsAZ: [
           "Thành viên Pro tự động nhận x2 Điểm Ting mỗi ngày và +2 Khiên đầu mỗi tháng.",
           "Khiên tự động bật lên bảo vệ chuỗi lửa nếu bạn lỡ quên ghi chi tiêu 1 ngày.",
-          "Chạm “Đổi quà Pro” → tab “Bé Ví” để mặc Vương miện & Cánh Hoàng gia mở sẵn.",
+          "Mở tab “Bé Ví” trong Đổi thưởng để thử Vương miện và trang phục VIP.",
         ],
-        tip: "Bé Ví đội Vương miện rồi, cùng nhau giữ chuỗi lửa rực rỡ mỗi ngày nhé!",
+        tip: "Thử Tủ đồ Chibi VIP và giữ chuỗi ghi chép đều tay mỗi ngày!",
       },
     ],
   },
@@ -155,74 +152,6 @@ export const PRO_TOUR_DEFINITIONS: Record<ProTourKey, ProTourDefinition> = {
     ],
   },
 
-  rewards_wheel_guide: {
-    key: "rewards_wheel_guide",
-    name: "Hướng dẫn Đổi thưởng & Vòng quay A–Z",
-    mascotCrown: false,
-    steps: [
-      {
-        id: "rewards_points_balance",
-        route: "/",
-        stayOnCurrentRoute: true,
-        rewardShopAction: "open_wheel",
-        targetTourId: "reward-points-balance",
-        title: "Kho Điểm Ting & Cách kiếm miễn phí",
-        badge: "Điểm Ting",
-        stepsAZ: [
-          "Ghi chi tiêu hằng ngày (+10 điểm), điểm danh & giữ chuỗi Streak để tích điểm không cần nạp tiền.",
-          "Mời bạn bè đăng ký nhận ngay +30 điểm và nhận thưởng thêm khi chia sẻ ứng dụng.",
-          "Số Điểm Ting hiện tại luôn hiển thị ngay góc trên để bạn đổi quà bất cứ lúc nào.",
-        ],
-        tip: "Ghi chi tiêu đều tay mỗi ngày là Điểm Ting tự đầy kho, chẳng tốn đồng nào!",
-      },
-      {
-        id: "rewards_wheel_spin",
-        route: "/",
-        stayOnCurrentRoute: true,
-        rewardShopAction: "open_wheel",
-        targetTourId: "reward-tab-wheel",
-        title: "Vòng quay may mắn — 100% có quà",
-        badge: "Vòng quay",
-        stepsAZ: [
-          "Chạm “Quay ngay (50 điểm)” — mỗi ngày tối đa 2 lượt quay, tặng thêm +15 XP cho Bé Ví.",
-          "100% trúng quà: Cà phê 20k, Thẻ cào 10k, TingVí Pro 1–3 ngày, Khiên Streak hoặc hoàn điểm.",
-          "Ghi chi tiêu đều để mở khóa đầy đủ các ô quà tiền thật trên vòng quay mỗi tháng.",
-        ],
-        tip: "Chỉ 50 điểm một lượt, biết đâu quay phát dính ngay ly Cà phê 20k hoặc gói Pro!",
-      },
-      {
-        id: "rewards_direct_redeem",
-        route: "/",
-        stayOnCurrentRoute: true,
-        rewardShopAction: "open_direct",
-        targetTourId: "reward-tab-direct",
-        title: "Đổi thưởng thẳng chắc chắn 100%",
-        badge: "Đổi thẳng",
-        stepsAZ: [
-          "Thích chắc chắn không cần hên xui? Cứ gom đủ điểm rồi vào tab “Đổi thẳng”.",
-          "Đổi trực tiếp TingVí Pro 3/7 ngày, lượt Xuất Excel hoặc Khiên bảo vệ chuỗi Streak.",
-          "Chạm nút số điểm bên phải từng gói để kích hoạt quyền lợi ngay lập tức.",
-        ],
-        tip: "Đủ 150 điểm là đổi liền Thẻ Pro 3 ngày trải nghiệm trọn bộ tính năng VIP!",
-      },
-      {
-        id: "rewards_payout_history",
-        route: "/",
-        stayOnCurrentRoute: true,
-        rewardShopAction: "open_wheel",
-        targetTourId: "reward-payout-history",
-        title: "Theo dõi & Nhận quà thật minh bạch",
-        badge: "Quà thật",
-        stepsAZ: [
-          "Trúng Cà phê 20k / Thẻ cào 10k → điền STK ngân hàng hoặc SĐT để gửi yêu cầu.",
-          "Đơn hiện trạng thái “Đang chờ phê duyệt” ngay tại khu vực này để bạn dễ theo dõi.",
-          "Admin chuyển khoản / nạp thẻ xong sẽ nổ chuông báo ngay tại app kèm xác nhận hoặc mã thẻ.",
-        ],
-        tip: "Mọi đơn nhận quà đều hiển thị rõ ràng từ lúc gửi tới lúc tiền về tay!",
-      },
-    ],
-  },
-
   payout_tracking: {
     key: "payout_tracking",
     name: "Theo dõi đơn nhận quà thật",
@@ -266,7 +195,6 @@ export const PRO_TOUR_KEYS: ProTourKey[] = [
   "full_pro",
   "excel_export",
   "streak_shield",
-  "rewards_wheel_guide",
   "payout_tracking",
 ];
 
@@ -277,23 +205,23 @@ export const PRO_WELCOME_HIGHLIGHTS: Array<{
 }> = [
   {
     emoji: "👛",
-    title: "Không giới hạn Ví, Trả góp & Sổ nợ",
-    desc: "Tách bạch mọi khoản tiền và đặt trần chi thoải mái",
+    title: "Không giới hạn Ví",
+    desc: "Bản thường tối đa 3 Ví; theo dõi khoản góp và vay nợ cùng chỗ",
   },
   {
     emoji: "📊",
-    title: "Xuất báo cáo Excel & Khung Story VIP",
-    desc: "Tải bảng chi tiêu chuẩn tiếng Việt chỉ 1 chạm",
+    title: "Xuất báo cáo & Khung Story VIP",
+    desc: "Tải bảng chi tiêu dạng CSV, mở trực tiếp bằng Excel",
   },
   {
     emoji: "📅",
-    title: "Đồng bộ Lịch điện thoại & Tạo nhiều Nhóm",
-    desc: "Tự nhắc trên iPhone/Android, lập nhóm không giới hạn",
+    title: "Đồng bộ Lịch điện thoại",
+    desc: "Nhận nhắc hạn tự động trên lịch của bạn",
   },
   {
     emoji: "👑",
-    title: "x2 Điểm Ting, +2 Khiên/tháng & Đồ Hoàng gia",
-    desc: "Tích điểm nhanh gấp đôi, mở sẵn Vương miện cho Bé Ví",
+    title: "x2 Điểm Ting, +2 Khiên/tháng & Tủ đồ Chibi VIP",
+    desc: "Mở sẵn trang phục, mũ và phụ kiện đặc biệt",
   },
 ];
 
@@ -312,27 +240,6 @@ export function buildProWelcomeStorageKey(
     ? "lifetime"
     : proExpiresAt?.trim() || "active";
   return `tingvi_pro_welcome_seen_${cleanId}_${expiryToken}`;
-}
-
-export function buildWheelTourSeenKey(userId: string): string {
-  const cleanId = userId.trim();
-  return cleanId ? `tingvi_wheel_tour_seen_${cleanId}` : "";
-}
-
-export function shouldShowWheelTourPrompt(params: {
-  userId: string;
-  tingCoins: number;
-  seenKeys: ReadonlySet<string> | readonly string[];
-}): { show: boolean; storageKey: string } {
-  const storageKey = buildWheelTourSeenKey(params.userId);
-  if (!storageKey || params.tingCoins < WHEEL_TOUR_MIN_POINTS) {
-    return { show: false, storageKey };
-  }
-  const alreadySeen = Array.isArray(params.seenKeys)
-    ? params.seenKeys.includes(storageKey)
-    : (params.seenKeys as ReadonlySet<string>).has(storageKey);
-
-  return { show: !alreadySeen, storageKey };
 }
 
 export interface ShouldShowProWelcomeParams {

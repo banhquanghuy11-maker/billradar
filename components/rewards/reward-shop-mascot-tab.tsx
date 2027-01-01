@@ -17,6 +17,7 @@ import { TingViMascot } from "@/components/brand/tingvi-mascot";
 import { useMascot } from "@/components/mascot/mascot-context";
 import { usePro } from "@/components/pro/pro-context";
 import { Button } from "@/components/ui/button";
+import { TingCoinIcon, TingPointBadge } from "./ting-coin-badge";
 
 interface RewardShopMascotTabProps {
   onCloseShop: () => void;
@@ -118,6 +119,11 @@ export function RewardShopMascotTab({
                 disabled={buying || tingCoins < tryingItem.price}
                 onClick={() => void handleBuy()}
                 className="flex-1"
+                aria-label={
+                  tingCoins >= tryingItem.price
+                    ? `Đổi bằng ${tryingItem.price} Điểm Ting`
+                    : `Thiếu ${tryingItem.price - tingCoins} Điểm Ting`
+                }
               >
                 {buying ? (
                   <Loader2 className="size-4 animate-spin" />
@@ -125,8 +131,20 @@ export function RewardShopMascotTab({
                   <Sparkles className="size-4" />
                 )}
                 {tingCoins >= tryingItem.price
-                  ? `Đổi · ${tryingItem.price} điểm`
-                  : `Thiếu ${tryingItem.price - tingCoins} điểm`}
+                  ? (
+                    <>
+                      <span>Đổi</span>
+                      <TingCoinIcon size={17} />
+                      <span>{tryingItem.price}</span>
+                    </>
+                  )
+                  : (
+                    <>
+                      <span>Thiếu</span>
+                      <TingCoinIcon size={17} />
+                      <span>{tryingItem.price - tingCoins}</span>
+                    </>
+                  )}
               </Button>
             )}
           </div>
@@ -199,14 +217,22 @@ export function RewardShopMascotTab({
               <span className="line-clamp-1 text-[11px] font-extrabold">
                 {item.name}
               </span>
-              <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-black tabular-nums">
+              <span
+                className={cn(
+                  "text-[10px] font-black tabular-nums",
+                  (owned || item.proExclusive) &&
+                    "rounded-full bg-muted px-1.5 py-0.5"
+                )}
+              >
                 {owned
                   ? isEquipped
                     ? "Đang mặc"
                     : "Đã có"
                   : item.proExclusive
                     ? "👑 Pro"
-                    : `${item.price} đ`}
+                    : (
+                      <TingPointBadge points={item.price} size="sm" />
+                    )}
               </span>
             </button>
           );

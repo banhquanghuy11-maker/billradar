@@ -5,6 +5,13 @@ import {
   checkUserAndIpRateLimit,
   RATE_LIMIT_MESSAGE_VI,
 } from "@/lib/security/rate-limit";
+import {
+  CHIBI_UNLOCKABLE_ITEMS,
+  getLockedAvatarItem,
+  parseChibiAvatarConfig,
+} from "@/src/lib/chibi-avatar-config";
+import { isUserPro } from "@/src/lib/subscription";
+import type { Json } from "@/types/database";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,6 +26,155 @@ const ALLOWED_MIME_EXT: Record<string, string> = {
 
 const AVATAR_UPLOAD_LIMIT = 8;
 const AVATAR_UPLOAD_WINDOW_MS = 10 * 60 * 1000; // 10 phút
+const AVATAR_CONFIG_LIMIT = 30;
+const AVATAR_CONFIG_WINDOW_MS = 60 * 1000;
+
+async function handleConfigAction(
+  request: Request,
+  userId: string,
+  email?: string | null
+) {
+  let body: Record<string, unknown>;
+  try {
+    const parsedBody: unknown = await request.json();
+    if (!parsedBody || typeof parsedBody !== "object" || Array.isArray(parsedBody)) {
+      return NextResponse.json({ error: "Thông tin nhân vật không hợp lệ." }, { status: 400 });
+    }
+    body = parsedBody as Record<string, unknown>;
+  } catch {
+    return NextResponse.json({ error: "Nội dung gửi lên không hợp lệ." }, { status: 400 });
+  }
+
+  const admin = createAdminClient();
+  const { data: profile, error: profileError } = await admin
+    .from("profiles")
+    .select("avatar_config, unlocked_avatar_items, ting_coins, plan, pro_expires_at")
+    .eq("id", userId)
+    .maybeSingle();
+
+  if (profileError || !profile) {
+    console.error("[POST /api/profile/avatar] Profile read error:", profileError);
+    return NextResponse.json(
+      { error: "Không tải được hồ sơ nhân vật của bạn." },
+      { status: 500 }
+    );
+  }
+
+  const unlockedItems = Array.isArray(profile.unlocked_avatar_items)
+    ? profile.unlocked_avatar_items
+    : [];
+  const isPro = isUserPro(profile, email);
+
+  if (body.action === "save") {
+    const config = parseChibiAvatarConfig(body.avatar_config);
+    if (!config) {
+      return NextResponse.json(
+        { error: "Cấu hình nhân vật có lựa chọn chưa hợp lệ." },
+        { status: 400 }
+      );
+    }
+    const lockedItem = getLockedAvatarItem(config, unlockedItems, isPro);
+    if (lockedItem) {
+      return NextResponse.json(
+        {
+          error: `Món "${lockedItem.label}" cần được mở khóa trước khi lưu.`,
+          locked_item: lockedItem,
+        },
+        { status: 403 }
+      );
+    }
+
+    const avatarConfigJson: Json = {
+      gender: config.gender,
+      skinTone: config.skinTone,
+      hairStyle: config.hairStyle,
+      hairColor: config.hairColor,
+      outfit: config.outfit,
+      hat: config.hat,
+      accessory: config.accessory,
+      mood: config.mood,
+    };
+    const { data: savedProfile, error } = await admin
+      .from("profiles")
+      .update({
+        avatar_config: avatarConfigJson,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", userId)
+      .select("id")
+      .maybeSingle();
+
+    if (error || !savedProfile) {
+      console.error("[POST /api/profile/avatar] Config save error:", error);
+      return NextResponse.json(
+        { error: "Chưa lưu được nhân vật. Bạn thử lại nhé." },
+        { status: 500 }
+      );
+    }
+    return NextResponse.json({ ok: true, avatar_config: config });
+  }
+
+  if (body.action === "unlock") {
+    const item =
+      typeof body.item_id === "string"
+        ? CHIBI_UNLOCKABLE_ITEMS.find((candidate) => candidate.id === body.item_id)
+        : undefined;
+    if (!item) {
+      return NextResponse.json({ error: "Món đồ mở khóa không hợp lệ." }, { status: 400 });
+    }
+    if (unlockedItems.includes(item.id) || isPro) {
+      return NextResponse.json({
+        ok: true,
+        already_unlocked: true,
+        pro_free: isPro,
+        unlocked_avatar_items: unlockedItems,
+        ting_coins: Math.max(0, Number(profile.ting_coins ?? 0)),
+      });
+    }
+
+    const currentCoins = Math.max(0, Number(profile.ting_coins ?? 0));
+    if (currentCoins < item.price) {
+      return NextResponse.json(
+        { error: `Bạn cần ${item.price} Điểm Ting để mở khóa ${item.label}.` },
+        { status: 400 }
+      );
+    }
+    const nextUnlocked = [...new Set([...unlockedItems, item.id])];
+    const { data: updated, error } = await admin
+      .from("profiles")
+      .update({
+        ting_coins: currentCoins - item.price,
+        unlocked_avatar_items: nextUnlocked,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", userId)
+      .eq("ting_coins", currentCoins)
+      .select("ting_coins, unlocked_avatar_items")
+      .maybeSingle();
+
+    if (error) {
+      console.error("[POST /api/profile/avatar] Item unlock error:", error);
+      return NextResponse.json(
+        { error: "Chưa mở khóa được món này. Bạn thử lại nhé." },
+        { status: 500 }
+      );
+    }
+    if (!updated) {
+      return NextResponse.json(
+        { error: "Số Điểm Ting vừa thay đổi. Tải lại rồi thử nhé." },
+        { status: 409 }
+      );
+    }
+    return NextResponse.json({
+      ok: true,
+      unlocked_avatar_items: updated.unlocked_avatar_items ?? nextUnlocked,
+      ting_coins: Math.max(0, Number(updated.ting_coins ?? 0)),
+      item_id: item.id,
+    });
+  }
+
+  return NextResponse.json({ error: "Thao tác nhân vật không hợp lệ." }, { status: 400 });
+}
 
 export async function POST(request: Request) {
   try {
@@ -36,12 +192,17 @@ export async function POST(request: Request) {
     }
 
     // Giới hạn tần suất tải ảnh chống spam dung lượng
+    const isConfigRequest = request.headers
+      .get("content-type")
+      ?.includes("application/json");
     const rate = checkUserAndIpRateLimit({
-      namespace: "avatar_upload",
+      namespace: isConfigRequest ? "avatar_config" : "avatar_upload",
       userId: user.id,
       request,
-      limit: AVATAR_UPLOAD_LIMIT,
-      windowMs: AVATAR_UPLOAD_WINDOW_MS,
+      limit: isConfigRequest ? AVATAR_CONFIG_LIMIT : AVATAR_UPLOAD_LIMIT,
+      windowMs: isConfigRequest
+        ? AVATAR_CONFIG_WINDOW_MS
+        : AVATAR_UPLOAD_WINDOW_MS,
     });
 
     if (!rate.allowed) {
@@ -55,6 +216,10 @@ export async function POST(request: Request) {
           headers: { "Retry-After": String(rate.retryAfterSeconds) },
         }
       );
+    }
+
+    if (isConfigRequest) {
+      return await handleConfigAction(request, user.id, user.email);
     }
 
     let formData: FormData;
@@ -182,6 +347,46 @@ export async function POST(request: Request) {
             ? err.message
             : "Đã xảy ra lỗi khi tải ảnh đại diện.",
       },
+      { status: 500 }
+    );
+  }
+}
+
+export async function GET() {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+    if (authError || !user) {
+      return NextResponse.json({ error: "Vui lòng đăng nhập." }, { status: 401 });
+    }
+
+    const admin = createAdminClient();
+    const { data: profile, error } = await admin
+      .from("profiles")
+      .select("avatar_config, unlocked_avatar_items, ting_coins, plan, pro_expires_at")
+      .eq("id", user.id)
+      .maybeSingle();
+    if (error || !profile) {
+      console.error("[GET /api/profile/avatar] Profile read error:", error);
+      return NextResponse.json(
+        { error: "Không tải được nhân vật của bạn." },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({
+      avatar_config: profile.avatar_config,
+      unlocked_avatar_items: profile.unlocked_avatar_items ?? [],
+      ting_coins: Math.max(0, Number(profile.ting_coins ?? 0)),
+      is_pro: isUserPro(profile, user.email),
+    });
+  } catch (err) {
+    console.error("[GET /api/profile/avatar] Unexpected error:", err);
+    return NextResponse.json(
+      { error: "Đã xảy ra lỗi khi tải nhân vật." },
       { status: 500 }
     );
   }

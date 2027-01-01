@@ -22,9 +22,6 @@ export interface ProPlanConfig {
   isLifetime: boolean;
 }
 
-export const PRO_LAUNCH_BANNER_TEXT =
-  "🎉 Ưu đãi Ra Mắt — Giảm tới 92% cho người dùng đầu tiên";
-
 export const PRO_VIP_PLANS: Record<ProPlanType, ProPlanConfig> = {
   monthly: {
     type: "monthly",
@@ -98,45 +95,6 @@ export function getLowestProPriceShortLabel(): string {
   }
   return `${lowest.toLocaleString("vi-VN")}đ`;
 }
-
-export interface ProComparisonRow {
-  label: string;
-  freeValue: string;
-  proValue: string;
-}
-
-export const PRO_COMPARISON_ROWS: ProComparisonRow[] = [
-  {
-    label: "Ghi chi tiêu giọng nói & Hóa đơn định kỳ",
-    freeValue: "Có",
-    proValue: "Có",
-  },
-  {
-    label: "Ví tiền, khoản Trả góp & Sổ nợ",
-    freeValue: "Tối đa 3",
-    proValue: "Không giới hạn",
-  },
-  {
-    label: "Tốc độ tích Điểm Ting mỗi ngày",
-    freeValue: "1x",
-    proValue: "x2 Điểm mỗi ngày",
-  },
-  {
-    label: "Bộ Vương miện & Phụ kiện Hoàng gia",
-    freeValue: "Khóa",
-    proValue: "Mở khóa sẵn",
-  },
-  {
-    label: "Khiên giữ chuỗi lửa",
-    freeValue: "Đổi 80 Điểm Ting",
-    proValue: "Tặng 2 khiên/tháng",
-  },
-  {
-    label: "Khung ảnh khoe VIP & Xuất báo cáo Excel",
-    freeValue: "Cơ bản",
-    proValue: "Đầy đủ",
-  },
-];
 
 /**
  * Chuẩn hóa `plan_type` mới (`monthly` | `yearly` | `lifetime`)

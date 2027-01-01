@@ -129,6 +129,30 @@
   }
 }
 
+@keyframes tingvi-game-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-6px);
+  }
+  75% {
+    transform: translateX(6px);
+  }
+}
+
+@keyframes tingvi-game-float {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-38px) scale(1.05);
+  }
+}
+
 @keyframes tingvi-confetti-pop {
   0% {
     opacity: 1;

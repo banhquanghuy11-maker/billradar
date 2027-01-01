@@ -28,7 +28,8 @@ import {
 } from "@/src/lib/persona-config";
 import { getLowestProPriceShortLabel } from "@/src/lib/pro-plans";
 import { computePro3dProgress } from "@/src/lib/reward-shop";
-import { TingViMascot } from "@/components/brand/tingvi-mascot";
+import { ChibiAvatar } from "@/components/avatar/chibi-avatar";
+import { TingPointBadge } from "@/components/rewards/ting-coin-badge";
 import { WeeklyWrappedDialog } from "@/components/insights/weekly-wrapped-dialog";
 import { useUserPrefs } from "@/components/layout/user-prefs-context";
 import { useMascot } from "@/components/mascot/mascot-context";
@@ -70,7 +71,14 @@ export function ProfileView() {
   const { isPro, isAdmin } = usePro();
   const { startTour } = useProTour();
   const { userPersona, financialGoal } = useUserPrefs();
-  const { tingCoins, streakFreezes, openRewardShop, openLuckyWheel } = useMascot();
+  const {
+    tingCoins,
+    streakFreezes,
+    openRewardShop,
+    openLuckyWheel,
+    openWardrobe,
+    avatarConfig,
+  } = useMascot();
 
   const [data, setData] = React.useState<ProfilePageResponse | null>(null);
   const [loading, setLoading] = React.useState(true);
@@ -221,6 +229,26 @@ export function ProfileView() {
             Đổi
           </button>
         </div>
+
+        <div className="flex items-center gap-3 rounded-2xl border-2 border-emerald-100 bg-gradient-to-r from-emerald-50/80 to-amber-50/70 px-3 py-2 dark:border-emerald-900/60 dark:from-emerald-950/30 dark:to-amber-950/20">
+          <div className="size-[72px] shrink-0">
+            <ChibiAvatar config={avatarConfig} isPro={effectiveIsPro} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-black text-foreground">Nhân vật TingVí</p>
+            <p className="mb-1.5 text-[10px] font-semibold text-muted-foreground">
+              Chọn tóc, đồ và phụ kiện yêu thích
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              onClick={openWardrobe}
+              className="h-8 px-3 text-[11px]"
+            >
+              👕 Đổi trang phục
+            </Button>
+          </div>
+        </div>
       </section>
 
       {/* 2. KHU VỰC ĐIỂM & QUÀ GỌN SẠCH (Bé Ví · Vòng quay · Bản tin Chủ Nhật · Mời bạn) */}
@@ -230,7 +258,7 @@ export function ProfileView() {
             Điểm &amp; Quà
           </h2>
           <span className="text-[11px] font-bold text-muted-foreground tabular-nums">
-            ✨ {tingCoins} điểm · 🛡️ {streakFreezes} khiên
+            <TingPointBadge points={tingCoins} size="sm" /> · 🛡️ {streakFreezes} khiên
           </span>
         </div>
 
@@ -249,9 +277,11 @@ export function ProfileView() {
                 Điểm Ting tích lũy
               </p>
               <div className="flex items-center gap-3">
-                <span className="text-2xl sm:text-3xl font-black text-amber-700 dark:text-amber-300 tabular-nums">
-                  ✨ {tingCoins}
-                </span>
+                <TingPointBadge
+                  points={tingCoins}
+                  label="Điểm Ting"
+                  size="lg"
+                />
                 <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-black text-rose-700 tabular-nums dark:bg-rose-950/70 dark:text-rose-300">
                   <Flame className="size-3.5 text-rose-500" />
                   {gamification.currentStreak} ngày
@@ -268,20 +298,30 @@ export function ProfileView() {
               aria-label="Mở Cửa hàng Điểm Ting"
               className="flex size-13 shrink-0 items-center justify-center rounded-2xl border-2 border-white/80 bg-card/90 shadow-xs active:scale-95 cursor-pointer dark:border-border"
             >
-              <TingViMascot variant="happy" className="size-11" />
+              <ChibiAvatar
+                config={avatarConfig}
+                isPro={effectiveIsPro}
+                className="size-11"
+              />
             </button>
           </div>
 
-          {/* Thanh tiến độ tới mốc Pro 3 ngày (150 điểm) */}
+          {/* Thanh tiến độ tới mốc Pro 3 ngày */}
           <div className="space-y-1">
             <div className="flex items-center justify-between text-[11px] font-extrabold">
-              <span className="text-foreground">
-                {pro3d.canRedeem
-                  ? "Đủ điểm đổi Thẻ Pro 3 ngày miễn phí!"
-                  : `Còn ${pro3d.remaining} điểm nữa đổi Pro 3 ngày`}
+              <span className="inline-flex items-center gap-1 text-foreground">
+                {pro3d.canRedeem ? (
+                  "Đủ xu đổi Thẻ Pro 3 ngày miễn phí!"
+                ) : (
+                  <>
+                    Còn thiếu <TingPointBadge points={pro3d.remaining} size="sm" /> để đổi Pro
+                  </>
+                )}
               </span>
-              <span className="text-amber-700 dark:text-amber-300 tabular-nums">
-                {pro3d.current}/{pro3d.target}
+              <span className="inline-flex items-center gap-1">
+                <TingPointBadge points={pro3d.current} size="sm" />
+                <span className="text-muted-foreground">/</span>
+                <TingPointBadge points={pro3d.target} size="sm" />
               </span>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-black/8 dark:bg-white/10">

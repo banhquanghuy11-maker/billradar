@@ -31,6 +31,16 @@ import { getVnMonthKey } from "@/src/lib/wallets";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+function pickVirtualFallback(
+  prizes: WheelPrizeDTO[],
+  activeDays: number
+): WheelPrizeDTO | null {
+  const virtualPrizes = prizes.filter(
+    (prize) => !isRealPrizeType(prize.reward_type)
+  );
+  return pickWeightedWheelPrize(virtualPrizes, activeDays);
+}
+
 export async function POST(request: Request) {
   try {
     const supabase = await createClient();
@@ -128,9 +138,12 @@ export async function POST(request: Request) {
     const { allowedPrizes: budgetPrizes } = applyRewardBudgetCircuitBreaker(
       prizes,
       {
-        monthlyBudgetVnd: economySettings.monthly_budget_vnd,
+        effectiveMonthlyBudgetVnd: monthlyStats.effectiveMonthlyBudgetVnd,
         spentVnd: monthlyStats.spentVnd,
         pendingVnd: monthlyStats.pendingVnd,
+        weeklyCapVnd: economySettings.weekly_cap_vnd,
+        weeklySpentVnd: monthlyStats.weeklySpentVnd,
+        weeklyPendingVnd: monthlyStats.weeklyPendingVnd,
         emergencyPauseCashPrizes: economySettings.emergency_pause_cash_prizes,
       }
     );
@@ -171,6 +184,10 @@ export async function POST(request: Request) {
     );
 
     if (!chosen) {
+      chosen = pickVirtualFallback(prizes, activityStats30d.activeDays);
+    }
+
+    if (!chosen) {
       // Hoàn lại điểm nếu không có ô thưởng hợp lệ
       await admin
         .from("profiles")
@@ -202,11 +219,7 @@ export async function POST(request: Request) {
         updatedRemainingStock = Number(stockClaimed.remaining_stock ?? targetStock);
       } else {
         // Bị người khác lấy mất suất cuối cùng đồng thời -> tự động bốc lại trong nhóm quà 0đ
-        const virtualOnly = prizes.filter((p) => !isRealPrizeType(p.reward_type));
-        const fallback = pickWeightedWheelPrize(
-          virtualOnly,
-          activityStats30d.activeDays
-        );
+        const fallback = pickVirtualFallback(prizes, activityStats30d.activeDays);
         if (!fallback) {
           await admin
             .from("profiles")
@@ -260,15 +273,15 @@ export async function POST(request: Request) {
       ? detectBudgetThresholdCrossing(
           beforeCommittedVnd,
           afterCommittedVnd,
-          monthlyStats.monthlyBudgetVnd
+          monthlyStats.effectiveMonthlyBudgetVnd
         )
       : null;
     if (budgetCrossing) {
       const thresholdLabel = budgetCrossing === "limit" ? "100%" : "80%";
       const usagePercent =
-        monthlyStats.monthlyBudgetVnd > 0
+        monthlyStats.effectiveMonthlyBudgetVnd > 0
           ? Math.round(
-              (afterCommittedVnd / monthlyStats.monthlyBudgetVnd) * 100
+              (afterCommittedVnd / monthlyStats.effectiveMonthlyBudgetVnd) * 100
             )
           : 100;
       scheduleAdminEssential({
@@ -277,7 +290,7 @@ export async function POST(request: Request) {
           budgetCrossing === "limit"
             ? "🚨 Quỹ thưởng vừa chạm trần tháng"
             : "⚠️ Quỹ thưởng vừa chạm ngưỡng 80%",
-        body: `Một lượt quay trúng quà thật đã đưa quỹ tới ${usagePercent}% (mốc ${thresholdLabel}). Đã chi: ${formatVND(monthlyStats.spentVnd)} · Đang chờ duyệt: ${formatVND(monthlyStats.pendingVnd)} · Quà mới: ${formatVND(Number(chosen.reward_value))} · Tổng cam kết: ${formatVND(afterCommittedVnd)} / ${formatVND(monthlyStats.monthlyBudgetVnd)}.`,
+        body: `Một lượt quay trúng quà thật đã đưa quỹ tới ${usagePercent}% (mốc ${thresholdLabel}). Đã chi: ${formatVND(monthlyStats.spentVnd)} · Đang chờ duyệt: ${formatVND(monthlyStats.pendingVnd)} · Quà mới: ${formatVND(Number(chosen.reward_value))} · Tổng cam kết: ${formatVND(afterCommittedVnd)} / ${formatVND(monthlyStats.effectiveMonthlyBudgetVnd)}.`,
         adminPath: "/admin",
       });
     }

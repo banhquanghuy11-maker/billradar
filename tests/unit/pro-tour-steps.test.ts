@@ -1,23 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
   buildProWelcomeStorageKey,
-  buildWheelTourSeenKey,
   getProTourDefinition,
   PRO_TOUR_DEFINITIONS,
   PRO_TOUR_KEYS,
   PRO_WELCOME_HIGHLIGHTS,
   shouldShowProWelcomeModal,
-  shouldShowWheelTourPrompt,
-  WHEEL_TOUR_MIN_POINTS,
 } from "@/src/lib/pro-tour-steps";
 
 describe("pro-tour-steps (Lộ trình hướng dẫn TingVí Pro & Đổi thưởng A–Z)", () => {
-  it("định nghĩa đủ 5 kịch bản (Pro + Đổi thưởng & Vòng quay + Theo dõi đơn) với route và targetTourId hợp lệ", () => {
+  it("định nghĩa các kịch bản Pro và theo dõi đơn với route và targetTourId hợp lệ", () => {
     expect(PRO_TOUR_KEYS).toEqual([
       "full_pro",
       "excel_export",
       "streak_shield",
-      "rewards_wheel_guide",
       "payout_tracking",
     ]);
 
@@ -63,25 +59,7 @@ describe("pro-tour-steps (Lộ trình hướng dẫn TingVí Pro & Đổi thư�
     expect(PRO_WELCOME_HIGHLIGHTS.length).toBeGreaterThanOrEqual(3);
   });
 
-  it("cấu hình chuẩn 4 bước rewards_wheel_guide và 2 bước payout_tracking kèm tự động mở/chuyển tab Cửa hàng", () => {
-    const wheelGuide = PRO_TOUR_DEFINITIONS.rewards_wheel_guide;
-    expect(wheelGuide.steps).toHaveLength(4);
-    expect(wheelGuide.steps.map((s) => s.targetTourId)).toEqual([
-      "reward-points-balance",
-      "reward-tab-wheel",
-      "reward-tab-direct",
-      "reward-payout-history",
-    ]);
-    expect(wheelGuide.steps.map((s) => s.rewardShopAction)).toEqual([
-      "open_wheel",
-      "open_wheel",
-      "open_direct",
-      "open_wheel",
-    ]);
-    expect(wheelGuide.steps.every((s) => s.stayOnCurrentRoute === true)).toBe(
-      true
-    );
-
+  it("giữ nguyên luồng theo dõi đơn quà thật", () => {
     const payoutGuide = PRO_TOUR_DEFINITIONS.payout_tracking;
     expect(payoutGuide.steps).toHaveLength(2);
     expect(payoutGuide.steps[0]).toMatchObject({
@@ -95,40 +73,6 @@ describe("pro-tour-steps (Lộ trình hướng dẫn TingVí Pro & Đổi thư�
       rewardShopAction: "close",
       stayOnCurrentRoute: false,
     });
-  });
-
-  it("mời xem hướng dẫn quay thưởng đúng 1 lần khi người dùng lần đầu đạt >= 50 Điểm Ting", () => {
-    expect(WHEEL_TOUR_MIN_POINTS).toBe(50);
-    expect(buildWheelTourSeenKey("user-9")).toBe(
-      "tingvi_wheel_tour_seen_user-9"
-    );
-
-    // Chưa đủ 50 điểm -> không hiện
-    expect(
-      shouldShowWheelTourPrompt({
-        userId: "user-9",
-        tingCoins: 45,
-        seenKeys: [],
-      }).show
-    ).toBe(false);
-
-    // Đủ 50 điểm & chưa xem -> HIỆN
-    const first = shouldShowWheelTourPrompt({
-      userId: "user-9",
-      tingCoins: 50,
-      seenKeys: [],
-    });
-    expect(first.show).toBe(true);
-    expect(first.storageKey).toBe("tingvi_wheel_tour_seen_user-9");
-
-    // Sau khi đã xem / đóng -> KHÔNG hiện lại
-    expect(
-      shouldShowWheelTourPrompt({
-        userId: "user-9",
-        tingCoins: 180,
-        seenKeys: new Set([first.storageKey]),
-      }).show
-    ).toBe(false);
   });
 
   it("tạo khóa localStorage ổn định cho từng đợt Pro và cho gói Trọn đời (lifetime)", () => {

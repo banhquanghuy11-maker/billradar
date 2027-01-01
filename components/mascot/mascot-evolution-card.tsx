@@ -4,9 +4,11 @@ import * as React from "react";
 import { Sparkles, UserPlus } from "lucide-react";
 import { cn } from "cn";
 import { getMascotEvolution } from "@/src/lib/mascot-evolution";
-import { TingViMascot } from "@/components/brand/tingvi-mascot";
+import { ChibiAvatar } from "@/components/avatar/chibi-avatar";
 import { useMascot } from "@/components/mascot/mascot-context";
+import { usePro } from "@/components/pro/pro-context";
 import { Button } from "@/components/ui/button";
+import { TingPointBadge } from "@/components/rewards/ting-coin-badge";
 
 interface MascotEvolutionCardProps {
   compact?: boolean;
@@ -22,7 +24,14 @@ export function MascotEvolutionCard({
   onOpenWheel,
   onOpenReferral,
 }: MascotEvolutionCardProps) {
-  const { mascotXp, isMascotExcited, petMascot, openLuckyWheel } = useMascot();
+  const {
+    mascotXp,
+    isMascotExcited,
+    petMascot,
+    openLuckyWheel,
+    avatarConfig,
+  } = useMascot();
+  const { isPro } = usePro();
   const [bouncing, setBouncing] = React.useState(false);
 
   const evo = getMascotEvolution(mascotXp);
@@ -51,10 +60,10 @@ export function MascotEvolutionCard({
             bouncing && "scale-105 -rotate-3"
           )}
         >
-          <TingViMascot
-            variant={evo.stage === 5 ? "king" : "happy"}
-            evolutionStage={evo.stage}
-            emotion={isMascotExcited ? "excited" : null}
+          <ChibiAvatar
+            config={avatarConfig}
+            isPro={isPro || evo.stage === 5}
+            mood={isMascotExcited ? "radiant" : undefined}
             animated
             className={compact ? "size-14" : "size-18"}
           />
@@ -129,7 +138,8 @@ export function MascotEvolutionCard({
               className="w-full"
             >
               <UserPlus className="size-3.5 text-rose-500" />
-              <span>Mời bạn (+30đ)</span>
+              <span>Mời bạn</span>
+              <TingPointBadge points={30} size="sm" />
             </Button>
           ) : (
             <Button

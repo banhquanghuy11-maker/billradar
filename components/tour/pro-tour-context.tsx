@@ -5,7 +5,6 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { playCoinTing, playPiggyComplete } from "@/src/lib/chibi-sound";
 import {
   buildProWelcomeStorageKey,
-  buildWheelTourSeenKey,
   getProTourDefinition,
   PRO_TOUR_KEYS,
   type ProTourDefinition,
@@ -34,15 +33,12 @@ export interface ProTourContextValue {
   searchingTarget: boolean;
   /** True khi bước hiện tại đang chiếu sáng phần tử nằm bên trong Dialog Cửa hàng Điểm Ting */
   isDialogTourStep: boolean;
-  /** True khi user lần đầu đủ >= 50 Điểm Ting và chưa xem hướng dẫn quay thưởng */
-  showWheelTourPrompt: boolean;
   startTour: (tourKey: ProTourKey) => void;
   nextStep: () => void;
   prevStep: () => void;
   endTour: () => void;
   tryCurrentFeature: () => void;
   markCurrentProWelcomeSeen: (overrideExpiresAt?: string | null) => void;
-  markWheelTourSeen: () => void;
 }
 
 const DEFAULT_TOUR_CONTEXT: ProTourContextValue = {
@@ -54,14 +50,12 @@ const DEFAULT_TOUR_CONTEXT: ProTourContextValue = {
   targetRect: null,
   searchingTarget: false,
   isDialogTourStep: false,
-  showWheelTourPrompt: false,
   startTour: () => {},
   nextStep: () => {},
   prevStep: () => {},
   endTour: () => {},
   tryCurrentFeature: () => {},
   markCurrentProWelcomeSeen: () => {},
-  markWheelTourSeen: () => {},
 };
 
 const ProTourContext =
@@ -166,16 +160,6 @@ export function ProTourProvider({
         currentStep.rewardShopAction === "open_direct")
   );
 
-  // Tắt hoàn toàn tự động mời/bật tour để giữ giao diện tĩnh — chỉ chạy khi user chủ động bấm "? Hướng dẫn"
-  const showWheelTourPrompt = false;
-
-  const markWheelTourSeen = React.useCallback(() => {
-    const key = buildWheelTourSeenKey(userId);
-    if (key) {
-      writeSeenFlag(key);
-    }
-  }, [userId]);
-
   const markCurrentProWelcomeSeen = React.useCallback(
     (overrideExpiresAt?: string | null) => {
       const targetExpiry =
@@ -234,16 +218,13 @@ export function ProTourProvider({
       if (tourKey === "full_pro") {
         markCurrentProWelcomeSeen();
       }
-      if (tourKey === "rewards_wheel_guide") {
-        markWheelTourSeen();
-      }
       setActiveTour(tourKey);
       setCurrentStepIndex(0);
       setTargetRect(null);
       setSearchingTarget(true);
       playCoinTing();
     },
-    [markCurrentProWelcomeSeen, markWheelTourSeen]
+    [markCurrentProWelcomeSeen]
   );
 
   const endTour = React.useCallback(() => {
@@ -261,11 +242,9 @@ export function ProTourProvider({
       const finishedKey = activeTour;
       endTour();
       const finishText =
-        finishedKey === "rewards_wheel_guide"
-          ? "Bạn đã nắm gọn cách quay quà & đổi Điểm Ting rồi đó! 🎉"
-          : finishedKey === "payout_tracking"
-            ? "Yên tâm theo dõi tiến độ nhận quà ngay trên Chuông nhé! 🔔"
-            : "Tuyệt vời! Bạn đã nắm gọn các tính năng Pro rồi đó 🎉";
+        finishedKey === "payout_tracking"
+          ? "Yên tâm theo dõi tiến độ nhận quà ngay trên Chuông nhé! 🔔"
+          : "Tuyệt vời! Bạn đã nắm gọn các tính năng Pro rồi đó 🎉";
       window.dispatchEvent(
         new CustomEvent("tingvi:toast", {
           detail: { text: finishText },
@@ -499,14 +478,12 @@ export function ProTourProvider({
       targetRect,
       searchingTarget,
       isDialogTourStep,
-      showWheelTourPrompt,
       startTour,
       nextStep,
       prevStep,
       endTour,
       tryCurrentFeature,
       markCurrentProWelcomeSeen,
-      markWheelTourSeen,
     }),
     [
       activeTour,
@@ -517,14 +494,12 @@ export function ProTourProvider({
       targetRect,
       searchingTarget,
       isDialogTourStep,
-      showWheelTourPrompt,
       startTour,
       nextStep,
       prevStep,
       endTour,
       tryCurrentFeature,
       markCurrentProWelcomeSeen,
-      markWheelTourSeen,
     ]
   );
 
