@@ -2,12 +2,14 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getUserMascotState, grantCoinsToUser } from "@/lib/coins/server";
+import { grantMonthlyProFreezesIfEligible } from "@/lib/pro/monthly-freezes";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * Điểm danh lần đầu trong ngày: tặng +5 Xu TingVí (chỉ thưởng 1 lần/ngày).
+ * Điểm danh lần đầu trong ngày: tặng +5 Xu (hoặc +10 Xu x2 Pro)
+ * và kiểm tra tự động tặng +2 Khiên giữ chuỗi đầu mỗi tháng cho thành viên Pro.
  */
 export async function POST() {
   try {
@@ -22,12 +24,17 @@ export async function POST() {
     }
 
     const admin = createAdminClient();
-    const coinReward = await grantCoinsToUser(admin, user.id, "daily_checkin");
+    const [coinReward, monthlyFreezeGrant] = await Promise.all([
+      grantCoinsToUser(admin, user.id, "daily_checkin", user.email),
+      grantMonthlyProFreezesIfEligible(admin, user.id, user.email),
+    ]);
     const state = await getUserMascotState(admin, user.id, user.email);
 
     return NextResponse.json({
       ...state,
       coin_reward: coinReward,
+      just_granted_pro_freezes: monthlyFreezeGrant.justGrantedProFreezes,
+      granted_freezes_amount: monthlyFreezeGrant.grantedAmount,
     });
   } catch (err) {
     console.error("[POST /api/mascot/checkin] Error:", err);

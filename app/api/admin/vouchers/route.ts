@@ -9,6 +9,32 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+function mapVoucherRowToDto(row: {
+  id: string;
+  code: string;
+  type: string;
+  value: number;
+  max_uses: number;
+  used_count: number;
+  is_active: boolean;
+  expires_at: string | null;
+  created_at: string;
+}) {
+  return {
+    id: row.id,
+    code: row.code,
+    type: row.type,
+    value: Number(row.value ?? 0),
+    discount_type: row.type,
+    discount_value: Number(row.value ?? 0),
+    max_uses: Number(row.max_uses ?? 100),
+    used_count: Number(row.used_count ?? 0),
+    is_active: Boolean(row.is_active),
+    expires_at: row.expires_at ?? null,
+    created_at: row.created_at,
+  };
+}
+
 export async function GET() {
   const auth = await requireAdmin();
   if (!auth.ok) {
@@ -33,7 +59,9 @@ export async function GET() {
       );
     }
 
-    return NextResponse.json({ vouchers: data ?? [] });
+    return NextResponse.json({
+      vouchers: (data ?? []).map(mapVoucherRowToDto),
+    });
   } catch (err) {
     console.error("[GET /api/admin/vouchers] Error:", err);
     return NextResponse.json(
@@ -153,9 +181,9 @@ export async function POST(request: Request) {
       .from("pro_vouchers")
       .insert({
         code,
-        discount_type: discountType,
-        discount_value: discountValue,
-        max_uses: maxUses,
+        type: discountType,
+        value: discountValue,
+        max_uses: maxUses ?? 100,
         used_count: 0,
         is_active: true,
         expires_at: expiresAt,
@@ -174,7 +202,10 @@ export async function POST(request: Request) {
       );
     }
 
-    return NextResponse.json({ ok: true, voucher: created }, { status: 201 });
+    return NextResponse.json(
+      { ok: true, voucher: mapVoucherRowToDto(created) },
+      { status: 201 }
+    );
   } catch (err) {
     console.error("[POST /api/admin/vouchers] Error:", err);
     return NextResponse.json(

@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getUserMascotState } from "@/lib/coins/server";
 import { getMascotItem, isMascotItemOwned } from "@/src/lib/mascot-items";
+import { buildProLimitReachedBody } from "@/src/lib/pro-entitlements";
 import type { Database } from "@/types/database";
 
 export const runtime = "nodejs";
@@ -48,6 +49,11 @@ export async function POST(request: Request) {
         );
       }
       if (!isMascotItemOwned(item_key, state.inventory, state.is_pro)) {
+        if (def.proExclusive) {
+          return NextResponse.json(buildProLimitReachedBody("royal_outfit"), {
+            status: 403,
+          });
+        }
         return NextResponse.json(
           { error: "Bạn chưa sở hữu phụ kiện này." },
           { status: 403 }

@@ -2,7 +2,12 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getServerUserProStatus } from "@/lib/pro/server";
 import { ensureDefaultWallets, formatWalletRow } from "@/lib/wallets/server";
+import {
+  buildProLimitReachedBody,
+  canCreateLimitedResource,
+} from "@/src/lib/pro-entitlements";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -87,10 +92,25 @@ export async function POST(request: Request) {
     }
 
     const admin = createAdminClient();
-    const existing = await ensureDefaultWallets(admin, user.id);
-    if (existing.length >= 12) {
+    const [existing, proStatus] = await Promise.all([
+      ensureDefaultWallets(admin, user.id),
+      getServerUserProStatus(admin, user.id, user.email),
+    ]);
+
+    const check = canCreateLimitedResource(
+      "wallets",
+      existing.length,
+      proStatus.isPro
+    );
+    if (!check.allowed) {
+      return NextResponse.json(buildProLimitReachedBody("wallets"), {
+        status: 403,
+      });
+    }
+
+    if (existing.length >= 25) {
       return NextResponse.json(
-        { error: "Bạn đã tạo tối đa 12 ví." },
+        { error: "Bạn đã tạo tối đa 25 ví." },
         { status: 400 }
       );
     }

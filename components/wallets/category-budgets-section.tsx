@@ -3,6 +3,7 @@
 import * as React from "react";
 import {
   AlertCircle,
+  Crown,
   Loader2,
   Pencil,
   Plus,
@@ -14,11 +15,16 @@ import { formatVND } from "@/src/lib/billing-date";
 import { playCoinTing } from "@/src/lib/chibi-sound";
 import { formatShortCompactVnd } from "@/src/lib/piggy";
 import {
+  FREE_LIMITS,
+  PRO_LIMIT_REACHED_CODE,
+} from "@/src/lib/pro-entitlements";
+import {
   EXPENSE_CATEGORIES,
   getTxCategoryMeta,
 } from "@/src/lib/wallets";
 import { triggerSparkleBurst } from "@/components/brand/sparkle-burst";
 import { TingViMascot } from "@/components/brand/tingvi-mascot";
+import { usePro } from "@/components/pro/pro-context";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -28,7 +34,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { Label } from "@/components/ui/label";
 
 export interface CategoryBudgetRow {
@@ -53,6 +59,7 @@ export function CategoryBudgetsSection({
   monthSpentByCategory,
   hideNumbers = false,
 }: CategoryBudgetsSectionProps) {
+  const { isPro, openUpsell } = usePro();
   const [budgets, setBudgets] = React.useState<CategoryBudgetRow[]>([]);
   const [loading, setLoading] = React.useState(true);
 
@@ -83,7 +90,14 @@ export function CategoryBudgetsSection({
     void fetchBudgets();
   }, [fetchBudgets]);
 
+  const budgetLimitReached =
+    !isPro && budgets.length >= (FREE_LIMITS.maxCategoryBudgets ?? 3);
+
   function openAddDialog() {
+    if (budgetLimitReached) {
+      openUpsell("budgets");
+      return;
+    }
     const existingCats = new Set(budgets.map((b) => b.category));
     const firstUnused =
       EXPENSE_CATEGORIES.find((c) => !existingCats.has(c.id)) ??
@@ -124,6 +138,11 @@ export function CategoryBudgetsSection({
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
+        if (res.status === 403 && json.code === PRO_LIMIT_REACHED_CODE) {
+          setDialogOpen(false);
+          openUpsell("budgets");
+          return;
+        }
         setFormError(json.error || "Không lưu được mức trần.");
         return;
       }
@@ -165,23 +184,44 @@ export function CategoryBudgetsSection({
     <Card>
       <CardContent className="p-4 sm:p-5 space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="flex size-8 items-center justify-center rounded-2xl bg-[#FEF3C7] text-amber-600 dark:bg-amber-950/60 dark:text-amber-300">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-2xl bg-[#FEF3C7] text-amber-600 dark:bg-amber-950/60 dark:text-amber-300">
               <ShieldAlert className="size-4" />
             </span>
-            <h2 className="text-sm sm:text-base font-black tracking-tight">
-              Giới hạn chi tiêu
-            </h2>
+            <div className="min-w-0">
+              <h2 className="truncate text-sm sm:text-base font-black tracking-tight">
+                Giới hạn chi tiêu
+              </h2>
+              {!isPro && (
+                <p className="text-[10px] font-extrabold text-muted-foreground tabular-nums">
+                  Đang dùng {budgets.length}/{FREE_LIMITS.maxCategoryBudgets} hũ
+                </p>
+              )}
+            </div>
           </div>
 
           <Button
             type="button"
             size="xs"
-            variant="secondary"
+            variant={budgetLimitReached ? "default" : "secondary"}
             onClick={openAddDialog}
+            className={cn(
+              "shrink-0",
+              budgetLimitReached &&
+                "border-amber-500 border-b-emerald-700 bg-gradient-to-r from-amber-400 via-yellow-400 to-emerald-500 text-slate-950 font-black"
+            )}
           >
-            <Plus className="size-3.5" />
-            <span>Đặt mức trần</span>
+            {budgetLimitReached ? (
+              <>
+                <Crown className="size-3.5" />
+                <span>Thêm không giới hạn</span>
+              </>
+            ) : (
+              <>
+                <Plus className="size-3.5" />
+                <span>Đặt mức trần</span>
+              </>
+            )}
           </Button>
         </div>
 
@@ -360,14 +400,10 @@ export function CategoryBudgetsSection({
                 <Label htmlFor="cat-budget-limit" className="text-xs font-extrabold">
                   Số tiền tối đa mỗi tháng (VNĐ)
                 </Label>
-                <Input
+                <MoneyInput
                   id="cat-budget-limit"
-                  type="number"
-                  inputMode="numeric"
-                  min={10000}
-                  step={50000}
                   value={limitInput}
-                  onChange={(e) => setLimitInput(e.target.value)}
+                  onValueChange={setLimitInput}
                   className="text-lg font-black tabular-nums"
                   required
                 />

@@ -9,6 +9,7 @@ import {
   getRecentBankNotifyLogs,
   type BankNotifyLogEntry,
 } from "@/lib/webhooks/macrodroid";
+import { getTodayInHoChiMinh } from "@/src/lib/billing-date";
 import { isAdminActionSecretConfigured } from "@/src/lib/admin-action-token";
 import { resolveOrderPlan } from "@/src/lib/pro-plans";
 import {
@@ -73,12 +74,15 @@ export async function GET() {
       groupMembersRes,
       proOrdersRes,
       proVouchersRes,
+      announcementsRes,
+      referralsRes,
+      txRes,
     ] = await Promise.all([
       listAllAuthUsers(),
       admin
         .from("profiles")
         .select(
-          "id, display_name, full_name, avatar_url, monthly_budget_limit, bank_bin, bank_account_no, bank_account_name, email_notifications, push_notifications, plan, pro_expires_at, created_at"
+          "id, display_name, full_name, avatar_url, monthly_budget_limit, bank_bin, bank_account_no, bank_account_name, email_notifications, push_notifications, plan, pro_expires_at, ting_coins, streak_freezes, referral_code, mascot_affection, created_at"
         ),
       admin
         .from("recurring_items")
@@ -101,12 +105,19 @@ export async function GET() {
         .from("pro_orders")
         .select("*")
         .order("created_at", { ascending: false })
-        .limit(100),
+        .limit(200),
       admin
         .from("pro_vouchers")
         .select("*")
         .order("created_at", { ascending: false })
         .limit(100),
+      admin
+        .from("app_announcements")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(50),
+      admin.from("referrals").select("referrer_id"),
+      admin.from("transactions").select("user_id"),
     ]);
 
     const dbHealthy =
@@ -152,9 +163,59 @@ export async function GET() {
       );
     }
 
+    const referralsByUser = new Map<string, number>();
+    for (const r of referralsRes.data ?? []) {
+      referralsByUser.set(
+        r.referrer_id,
+        (referralsByUser.get(r.referrer_id) ?? 0) + 1
+      );
+    }
+
+    const txByUser = new Map<string, number>();
+    for (const t of txRes.data ?? []) {
+      txByUser.set(t.user_id, (txByUser.get(t.user_id) ?? 0) + 1);
+    }
+
+    const toVnDateKey = (iso: string | null | undefined): string => {
+      if (!iso) return "";
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return "";
+      return new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Ho_Chi_Minh",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(d);
+    };
+
+    const todayVn = getTodayInHoChiMinh();
+    const thisMonthPrefix = todayVn.slice(0, 7);
+
+    // Tạo mảng 7 ngày gần nhất theo giờ Việt Nam cho biểu đồ cột SVG
+    const [ty, tm, td] = todayVn.split("-").map(Number);
+    const dailyMap = new Map<
+      string,
+      { date: string; label: string; new_users: number; pro_revenue: number; approved_orders: number }
+    >();
+    const dailyKeys: string[] = [];
+    for (let offset = 6; offset >= 0; offset -= 1) {
+      const dt = new Date(Date.UTC(ty, tm - 1, td - offset));
+      const key = `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, "0")}-${String(dt.getUTCDate()).padStart(2, "0")}`;
+      const label = `${String(dt.getUTCDate()).padStart(2, "0")}/${String(dt.getUTCMonth() + 1).padStart(2, "0")}`;
+      dailyKeys.push(key);
+      dailyMap.set(key, {
+        date: key,
+        label,
+        new_users: 0,
+        pro_revenue: 0,
+        approved_orders: 0,
+      });
+    }
+
     // Thống kê 7 ngày người dùng mới & danh sách người dùng an toàn (không bao giờ lộ token/mật khẩu)
     const sevenDaysAgoMs = Date.now() - 7 * 24 * 60 * 60 * 1000;
     let newUsers7d = 0;
+    let newUsersToday = 0;
     const authUserMap = new Map<
       string,
       { email: string; fullName: string | null }
@@ -165,6 +226,14 @@ export async function GET() {
         const createdMs = Date.parse(u.created_at);
         if (Number.isFinite(createdMs) && createdMs >= sevenDaysAgoMs) {
           newUsers7d += 1;
+        }
+        const createdVn = toVnDateKey(u.created_at);
+        if (createdVn === todayVn) {
+          newUsersToday += 1;
+        }
+        const bucket = dailyMap.get(createdVn);
+        if (bucket) {
+          bucket.new_users += 1;
         }
 
         const profile = profileMap.get(u.id);
@@ -227,6 +296,12 @@ export async function GET() {
           is_pro: isPro,
           is_admin: isAdminEmail(email),
           pro_expires_at: profile?.pro_expires_at ?? null,
+          ting_coins: Number(profile?.ting_coins ?? 50),
+          streak_freezes: Number(profile?.streak_freezes ?? 1),
+          mascot_affection: Number(profile?.mascot_affection ?? 10),
+          referral_code: profile?.referral_code ?? null,
+          referrals_count: referralsByUser.get(u.id) ?? 0,
+          transactions_count: txByUser.get(u.id) ?? 0,
         };
       })
       .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
@@ -282,6 +357,7 @@ export async function GET() {
 
     const rawProOrders = proOrdersRes.data ?? [];
     let proRevenueTotal = 0;
+    let proRevenueThisMonth = 0;
     let proPendingOrdersCount = 0;
     let proConfirmedWaitingCount = 0;
 
@@ -290,6 +366,15 @@ export async function GET() {
       const amount = Number(o.amount);
       if (status === "approved") {
         proRevenueTotal += amount;
+        const approvedVn = toVnDateKey(o.approved_at || o.updated_at || o.created_at);
+        if (approvedVn.startsWith(thisMonthPrefix)) {
+          proRevenueThisMonth += amount;
+        }
+        const bucket = dailyMap.get(approvedVn);
+        if (bucket) {
+          bucket.pro_revenue += amount;
+          bucket.approved_orders += 1;
+        }
       } else if (status === "confirmed_by_user") {
         proPendingOrdersCount += 1;
         proConfirmedWaitingCount += 1;
@@ -367,9 +452,18 @@ export async function GET() {
     const feedbackInboxEmail =
       parseAdminEmails()[0] || process.env.GMAIL_USER?.trim() || null;
 
+    const formattedVouchers = proVouchersRes.error
+      ? []
+      : (proVouchersRes.data ?? []).map((v) => ({
+          ...v,
+          discount_type: v.type,
+          discount_value: Number(v.value ?? 0),
+        }));
+
     return NextResponse.json({
       kpis: {
         total_users: totalUsers,
+        new_users_today: newUsersToday,
         new_users_7d: newUsers7d,
         active_items_total: activeItemsTotal,
         active_items_breakdown: activeBreakdown,
@@ -377,6 +471,7 @@ export async function GET() {
         group_members_total: groupMembersRes.data?.length ?? 0,
         pro_members_count: proMembersCount,
         pro_revenue_total: proRevenueTotal,
+        pro_revenue_this_month: proRevenueThisMonth,
         pro_pending_orders_count: proPendingOrdersCount,
         pro_confirmed_waiting_count: proConfirmedWaitingCount,
         push_enabled_users: pushEnabledUsers,
@@ -386,9 +481,11 @@ export async function GET() {
         notifications_7d_sent: notif7dSent,
         notifications_7d_failed: notif7dFailed,
       },
+      daily_7d_series: dailyKeys.map((k) => dailyMap.get(k)!),
       users: usersList,
       pro_orders: formattedProOrders,
-      pro_vouchers: proVouchersRes.error ? [] : (proVouchersRes.data ?? []),
+      pro_vouchers: formattedVouchers,
+      announcements: announcementsRes.error ? [] : (announcementsRes.data ?? []),
       bank_notify_logs: bankNotifyLogs,
       feedback_inbox_email: feedbackInboxEmail,
       email_base_url: getEmailAppUrl(),

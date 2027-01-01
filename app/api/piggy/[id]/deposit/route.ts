@@ -126,7 +126,9 @@ export async function POST(
         ? adjustWalletBalance(admin, user.id, walletId, -delta)
         : Promise.resolve(null),
       delta > 0
-        ? grantCoinsToUser(admin, user.id, "piggy_deposit").catch(() => null)
+        ? grantCoinsToUser(admin, user.id, "piggy_deposit", user.email).catch(
+            () => null
+          )
         : Promise.resolve(null),
     ]);
 

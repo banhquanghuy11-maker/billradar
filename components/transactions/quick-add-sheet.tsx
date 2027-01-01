@@ -5,10 +5,12 @@ import {
   AlertCircle,
   CalendarClock,
   Check,
+  Copy,
   Loader2,
   Mic,
   Sparkles,
   Square,
+  Trash2,
   Zap,
 } from "lucide-react";
 import { cn } from "cn";
@@ -34,6 +36,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 
 const QUICK_AMOUNT_PICKS = [
   { value: 20_000, label: "20k" },
@@ -47,6 +50,7 @@ export interface QuickAddSheetProps {
   onOpenChange: (open: boolean) => void;
   wallets?: WalletDTO[];
   editingTx?: TransactionDTO | null;
+  initialDate?: string | null;
   onSwitchToRecurring?: () => void;
   onSaved?: (tx: TransactionDTO) => void;
 }
@@ -63,6 +67,7 @@ export function QuickAddSheet({
   onOpenChange,
   wallets: externalWallets,
   editingTx = null,
+  initialDate = null,
   onSwitchToRecurring,
   onSaved,
 }: QuickAddSheetProps) {
@@ -75,6 +80,7 @@ export function QuickAddSheet({
   const [category, setCategory] = React.useState<string>("food");
   const [note, setNote] = React.useState("");
   const [walletId, setWalletId] = React.useState<string>("");
+  const [dateInput, setDateInput] = React.useState<string>("");
   const [saving, setSaving] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
 
@@ -138,16 +144,28 @@ export function QuickAddSheet({
       setCategory(editingTx.category);
       setNote(editingTx.note ?? "");
       setWalletId(editingTx.wallet_id ?? "");
+      try {
+        const dStr = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Asia/Ho_Chi_Minh",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }).format(new Date(editingTx.occurred_at));
+        setDateInput(dStr);
+      } catch {
+        setDateInput("");
+      }
     } else {
       setQuickInput("");
       setTxType("expense");
       setAmountInput("");
       setCategory("food");
       setNote("");
+      setDateInput(initialDate || "");
       const def = wallets.find((w) => w.is_default) ?? wallets[0];
       setWalletId((prev) => prev || def?.id || "");
     }
-  }, [open, editingTx, wallets]);
+  }, [open, editingTx, initialDate, wallets]);
 
   function handleQuickInputChange(value: string) {
     setQuickInput(value);
@@ -183,6 +201,87 @@ export function QuickAddSheet({
     }
   }
 
+  function resolveOccurredAtIso(): string {
+    if (dateInput && /^\d{4}-\d{2}-\d{2}$/.test(dateInput)) {
+      const nowVn = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Ho_Chi_Minh",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(new Date());
+      if (dateInput === nowVn) {
+        return new Date().toISOString();
+      }
+      return `${dateInput}T12:00:00+07:00`;
+    }
+    return new Date().toISOString();
+  }
+
+  async function handleDuplicateEditing() {
+    if (!editingTx) return;
+    const amount = Math.round(Number(amountInput));
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setErrorMessage("Nhập số tiền lớn hơn 0 nhé!");
+      return;
+    }
+    const selectedWallet =
+      wallets.find((w) => w.id === walletId) ??
+      wallets.find((w) => w.is_default) ??
+      wallets[0] ??
+      null;
+
+    setSaving(true);
+    try {
+      const res = await fetch("/api/transactions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: txType,
+          amount,
+          category,
+          note: note.trim(),
+          wallet_id: selectedWallet?.id ?? null,
+          occurred_at: new Date().toISOString(),
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.transaction) {
+        setErrorMessage(json.error || "Chưa nhân bản được giao dịch.");
+        return;
+      }
+      triggerSparkleBurst();
+      if (json.coin_reward?.granted > 0) notifyCoinReward(json.coin_reward);
+      onOpenChange(false);
+      onSaved?.(json.transaction as TransactionDTO);
+      window.dispatchEvent(new CustomEvent("tingvi:tx-changed"));
+    } catch {
+      setErrorMessage("Lỗi kết nối, thử lại nhé!");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDeleteEditing() {
+    if (!editingTx) return;
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/transactions/${editingTx.id}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        setErrorMessage(json.error || "Chưa xóa được giao dịch.");
+        return;
+      }
+      onOpenChange(false);
+      window.dispatchEvent(new CustomEvent("tingvi:tx-changed"));
+    } catch {
+      setErrorMessage("Lỗi kết nối khi xóa giao dịch.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setErrorMessage(null);
@@ -202,6 +301,7 @@ export function QuickAddSheet({
     // Trường hợp SỬA giao dịch đã có
     if (editingTx) {
       setSaving(true);
+      const occurredAtIso = resolveOccurredAtIso();
       try {
         const res = await fetch(`/api/transactions/${editingTx.id}`, {
           method: "PATCH",
@@ -212,6 +312,7 @@ export function QuickAddSheet({
             category,
             note: note.trim(),
             wallet_id: selectedWallet?.id ?? null,
+            occurred_at: occurredAtIso,
           }),
         });
         const json = await res.json().catch(() => ({}));
@@ -228,6 +329,7 @@ export function QuickAddSheet({
           wallet_id: selectedWallet?.id ?? null,
           wallet_name: selectedWallet?.name ?? null,
           wallet_color: selectedWallet?.color ?? null,
+          occurred_at: occurredAtIso,
         };
         triggerSparkleBurst();
         onOpenChange(false);
@@ -246,6 +348,7 @@ export function QuickAddSheet({
     // Trường hợp THÊM MỚI -> Optimistic UI ngay lập tức trong 0ms!
     const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const nowIso = new Date().toISOString();
+    const occurredAtIso = resolveOccurredAtIso();
     const optimisticTx: TransactionDTO = {
       id: tempId,
       user_id: "",
@@ -256,7 +359,7 @@ export function QuickAddSheet({
       amount,
       category,
       note: note.trim(),
-      occurred_at: nowIso,
+      occurred_at: occurredAtIso,
       created_at: nowIso,
     };
 
@@ -280,7 +383,7 @@ export function QuickAddSheet({
           category,
           note: note.trim(),
           wallet_id: selectedWallet?.id ?? null,
-          occurred_at: nowIso,
+          occurred_at: occurredAtIso,
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -479,14 +582,10 @@ export function QuickAddSheet({
               </div>
 
               <div className="relative">
-                <Input
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  step={1000}
+                <MoneyInput
                   placeholder="0"
                   value={amountInput}
-                  onChange={(e) => setAmountInput(e.target.value)}
+                  onValueChange={setAmountInput}
                   className={cn(
                     "h-11 rounded-2xl border-2 pr-8 text-right text-lg font-black tabular-nums",
                     txType === "income"
@@ -588,18 +687,51 @@ export function QuickAddSheet({
               </div>
             )}
 
-            {/* Ô ghi chú gọn */}
-            <Input
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="Ghi chú ngắn (không bắt buộc)..."
-              maxLength={120}
-              className="h-10 rounded-2xl border-2 text-base font-semibold md:text-sm"
-            />
+            {/* Ô ghi chú gọn + chọn ngày */}
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto]">
+              <Input
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Ghi chú ngắn (không bắt buộc)..."
+                maxLength={120}
+                className="h-10 rounded-2xl border-2 text-base font-semibold md:text-sm"
+              />
+              <Input
+                type="date"
+                aria-label="Ngày giao dịch"
+                value={dateInput}
+                onChange={(e) => setDateInput(e.target.value)}
+                className="h-10 rounded-2xl border-2 text-sm font-bold sm:w-40"
+              />
+            </div>
           </div>
 
-          {/* Nút Lưu ngay nổi khối 3D cố định dưới đáy */}
-          <div className="sticky bottom-0 z-10 border-t-2 border-border bg-popover/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-sm md:px-5">
+          {/* Nút Lưu ngay (kèm Nhân bản & Xóa khi đang sửa) cố định dưới đáy */}
+          <div className="sticky bottom-0 z-10 space-y-2 border-t-2 border-border bg-popover/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-sm md:px-5">
+            {editingTx && (
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={saving}
+                  onClick={() => void handleDuplicateEditing()}
+                >
+                  <Copy className="size-3.5" />
+                  Nhân bản
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={saving}
+                  onClick={() => void handleDeleteEditing()}
+                >
+                  <Trash2 className="size-3.5" />
+                  Xóa khoản này
+                </Button>
+              </div>
+            )}
             <Button
               type="submit"
               size="lg"

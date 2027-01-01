@@ -49,7 +49,7 @@ export async function lookupAndValidateVoucherForUser(
   const { data: voucherRow, error: voucherError } = await admin
     .from("pro_vouchers")
     .select(
-      "id, code, discount_type, discount_value, max_uses, used_count, is_active, expires_at"
+      "id, code, type, value, max_uses, used_count, is_active, expires_at"
     )
     .eq("code", code)
     .maybeSingle();
@@ -72,8 +72,8 @@ export async function lookupAndValidateVoucherForUser(
   const voucher: ProVoucherRecord = {
     id: voucherRow.id,
     code: voucherRow.code,
-    discount_type: voucherRow.discount_type,
-    discount_value: Number(voucherRow.discount_value ?? 0),
+    discount_type: voucherRow.type,
+    discount_value: Number(voucherRow.value ?? 0),
     max_uses:
       voucherRow.max_uses === null || voucherRow.max_uses === undefined
         ? null
@@ -148,7 +148,6 @@ export async function recordVoucherRedemption(
     .insert({
       voucher_id: voucher.id,
       user_id: params.userId,
-      order_id: params.orderId ?? null,
     });
 
   if (insertErr) {

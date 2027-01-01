@@ -48,14 +48,15 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const monthParam = searchParams.get("month")?.trim() ?? "";
     const hasMonthFilter = /^\d{4}-\d{2}$/.test(monthParam);
+    const includeTrend = searchParams.get("trend") === "1";
     const limitParam = Math.min(
-      300,
+      500,
       Math.max(1, Number(searchParams.get("limit") || 200))
     );
 
     const admin = createAdminClient();
 
-    // Tải song song ví và giao dịch để tốc độ nhanh nhất
+    // Tải song song ví, giao dịch tháng và (tùy chọn) dữ liệu 6 tháng gần nhất
     let txQuery = admin
       .from("transactions")
       .select("*")
@@ -74,9 +75,31 @@ export async function GET(request: Request) {
       txQuery = txQuery.gte("occurred_at", startUtc).lt("occurred_at", endUtc);
     }
 
-    const [wallets, txRes] = await Promise.all([
+    const baseMonthKey = hasMonthFilter ? monthParam : getVnMonthKey();
+    const [baseY, baseM] = baseMonthKey.split("-").map(Number);
+    const sixMonthKeys: string[] = [];
+    for (let i = 5; i >= 0; i -= 1) {
+      const d = new Date(Date.UTC(baseY, baseM - 1 - i, 1));
+      sixMonthKeys.push(
+        `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`
+      );
+    }
+    const [firstY, firstM] = sixMonthKeys[0].split("-").map(Number);
+    const trendStartUtc = new Date(Date.UTC(firstY, firstM - 1, 1, -7, 0, 0)).toISOString();
+    const trendEndUtc = new Date(Date.UTC(baseY, baseM, 1, -7, 0, 0)).toISOString();
+
+    const [wallets, txRes, trendRes] = await Promise.all([
       ensureDefaultWallets(admin, user.id),
       txQuery,
+      includeTrend
+        ? admin
+            .from("transactions")
+            .select("type, amount, occurred_at")
+            .eq("user_id", user.id)
+            .gte("occurred_at", trendStartUtc)
+            .lt("occurred_at", trendEndUtc)
+            .limit(3000)
+        : Promise.resolve({ data: null, error: null }),
     ]);
 
     if (txRes.error) {
@@ -146,10 +169,37 @@ export async function GET(request: Request) {
       })
       .sort((a, b) => b.amount - a.amount);
 
+    const sixMonthTrend = includeTrend
+      ? sixMonthKeys.map((mk) => {
+          let income = 0;
+          let expense = 0;
+          let count = 0;
+          for (const row of trendRes.data ?? []) {
+            if (getVnMonthKey(row.occurred_at) !== mk) continue;
+            const amt = Number(row.amount ?? 0);
+            if (row.type === "income") {
+              income += amt;
+            } else {
+              expense += amt;
+            }
+            count += 1;
+          }
+          const monthNum = Number(mk.split("-")[1]);
+          return {
+            month: mk,
+            label: `T${monthNum}`,
+            income,
+            expense,
+            count,
+          };
+        })
+      : undefined;
+
     return NextResponse.json({
       transactions,
       wallets,
       total_balance: wallets.reduce((s, w) => s + w.balance, 0),
+      six_month_trend: sixMonthTrend,
       summary: {
         month: hasMonthFilter ? monthParam : getVnMonthKey(),
         total_expense: totalExpense,
@@ -257,7 +307,7 @@ export async function POST(request: Request) {
             txBalanceDelta(input.type, amount)
           )
         : Promise.resolve(null),
-      grantCoinsToUser(admin, user.id, "tx").catch(() => null),
+      grantCoinsToUser(admin, user.id, "tx", user.email).catch(() => null),
       input.type === "expense"
         ? (async () => {
             try {

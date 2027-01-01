@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getUserMascotState } from "@/lib/coins/server";
 import { getMascotItem, isMascotItemOwned, type MascotSlot } from "@/src/lib/mascot-items";
+import { buildProLimitReachedBody } from "@/src/lib/pro-entitlements";
 import type { Database } from "@/types/database";
 
 function buildEquipPatch(
@@ -30,7 +31,6 @@ const buySchema = z.object({
 
 const STREAK_FREEZE_KEY = "streak_freeze";
 const STREAK_FREEZE_PRICE = 80;
-const MAX_STREAK_FREEZES = 3;
 
 export async function POST(request: Request) {
   try {
@@ -56,11 +56,12 @@ export async function POST(request: Request) {
     const admin = createAdminClient();
     const state = await getUserMascotState(admin, user.id, user.email);
 
-    // Vật phẩm đặc biệt: Khiên giữ chuỗi (80 Xu, tối đa 3 khiên)
+    // Vật phẩm đặc biệt: Khiên giữ chuỗi (80 Xu, tối đa 3 khiên bản Thường / 6 khiên bản Pro)
     if (parsed.data.item_key === STREAK_FREEZE_KEY) {
-      if (state.streak_freezes >= MAX_STREAK_FREEZES) {
+      const maxFreezes = state.max_streak_freezes;
+      if (state.streak_freezes >= maxFreezes) {
         return NextResponse.json(
-          { error: `Bạn đang giữ tối đa ${MAX_STREAK_FREEZES} Khiên giữ chuỗi rồi!` },
+          { error: `Bạn đang giữ tối đa ${maxFreezes} Khiên giữ chuỗi rồi!` },
           { status: 400 }
         );
       }
@@ -98,7 +99,7 @@ export async function POST(request: Request) {
         ok: true,
         item_key: STREAK_FREEZE_KEY,
         ...nextState,
-        message: `Đã mua thêm 1 Khiên giữ chuỗi! (Hiện có ${nextState.streak_freezes}/${MAX_STREAK_FREEZES})`,
+        message: `Đã mua thêm 1 Khiên giữ chuỗi! (Hiện có ${nextState.streak_freezes}/${maxFreezes})`,
       });
     }
 
@@ -108,6 +109,13 @@ export async function POST(request: Request) {
         { error: "Không tìm thấy phụ kiện này trong cửa hàng." },
         { status: 404 }
       );
+    }
+
+    // Bộ phụ kiện Hoàng gia mở khóa sẵn cho Pro, chặn mềm nếu là bản Thường
+    if (item.proExclusive && !state.is_pro) {
+      return NextResponse.json(buildProLimitReachedBody("royal_outfit"), {
+        status: 403,
+      });
     }
 
     // Đã sở hữu (hoặc miễn phí cho Pro) -> mặc luôn, không trừ Xu

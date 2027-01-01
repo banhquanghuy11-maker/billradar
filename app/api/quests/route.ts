@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getServerUserProStatus } from "@/lib/pro/server";
 import { getTodayInHoChiMinh, parseISODate } from "@/src/lib/billing-date";
+import { FREE_LIMITS, PRO_LIMITS } from "@/src/lib/pro-entitlements";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -54,33 +56,40 @@ function getTodayUtcRange(todayISO: string): { startUtc: string; endUtc: string 
 
 async function computeTodayQuests(
   admin: ReturnType<typeof createAdminClient>,
-  userId: string
+  userId: string,
+  email?: string | null
 ) {
   const todayISO = getTodayInHoChiMinh();
   const { startUtc, endUtc } = getTodayUtcRange(todayISO);
 
-  const [txTodayRes, piggyTodayRes, claimsTodayRes] = await Promise.all([
-    admin
-      .from("transactions")
-      .select("id")
-      .eq("user_id", userId)
-      .gte("created_at", startUtc)
-      .lt("created_at", endUtc)
-      .limit(1),
-    admin
-      .from("piggy_logs")
-      .select("id")
-      .eq("user_id", userId)
-      .gt("amount", 0)
-      .gte("created_at", startUtc)
-      .lt("created_at", endUtc)
-      .limit(1),
-    admin
-      .from("quest_claims")
-      .select("quest_key")
-      .eq("user_id", userId)
-      .eq("claim_date", todayISO),
-  ]);
+  const [txTodayRes, piggyTodayRes, claimsTodayRes, proStatus] =
+    await Promise.all([
+      admin
+        .from("transactions")
+        .select("id")
+        .eq("user_id", userId)
+        .gte("created_at", startUtc)
+        .lt("created_at", endUtc)
+        .limit(1),
+      admin
+        .from("piggy_logs")
+        .select("id")
+        .eq("user_id", userId)
+        .gt("amount", 0)
+        .gte("created_at", startUtc)
+        .lt("created_at", endUtc)
+        .limit(1),
+      admin
+        .from("quest_claims")
+        .select("quest_key")
+        .eq("user_id", userId)
+        .eq("claim_date", todayISO),
+      getServerUserProStatus(admin, userId, email),
+    ]);
+
+  const multiplier = proStatus.isPro
+    ? PRO_LIMITS.coinMultiplier
+    : FREE_LIMITS.coinMultiplier;
 
   const hasTxToday = (txTodayRes.data?.length ?? 0) > 0;
   const hasPiggyToday = (piggyTodayRes.data?.length ?? 0) > 0;
@@ -95,6 +104,7 @@ async function computeTodayQuests(
           : hasTxToday && hasPiggyToday;
     return {
       ...def,
+      reward_coins: def.reward_coins * multiplier,
       completed,
       claimed: claimedSet.has(def.key),
     };
@@ -105,6 +115,7 @@ async function computeTodayQuests(
 
   return {
     date: todayISO,
+    is_pro: proStatus.isPro,
     quests,
     claimable_count: claimableCount,
     all_claimed: allClaimed,
@@ -124,7 +135,7 @@ export async function GET() {
     }
 
     const admin = createAdminClient();
-    const summary = await computeTodayQuests(admin, user.id);
+    const summary = await computeTodayQuests(admin, user.id, user.email);
     return NextResponse.json(summary);
   } catch (err) {
     console.error("[GET /api/quests] Error:", err);
@@ -161,7 +172,7 @@ export async function POST(request: Request) {
     }
 
     const admin = createAdminClient();
-    const summary = await computeTodayQuests(admin, user.id);
+    const summary = await computeTodayQuests(admin, user.id, user.email);
     const target = summary.quests.find((q) => q.key === parsed.data.quest_key);
 
     if (!target) {
@@ -221,13 +232,16 @@ export async function POST(request: Request) {
       { onConflict: "id" }
     );
 
-    const updatedSummary = await computeTodayQuests(admin, user.id);
+    const updatedSummary = await computeTodayQuests(admin, user.id, user.email);
 
     return NextResponse.json({
       ok: true,
       quest_key: target.key,
       reward_coins: target.reward_coins,
       ting_coins: nextCoins,
+      label: summary.is_pro
+        ? `👑 +${target.reward_coins} Xu (x2 TingVí Pro!)`
+        : `+${target.reward_coins} Xu quà nhiệm vụ!`,
       ...updatedSummary,
     });
   } catch (err) {

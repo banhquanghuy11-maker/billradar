@@ -22,6 +22,7 @@ import { getProPaymentConfig } from "@/src/lib/payment-config";
 import {
   DEFAULT_PRO_PLAN_TYPE,
   PRO_COMPARISON_ROWS,
+  PRO_LAUNCH_BANNER_TEXT,
   PRO_VIP_PLAN_LIST,
   PRO_VIP_PLANS,
 } from "@/src/lib/pro-plans";
@@ -170,6 +171,8 @@ export function ProPageView({ initialDisplayName }: ProPageViewProps) {
         finalAmount: currentPlan.price,
         isFreeActivation: false,
         freeDays: 0,
+        minFloorApplied: false,
+        floorNote: null as string | null,
         badgeText: null as string | null,
       };
     }
@@ -183,6 +186,8 @@ export function ProPageView({ initialDisplayName }: ProPageViewProps) {
       finalAmount: calc.finalAmount,
       isFreeActivation: calc.isFreeActivation,
       freeDays: calc.freeDays,
+      minFloorApplied: calc.minFloorApplied,
+      floorNote: calc.floorNote,
       badgeText: calc.badgeText,
     };
   }, [currentPlan.price, appliedVoucher]);
@@ -567,6 +572,13 @@ export function ProPageView({ initialDisplayName }: ProPageViewProps) {
         </div>
       )}
 
+      {/* 0. BANNER ƯU ĐÃI RA MẮT 1 DÒNG GỌN */}
+      <div className="flex items-center justify-center rounded-2xl border-2 border-amber-300 bg-gradient-to-r from-[#FEF3C7] via-[#FFE4EC] to-[#E8FBF3] px-3.5 py-2 text-center shadow-xs dark:border-amber-700/80 dark:from-[#362814] dark:via-[#371F33] dark:to-[#132C24]">
+        <p className="text-xs sm:text-sm font-black text-amber-950 dark:text-amber-100">
+          {PRO_LAUNCH_BANNER_TEXT}
+        </p>
+      </div>
+
       {/* 1. KHỐI ĐẦU TRANG — HERO VIP CHIBI CUTE */}
       <section className="relative overflow-hidden rounded-3xl border-2 border-amber-300 bg-gradient-to-br from-[#FEF3C7] via-[#FFFBF5] to-[#E8FBF3] px-4 py-6 text-center shadow-[0_8px_0_0_rgba(245,158,11,0.16)] dark:border-amber-700/80 dark:from-[#342613] dark:via-[#1E2231] dark:to-[#132B23]">
         {/* Ngôi sao lấp lánh nhẹ (chỉ dùng transform/opacity mượt GPU) */}
@@ -670,13 +682,15 @@ export function ProPageView({ initialDisplayName }: ProPageViewProps) {
                 {(plan.popularLabel || plan.badge) && (
                   <span
                     className={cn(
-                      "absolute -top-3 right-3 rounded-full px-2.5 py-0.5 text-[10px] font-black shadow-xs",
+                      "absolute -top-3 right-3 rounded-full px-2.5 py-0.5 text-[10px] font-black shadow-xs whitespace-nowrap",
                       isYearly
                         ? "bg-gradient-to-r from-amber-400 via-orange-400 to-rose-500 text-white"
-                        : "bg-gradient-to-r from-amber-300 to-yellow-400 text-amber-950"
+                        : plan.isLifetime
+                          ? "bg-gradient-to-r from-amber-300 to-yellow-400 text-amber-950"
+                          : "bg-emerald-500 text-white"
                     )}
                   >
-                    {isYearly ? plan.popularLabel : plan.badge}
+                    {plan.badge || plan.popularLabel}
                   </span>
                 )}
 
@@ -724,9 +738,9 @@ export function ProPageView({ initialDisplayName }: ProPageViewProps) {
                     <p className="text-[11px] font-bold text-muted-foreground">
                       {plan.tagline}
                     </p>
-                    {isYearly && plan.badge && (
+                    {isYearly && (
                       <Badge className="rounded-full bg-[#FFE4EC] text-rose-700 hover:bg-[#FFE4EC] px-2 py-0 text-[10px] font-black dark:bg-rose-950/70 dark:text-rose-300">
-                        {plan.badge}
+                        Phổ biến nhất
                       </Badge>
                     )}
                   </div>
@@ -763,6 +777,11 @@ export function ProPageView({ initialDisplayName }: ProPageViewProps) {
                     <p className="truncate text-xs font-black text-emerald-900 dark:text-emerald-100">
                       Mã {appliedVoucher.voucher.code} · {pricing.badgeText}
                     </p>
+                    {pricing.floorNote && (
+                      <p className="text-[11px] font-bold text-amber-800 dark:text-amber-300">
+                        {pricing.floorNote}
+                      </p>
+                    )}
                   </div>
                 </div>
                 <button

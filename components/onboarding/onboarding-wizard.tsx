@@ -28,6 +28,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { Label } from "@/components/ui/label";
 
 export function getOnboardingStorageKey(userId: string): string {
@@ -376,15 +377,11 @@ export function OnboardingWizard({
                   >
                     Nhập ngân sách tháng (VNĐ)
                   </Label>
-                  <Input
+                  <MoneyInput
                     id="onboarding-custom-budget"
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    step={100000}
                     value={customBudgetInput}
-                    onChange={(e) => setCustomBudgetInput(e.target.value)}
-                    placeholder="VD: 6000000"
+                    onValueChange={setCustomBudgetInput}
+                    placeholder="VD: 6.000.000"
                     className="h-11 text-base font-black tabular-nums"
                   />
                 </div>

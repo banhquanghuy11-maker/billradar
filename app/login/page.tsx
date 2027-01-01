@@ -11,15 +11,15 @@ export const metadata: Metadata = {
 
 export default function LoginPage() {
   return (
-    <main className="relative flex min-h-[100dvh] w-full max-w-full flex-col items-center justify-center overflow-x-hidden bg-[#FFFDF9] px-4 pt-[calc(1.75rem+env(safe-area-inset-top,0px))] pb-[calc(1.75rem+env(safe-area-inset-bottom,0px))] dark:bg-background">
-      {/* Vòng sáng pastel sinh động */}
+    <main className="relative flex min-h-[100dvh] w-full max-w-full flex-col items-center justify-center overflow-x-hidden bg-[#FFFBF5] px-4 pt-[calc(1.75rem+env(safe-area-inset-top,0px))] pb-[calc(1.75rem+env(safe-area-inset-bottom,0px))] dark:bg-[#12161C]">
+      {/* Vòng sáng pastel ấm áp TingVí 3.0 */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-24 -left-24 size-72 rounded-full bg-emerald-200/45 blur-3xl dark:bg-emerald-900/20"
+        className="pointer-events-none absolute -top-24 -left-24 size-72 rounded-full bg-emerald-200/50 blur-3xl dark:bg-emerald-900/20"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -right-24 bottom-10 size-72 rounded-full bg-pink-200/45 blur-3xl dark:bg-pink-900/20"
+        className="pointer-events-none absolute -right-24 bottom-10 size-72 rounded-full bg-rose-200/50 blur-3xl dark:bg-rose-900/20"
       />
 
       <div className="relative z-10 w-full max-w-4xl">

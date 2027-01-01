@@ -39,7 +39,7 @@ export async function PATCH(
     }
     if (body.max_uses !== undefined) {
       if (body.max_uses === null || String(body.max_uses).trim() === "") {
-        update.max_uses = null;
+        update.max_uses = 999999;
       } else {
         const parsed = Math.trunc(Number(body.max_uses));
         if (Number.isFinite(parsed) && parsed > 0) {
@@ -70,7 +70,14 @@ export async function PATCH(
       );
     }
 
-    return NextResponse.json({ ok: true, voucher: updated });
+    return NextResponse.json({
+      ok: true,
+      voucher: {
+        ...updated,
+        discount_type: updated.type,
+        discount_value: Number(updated.value ?? 0),
+      },
+    });
   } catch (err) {
     console.error("[PATCH /api/admin/vouchers/[id]] Error:", err);
     return NextResponse.json(

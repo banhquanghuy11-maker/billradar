@@ -42,6 +42,7 @@ import {
   DEFAULT_REMINDER_HOUR,
 } from "@/src/lib/billing-date";
 import { getBankShortName, VIETNAM_BANKS } from "@/src/lib/presets";
+import { getLowestProPriceShortLabel } from "@/src/lib/pro-plans";
 import { triggerSparkleBurst } from "@/components/brand/sparkle-burst";
 import { TingViMascot } from "@/components/brand/tingvi-mascot";
 import { CalendarSyncSheet } from "@/components/calendar/calendar-sync-sheet";
@@ -51,6 +52,7 @@ import { PinSetupDialog } from "@/components/privacy/pin-setup-dialog";
 import { usePrivacy } from "@/components/privacy/privacy-context";
 import { ProCrownBadge } from "@/components/pro/pro-badge";
 import { usePro } from "@/components/pro/pro-context";
+import { InstallAppCard } from "@/components/pwa/install-app-card";
 import { ReferralCard } from "@/components/referral/referral-card";
 import { ThemeModeSelector } from "@/components/theme/theme-toggle";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -71,6 +73,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -583,7 +586,7 @@ export function ProfileSettingsForm({
             <p className="truncate text-xs font-bold text-amber-800/85 dark:text-amber-200/80">
               {isPro
                 ? "Xem hạn dùng, gia hạn & nhập mã ưu đãi"
-                : "x2 Xu nuôi Bé Ví, không giới hạn Ví & Ống heo"}
+                : `Ưu đãi ra mắt chỉ từ ${getLowestProPriceShortLabel()} · x2 Xu & không giới hạn Ví`}
             </p>
           </div>
         </div>
@@ -708,14 +711,10 @@ export function ProfileSettingsForm({
               >
                 Ngân sách tháng này
               </Label>
-              <Input
+              <MoneyInput
                 id="settings-budget"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                step={100000}
                 value={monthlyBudget}
-                onChange={(e) => setMonthlyBudget(e.target.value)}
+                onValueChange={setMonthlyBudget}
                 className="font-extrabold tabular-nums"
                 required
               />
@@ -1070,7 +1069,10 @@ export function ProfileSettingsForm({
         </CardContent>
       </Card>
 
-      {/* 4.5. MỜI BẠN BÈ CÙNG NUÔI BÉ VÍ */}
+      {/* 4.5. CÀI ĐẶT TINGVÍ RA MÀN HÌNH CHÍNH */}
+      <InstallAppCard variant="card" />
+
+      {/* 4.6. MỜI BẠN BÈ CÙNG NUÔI BÉ VÍ */}
       <ReferralCard />
 
       {/* 5. GÓP Ý & HƯỚNG DẪN */}

@@ -85,37 +85,37 @@
 }
 
 .dark {
-  /* TingVí Chibi Dark — Xanh đêm dịu mắt, không tối gắt */
-  --background: #131722;
-  --foreground: #f4f5f9;
-  --card: #1c2233;
-  --card-foreground: #f4f5f9;
-  --popover: #1c2233;
-  --popover-foreground: #f4f5f9;
+  /* TingVí 3.0 Dark — Nền tối dịu mắt #12161C, chữ sắc nét, input & biểu đồ dễ đọc */
+  --background: #12161c;
+  --foreground: #f4f6fa;
+  --card: #1a202b;
+  --card-foreground: #f4f6fa;
+  --popover: #1a202b;
+  --popover-foreground: #f4f6fa;
   --primary: #34d399;
-  --primary-foreground: #06382b;
-  --secondary: #371f33;
+  --primary-foreground: #052e23;
+  --secondary: #351f30;
   --secondary-foreground: #fda4af;
-  --muted: #242b40;
-  --muted-foreground: #9ba5be;
-  --accent: #14362c;
+  --muted: #222938;
+  --muted-foreground: #a5b1c8;
+  --accent: #13352b;
   --accent-foreground: #6ee7b7;
   --destructive: #fb7185;
-  --border: #2d354c;
-  --input: #39435f;
+  --border: #2c3547;
+  --input: #39445b;
   --ring: #34d399;
   --chart-1: #34d399;
   --chart-2: #fb7185;
   --chart-3: #fbbf24;
   --chart-4: #38bdf8;
   --chart-5: #a78bfa;
-  --sidebar: #171c2a;
-  --sidebar-foreground: #f4f5f9;
+  --sidebar: #161b24;
+  --sidebar-foreground: #f4f6fa;
   --sidebar-primary: #34d399;
-  --sidebar-primary-foreground: #06382b;
-  --sidebar-accent: #14362c;
+  --sidebar-primary-foreground: #052e23;
+  --sidebar-accent: #13352b;
   --sidebar-accent-foreground: #6ee7b7;
-  --sidebar-border: #2d354c;
+  --sidebar-border: #2c3547;
   --sidebar-ring: #34d399;
 }
 
@@ -228,8 +228,27 @@
   }
 }
 
+@keyframes tingvi-heart-float {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 0px) scale(0.6) rotate(-10deg);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -12px) scale(1.1) rotate(8deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -48px) scale(0.85) rotate(-8deg);
+  }
+}
+
 .animate-float {
   animation: tingvi-float 3.4s ease-in-out infinite;
+}
+
+.animate-heart-float {
+  animation: tingvi-heart-float 0.95s ease-out forwards;
 }
 
 .animate-pro-shimmer {

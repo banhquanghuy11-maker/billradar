@@ -28,6 +28,7 @@ export interface BudgetAlertPayload {
 export interface CoinToastPayload {
   granted: number;
   ting_coins?: number;
+  is_pro?: boolean;
   label?: string;
 }
 
@@ -45,6 +46,8 @@ interface MascotContextValue {
   tingCoins: number;
   dailyCoinEarned: number;
   streakFreezes: number;
+  mascotAffection: number;
+  petMascot: () => Promise<number>;
   claimableQuestsCount: number;
   allQuestsClaimed: boolean;
   equipped: MascotEquipped;
@@ -87,6 +90,7 @@ interface MascotProviderProps {
   userId: string;
   initialCoins?: number;
   initialStreakFreezes?: number;
+  initialAffection?: number;
   initialEquipped?: MascotEquipped;
   initialInventory?: string[];
   initialSoundEnabled?: boolean;
@@ -97,6 +101,7 @@ export function MascotProvider({
   userId,
   initialCoins = 50,
   initialStreakFreezes = 1,
+  initialAffection = 10,
   initialEquipped,
   initialInventory = [],
   initialSoundEnabled = true,
@@ -105,6 +110,7 @@ export function MascotProvider({
   const [tingCoins, setTingCoins] = React.useState(initialCoins);
   const [dailyCoinEarned, setDailyCoinEarned] = React.useState(0);
   const [streakFreezes, setStreakFreezes] = React.useState(initialStreakFreezes);
+  const [mascotAffection, setMascotAffection] = React.useState(initialAffection);
   const [claimableQuestsCount, setClaimableQuestsCount] = React.useState(0);
   const [allQuestsClaimed, setAllQuestsClaimed] = React.useState(false);
   const [equipped, setEquipped] = React.useState<MascotEquipped>(
@@ -125,8 +131,29 @@ export function MascotProvider({
     text: string;
     over: boolean;
   } | null>(null);
+  const [freezeToast, setFreezeToast] = React.useState<{
+    id: number;
+    text: string;
+  } | null>(null);
   const toastTimerRef = React.useRef<number | null>(null);
   const budgetTimerRef = React.useRef<number | null>(null);
+  const freezeTimerRef = React.useRef<number | null>(null);
+
+  const showFreezeGiftToast = React.useCallback((grantedAmount: number) => {
+    if (grantedAmount <= 0) return;
+    playCoinTing();
+    if (freezeTimerRef.current) {
+      window.clearTimeout(freezeTimerRef.current);
+    }
+    setFreezeToast({
+      id: Date.now(),
+      text: `🛡️ Quà tháng mới TingVí Pro: Tặng bạn +${grantedAmount} Khiên giữ chuỗi!`,
+    });
+    freezeTimerRef.current = window.setTimeout(() => {
+      setFreezeToast(null);
+      freezeTimerRef.current = null;
+    }, 4500);
+  }, []);
 
   const showCoinToast = React.useCallback((granted: number, label?: string) => {
     if (granted <= 0) return;
@@ -160,6 +187,12 @@ export function MascotProvider({
       if (typeof json.streak_freezes === "number") {
         setStreakFreezes(json.streak_freezes);
       }
+      if (typeof json.mascot_affection === "number") {
+        setMascotAffection(json.mascot_affection);
+      }
+      if (json.just_granted_pro_freezes && Number(json.granted_freezes_amount) > 0) {
+        showFreezeGiftToast(Number(json.granted_freezes_amount));
+      }
       if (json.equipped) setEquipped(json.equipped as MascotEquipped);
       if (Array.isArray(json.inventory)) {
         setInventory(json.inventory as string[]);
@@ -171,7 +204,7 @@ export function MascotProvider({
     } catch {
       // Bỏ qua lỗi mạng nền
     }
-  }, []);
+  }, [showFreezeGiftToast]);
 
   const refreshQuests = React.useCallback(async () => {
     try {
@@ -222,6 +255,12 @@ export function MascotProvider({
         if (typeof json.daily_coin_earned === "number") {
           setDailyCoinEarned(json.daily_coin_earned);
         }
+        if (typeof json.streak_freezes === "number") {
+          setStreakFreezes(json.streak_freezes);
+        }
+        if (json.just_granted_pro_freezes && Number(json.granted_freezes_amount) > 0) {
+          showFreezeGiftToast(Number(json.granted_freezes_amount));
+        }
         if (json.equipped) setEquipped(json.equipped as MascotEquipped);
         if (Array.isArray(json.inventory)) {
           setInventory(json.inventory as string[]);
@@ -232,7 +271,10 @@ export function MascotProvider({
         }
         const granted = Number(json.coin_reward?.granted ?? 0);
         if (granted > 0) {
-          showCoinToast(granted, `+${granted} Xu điểm danh hôm nay!`);
+          showCoinToast(
+            granted,
+            json.coin_reward?.label || `+${granted} Xu điểm danh hôm nay!`
+          );
         }
       })
       .catch(() => {
@@ -242,7 +284,7 @@ export function MascotProvider({
     return () => {
       active = false;
     };
-  }, [userId, refreshMascot, showCoinToast]);
+  }, [userId, refreshMascot, showCoinToast, showFreezeGiftToast]);
 
   // Lắng nghe sự kiện nhận Xu và mở Tủ đồ từ toàn bộ app
   React.useEffect(() => {
@@ -339,6 +381,12 @@ export function MascotProvider({
       if (typeof json.streak_freezes === "number") {
         setStreakFreezes(json.streak_freezes);
       }
+      if (typeof json.mascot_affection === "number") {
+        setMascotAffection(json.mascot_affection);
+      }
+      if (json.just_granted_pro_freezes && Number(json.granted_freezes_amount) > 0) {
+        showFreezeGiftToast(Number(json.granted_freezes_amount));
+      }
       if (json.equipped) setEquipped(json.equipped as MascotEquipped);
       if (Array.isArray(json.inventory)) {
         setInventory(json.inventory as string[]);
@@ -357,7 +405,29 @@ export function MascotProvider({
     } catch {
       return { ok: false, error: "Lỗi mạng, thử lại nhé!" };
     }
-  }, []);
+  }, [showFreezeGiftToast]);
+
+  const petMascot = React.useCallback(async () => {
+    let optimisticNext = mascotAffection + 1;
+    setMascotAffection((prev) => {
+      optimisticNext = prev + 1;
+      return optimisticNext;
+    });
+    playShopChime();
+    try {
+      const res = await fetch("/api/mascot/pet", { method: "POST" });
+      if (res.ok) {
+        const json = await res.json();
+        if (typeof json.mascot_affection === "number") {
+          setMascotAffection(json.mascot_affection);
+          return json.mascot_affection as number;
+        }
+      }
+    } catch {
+      // Giữ optimistic UI mượt
+    }
+    return optimisticNext;
+  }, [mascotAffection]);
 
   const toggleSound = React.useCallback(async (nextEnabled: boolean) => {
     setSoundEnabled(nextEnabled);
@@ -381,6 +451,8 @@ export function MascotProvider({
       tingCoins,
       dailyCoinEarned,
       streakFreezes,
+      mascotAffection,
+      petMascot,
       claimableQuestsCount,
       allQuestsClaimed,
       equipped,
@@ -402,6 +474,8 @@ export function MascotProvider({
       tingCoins,
       dailyCoinEarned,
       streakFreezes,
+      mascotAffection,
+      petMascot,
       claimableQuestsCount,
       allQuestsClaimed,
       equipped,
@@ -450,6 +524,19 @@ export function MascotProvider({
             }
           >
             <span className="truncate">{budgetToast.text}</span>
+          </div>
+        </div>
+      )}
+
+      {/* Quà tháng mới TingVí Pro: +2 Khiên giữ chuỗi */}
+      {freezeToast && (
+        <div
+          key={freezeToast.id}
+          role="status"
+          className="pointer-events-none fixed left-1/2 top-[calc(9.5rem+env(safe-area-inset-top,0px))] z-[86] max-w-[92vw] -translate-x-1/2 animate-in fade-in-0 slide-in-from-top-2 duration-200"
+        >
+          <div className="inline-flex items-center gap-1.5 rounded-full border-2 border-sky-300 bg-gradient-to-r from-[#E0F2FE] via-[#FEF3C7] to-[#E8FBF3] px-4 py-2 text-xs font-black text-slate-900 shadow-lg dark:border-sky-700 dark:from-sky-950 dark:via-amber-950 dark:to-emerald-950 dark:text-sky-100">
+            <span className="truncate">{freezeToast.text}</span>
           </div>
         </div>
       )}

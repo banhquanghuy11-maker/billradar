@@ -14,6 +14,7 @@ import {
   ExternalLink,
   HelpCircle,
   PieChart as PieChartIcon,
+  Plus,
   QrCode,
   Users,
 } from "lucide-react";
@@ -37,6 +38,14 @@ import {
   parseISODate,
 } from "@/src/lib/billing-date";
 import { buildIcsCalendar, triggerIcsDownload } from "@/src/lib/ics";
+import { formatShortCompactVnd } from "@/src/lib/piggy";
+import { getLowestProPriceShortLabel } from "@/src/lib/pro-plans";
+import {
+  getTxCategoryMeta,
+  getVnDateKey,
+  type TransactionDTO,
+} from "@/src/lib/wallets";
+import { usePrivacy } from "@/components/privacy/privacy-context";
 import { TingViMascot } from "@/components/brand/tingvi-mascot";
 import { AddToCalendarMenu } from "@/components/calendar/add-to-calendar-menu";
 import { CalendarSyncGuideDialog } from "@/components/calendar/calendar-sync-guide-dialog";
@@ -91,6 +100,7 @@ function getDotColor(item: RecurringItemDTO, occurrenceDate: string): string {
 
 export function CalendarView() {
   const { isPro, openUpgradeModal } = usePro();
+  const { hideAmounts } = usePrivacy();
   const todayISO = React.useMemo(() => getTodayInHoChiMinh(), []);
   const todayParts = React.useMemo(() => parseISODate(todayISO), [todayISO]);
 
@@ -98,6 +108,9 @@ export function CalendarView() {
   const [viewMonth, setViewMonth] = React.useState(todayParts.month);
   const [selectedDate, setSelectedDate] = React.useState<string>(todayISO);
   const [activeTab, setActiveTab] = React.useState<CalendarPageTab>("calendar");
+  const [monthTransactions, setMonthTransactions] = React.useState<
+    TransactionDTO[]
+  >([]);
 
   React.useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -136,13 +149,22 @@ export function CalendarView() {
   const [calendarSyncSheetOpen, setCalendarSyncSheetOpen] =
     React.useState(false);
 
+  const viewMonthKey = React.useMemo(
+    () =>
+      `${String(viewYear).padStart(4, "0")}-${String(viewMonth).padStart(2, "0")}`,
+    [viewYear, viewMonth]
+  );
+
   const fetchCalendarData = React.useCallback(async () => {
     setErrorMessage(null);
     try {
-      const [itemsRes, analyticsRes, profileRes] = await Promise.all([
+      const [itemsRes, analyticsRes, profileRes, txRes] = await Promise.all([
         fetch("/api/items?status=active", { cache: "no-store" }),
         fetch("/api/analytics", { cache: "no-store" }),
         fetch("/api/profile", { cache: "no-store" }),
+        fetch(`/api/transactions?month=${viewMonthKey}&limit=400`, {
+          cache: "no-store",
+        }),
       ]);
 
       const [itemsJson, analyticsJson] = await Promise.all([
@@ -165,15 +187,31 @@ export function CalendarView() {
           setProfile(profileJson.profile);
         }
       }
+      if (txRes.ok) {
+        const txJson = await txRes.json().catch(() => ({}));
+        setMonthTransactions((txJson.transactions ?? []) as TransactionDTO[]);
+      }
     } catch {
       setErrorMessage("Lỗi kết nối máy chủ khi tải lịch.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [viewMonthKey]);
 
   React.useEffect(() => {
     void fetchCalendarData();
+  }, [fetchCalendarData]);
+
+  React.useEffect(() => {
+    const onTxRefresh = () => {
+      void fetchCalendarData();
+    };
+    window.addEventListener("tingvi:tx-confirmed", onTxRefresh);
+    window.addEventListener("tingvi:tx-changed", onTxRefresh);
+    return () => {
+      window.removeEventListener("tingvi:tx-confirmed", onTxRefresh);
+      window.removeEventListener("tingvi:tx-changed", onTxRefresh);
+    };
   }, [fetchCalendarData]);
 
   function showToast(msg: string) {
@@ -291,6 +329,33 @@ export function CalendarView() {
   const selectedDayItems = occurrencesByDate.get(selectedDate) ?? [];
   const categoryData = analytics?.category_breakdown ?? [];
 
+  // Bản đồ nhiệt chi tiêu theo từng ngày trong tháng đang xem
+  const txByDate = React.useMemo(() => {
+    const map = new Map<string, { expense: number; income: number; list: TransactionDTO[] }>();
+    for (const tx of monthTransactions) {
+      const dk = getVnDateKey(tx.occurred_at);
+      const curr = map.get(dk) ?? { expense: 0, income: 0, list: [] };
+      curr.list.push(tx);
+      if (tx.type === "income") curr.income += tx.amount;
+      else curr.expense += tx.amount;
+      map.set(dk, curr);
+    }
+    return map;
+  }, [monthTransactions]);
+
+  const dailyHeatThreshold = React.useMemo(() => {
+    const monthlyBudget =
+      analytics?.budget_limit ?? profile?.monthly_budget_limit ?? 5_000_000;
+    const recurringBurn = analytics?.monthly_burn ?? 0;
+    const available = Math.max(1_000_000, monthlyBudget - recurringBurn);
+    const totalDays = daysInMonth(viewYear, viewMonth);
+    return Math.max(50_000, Math.round(available / totalDays));
+  }, [analytics, profile, viewYear, viewMonth]);
+
+  const selectedDayTx = txByDate.get(selectedDate)?.list ?? [];
+  const selectedDayExpense = txByDate.get(selectedDate)?.expense ?? 0;
+  const selectedDayIncome = txByDate.get(selectedDate)?.income ?? 0;
+
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2.5">
@@ -329,7 +394,7 @@ export function CalendarView() {
             <p className="truncate text-xs font-semibold text-muted-foreground">
               {isPro
                 ? "Đăng ký lịch 1 chạm — tự cập nhật & nhắc trên điện thoại"
-                : "Đưa lịch hóa đơn vào iPhone & Android — từ 5.000đ"}
+                : `Đưa lịch hóa đơn vào iPhone & Android — chỉ từ ${getLowestProPriceShortLabel()}`}
             </p>
           </div>
         </div>
@@ -482,12 +547,25 @@ export function CalendarView() {
                 <div className="grid grid-cols-7 gap-1">
                   {calendarCells.map((cell, idx) => {
                     if (!cell.dateStr || cell.day === null) {
-                      return <div key={`blank-${idx}`} className="h-12 sm:h-14" />;
+                      return <div key={`blank-${idx}`} className="h-13 sm:h-15" />;
                     }
 
                     const dayItems = occurrencesByDate.get(cell.dateStr) ?? [];
+                    const dayTxInfo = txByDate.get(cell.dateStr);
+                    const dayExp = dayTxInfo?.expense ?? 0;
                     const isToday = cell.dateStr === todayISO;
                     const isSelected = cell.dateStr === selectedDate;
+
+                    // Màu bản đồ nhiệt pastel theo mức chi tiêu so với hạn mức ngày
+                    const heatRatio = dayExp > 0 ? dayExp / dailyHeatThreshold : 0;
+                    const heatClass =
+                      dayExp <= 0
+                        ? ""
+                        : heatRatio > 1.2
+                          ? "bg-[#FFE4EC]/85 border-rose-200 dark:bg-rose-950/50 dark:border-rose-800/70"
+                          : heatRatio >= 0.8
+                            ? "bg-[#FEF3C7]/85 border-amber-200 dark:bg-amber-950/45 dark:border-amber-800/70"
+                            : "bg-[#E8FBF3]/85 border-emerald-200 dark:bg-emerald-950/45 dark:border-emerald-800/70";
 
                     return (
                       <button
@@ -495,16 +573,30 @@ export function CalendarView() {
                         type="button"
                         onClick={() => setSelectedDate(cell.dateStr!)}
                         className={cn(
-                          "relative flex h-12 sm:h-14 flex-col items-center justify-between rounded-lg border p-1.5 text-xs transition-colors",
+                          "relative flex h-13 sm:h-15 flex-col items-center justify-between rounded-2xl border-2 p-1 text-xs transition-all active:scale-95 cursor-pointer",
+                          heatClass,
                           isSelected
-                            ? "border-primary bg-primary/10 text-primary font-bold ring-1 ring-primary/40"
+                            ? "border-primary ring-2 ring-primary/35 font-black"
                             : isToday
-                              ? "border-primary/40 bg-muted/60 font-semibold"
-                              : "border-transparent hover:bg-muted/60",
-                          dayItems.length > 0 && !isSelected && "bg-card border-border/70"
+                              ? "border-primary/60 font-extrabold"
+                              : dayExp > 0 || dayItems.length > 0
+                                ? ""
+                                : "border-transparent hover:bg-muted/60",
+                          dayItems.length > 0 && !isSelected && dayExp === 0 && "bg-card border-border/70"
                         )}
                       >
-                        <span>{cell.day}</span>
+                        <span className={cn("leading-none", isSelected && "text-primary")}>
+                          {cell.day}
+                        </span>
+
+                        {dayExp > 0 && !hideAmounts ? (
+                          <span className="max-w-full truncate text-[9px] font-black leading-none text-foreground/85 tabular-nums">
+                            {formatShortCompactVnd(dayExp)}
+                          </span>
+                        ) : (
+                          <span className="h-2" />
+                        )}
+
                         {dayItems.length > 0 ? (
                           <div className="flex items-center justify-center gap-0.5 flex-wrap max-w-full">
                             {dayItems.slice(0, 3).map((item) => (
@@ -517,7 +609,7 @@ export function CalendarView() {
                               />
                             ))}
                             {dayItems.length > 3 && (
-                              <span className="text-[9px] leading-none text-muted-foreground">
+                              <span className="text-[8px] leading-none text-muted-foreground">
                                 +{dayItems.length - 3}
                               </span>
                             )}
@@ -530,19 +622,23 @@ export function CalendarView() {
                   })}
                 </div>
 
-                {/* Chú thích chấm màu */}
-                <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-muted-foreground">
+                {/* Chú thích bản đồ nhiệt & chấm hóa đơn */}
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-1 text-[11px] font-bold text-muted-foreground">
                   <span className="inline-flex items-center gap-1">
-                    <span className="size-2 rounded-full bg-red-700" />
-                    Quá hạn / Gấp
+                    <span className="size-3 rounded-md border border-emerald-300 bg-[#E8FBF3] dark:border-emerald-700 dark:bg-emerald-950/60" />
+                    Chi nhẹ
                   </span>
                   <span className="inline-flex items-center gap-1">
-                    <span className="size-2 rounded-full bg-amber-500" />
-                    Sắp tới / Dùng thử
+                    <span className="size-3 rounded-md border border-amber-300 bg-[#FEF3C7] dark:border-amber-700 dark:bg-amber-950/60" />
+                    Vừa mức
                   </span>
                   <span className="inline-flex items-center gap-1">
-                    <span className="size-2 rounded-full bg-emerald-500" />
-                    An toàn (&gt; 7 ngày)
+                    <span className="size-3 rounded-md border border-rose-300 bg-[#FFE4EC] dark:border-rose-700 dark:bg-rose-950/60" />
+                    Chi cao
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="size-2 rounded-full bg-red-600" />
+                    Hóa đơn đến hạn
                   </span>
                 </div>
               </>
@@ -550,33 +646,129 @@ export function CalendarView() {
           </CardContent>
         </Card>
 
-        {/* Cột phải: Chi tiết ngày đang chọn */}
+        {/* Cột phải: Chi tiết ngày đang chọn (Thu/Chi + Hóa đơn + nút + Ghi ngày này) */}
         <Card className="lg:col-span-5">
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">
-              Ngày {formatDisplayDate(selectedDate)}
-            </CardTitle>
-            <CardDescription className="text-xs">
-              {selectedDayItems.length > 0
-                ? `${selectedDayItems.length} khoản đến hạn vào ngày này`
-                : "Không có khoản chi nào đến hạn vào ngày này."}
-            </CardDescription>
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <CardTitle className="text-base font-black">
+                  Ngày {formatDisplayDate(selectedDate)}
+                </CardTitle>
+                <CardDescription className="text-xs font-semibold">
+                  {selectedDayTx.length > 0 || selectedDayItems.length > 0
+                    ? `${selectedDayTx.length} giao dịch · ${selectedDayItems.length} hóa đơn`
+                    : "Chưa có giao dịch hay hóa đơn trong ngày này."}
+                </CardDescription>
+              </div>
+              <Button
+                type="button"
+                size="xs"
+                onClick={() =>
+                  window.dispatchEvent(
+                    new CustomEvent("tingvi:open-quick-add", {
+                      detail: { date: selectedDate },
+                    })
+                  )
+                }
+              >
+                <Plus className="size-3.5" />
+                Ghi ngày này
+              </Button>
+            </div>
+            {(selectedDayExpense > 0 || selectedDayIncome > 0) && (
+              <div className="flex flex-wrap items-center gap-3 pt-1 text-xs font-extrabold tabular-nums">
+                {selectedDayExpense > 0 && (
+                  <span className="text-rose-600 dark:text-rose-400">
+                    Chi: {hideAmounts ? "••••" : `-${formatVND(selectedDayExpense)}`}
+                  </span>
+                )}
+                {selectedDayIncome > 0 && (
+                  <span className="text-emerald-600 dark:text-emerald-400">
+                    Thu: {hideAmounts ? "••••" : `+${formatVND(selectedDayIncome)}`}
+                  </span>
+                )}
+              </div>
+            )}
           </CardHeader>
 
           <CardContent className="space-y-3">
             {loading ? (
-              <Skeleton className="h-32 w-full rounded-xl" />
-            ) : selectedDayItems.length === 0 ? (
-              <div className="rounded-xl border border-dashed py-10 px-4 text-center text-xs text-muted-foreground">
-                Chọn ngày có chấm màu trên lịch để xem chi tiết khoản cần đóng.
+              <Skeleton className="h-32 w-full rounded-2xl" />
+            ) : selectedDayItems.length === 0 && selectedDayTx.length === 0 ? (
+              <div className="rounded-2xl border-2 border-dashed py-8 px-4 text-center text-xs font-semibold text-muted-foreground">
+                Chạm vào bất kỳ ngày nào trên lịch để xem Thu/Chi &amp; Hóa đơn, hoặc bấm &ldquo;Ghi ngày này&rdquo; để bổ sung nhé!
               </div>
             ) : (
-              selectedDayItems.map((item) => {
+              <>
+                {selectedDayTx.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-[11px] font-black uppercase tracking-wider text-muted-foreground">
+                      Chi / Thu trong ngày
+                    </p>
+                    {selectedDayTx.map((tx) => {
+                      const cat = getTxCategoryMeta(tx.category, tx.type);
+                      const isInc = tx.type === "income";
+                      return (
+                        <button
+                          key={tx.id}
+                          type="button"
+                          onClick={() =>
+                            window.dispatchEvent(
+                              new CustomEvent("tingvi:open-quick-add", {
+                                detail: { tx },
+                              })
+                            )
+                          }
+                          className="flex w-full items-center justify-between gap-2 rounded-2xl border-2 border-border bg-card px-3 py-2 text-left transition-colors hover:bg-muted/40 cursor-pointer"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className={cn(
+                                "flex size-8 shrink-0 items-center justify-center rounded-xl text-base",
+                                cat.softBgClass
+                              )}
+                            >
+                              {cat.emoji}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="truncate text-xs font-black text-foreground">
+                                {tx.note?.trim() || cat.label}
+                              </p>
+                              <p className="truncate text-[10px] font-bold text-muted-foreground">
+                                {cat.label}
+                                {tx.wallet_name ? ` · ${tx.wallet_name}` : ""}
+                              </p>
+                            </div>
+                          </div>
+                          <span
+                            className={cn(
+                              "shrink-0 text-xs font-black tabular-nums whitespace-nowrap",
+                              isInc
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : "text-rose-600 dark:text-rose-400"
+                            )}
+                          >
+                            {hideAmounts
+                              ? "••••"
+                              : `${isInc ? "+" : "-"}${formatVND(tx.amount)}`}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {selectedDayItems.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-[11px] font-black uppercase tracking-wider text-muted-foreground">
+                      Hóa đơn định kỳ
+                    </p>
+                    {selectedDayItems.map((item) => {
                 const isExactCurrentDue = item.next_due_date === selectedDate;
                 return (
                   <div
                     key={`${selectedDate}-${item.id}`}
-                    className="rounded-xl border bg-muted/30 p-3 space-y-2.5"
+                    className="rounded-2xl border-2 border-border bg-muted/30 p-3 space-y-2.5"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
@@ -659,7 +851,10 @@ export function CalendarView() {
                     </div>
                   </div>
                 );
-              })
+              })}
+                  </div>
+                )}
+              </>
             )}
           </CardContent>
         </Card>

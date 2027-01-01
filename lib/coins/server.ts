@@ -6,6 +6,7 @@ import {
   type CoinRewardReason,
 } from "@/src/lib/coin-rewards";
 import { type MascotEquipped } from "@/src/lib/mascot-items";
+import { FREE_LIMITS, PRO_LIMITS } from "@/src/lib/pro-entitlements";
 import { isUserPro } from "@/src/lib/subscription";
 
 type AdminSupabaseClient = ReturnType<typeof createAdminClient>;
@@ -15,26 +16,39 @@ export interface ServerCoinRewardResult {
   ting_coins: number;
   daily_coin_earned: number;
   remaining_today: number;
+  daily_cap: number;
+  is_pro: boolean;
   reason: CoinRewardReason;
+  label?: string;
 }
 
 /**
- * Thưởng Xu TingVí an toàn trên server (trần 60 Xu/ngày).
- * Với "daily_checkin": chỉ thưởng 1 lần duy nhất nếu ngày thưởng gần nhất khác hôm nay.
+ * Thưởng Xu TingVí an toàn trên server:
+ * - Miễn phí: 1x Xu, trần 60 Xu/ngày.
+ * - TingVí Pro: 2x Xu, trần 120 Xu/ngày (kèm nhãn vui "👑 +XX Xu (x2 TingVí Pro!)").
  */
 export async function grantCoinsToUser(
   admin: AdminSupabaseClient,
   userId: string,
-  reason: CoinRewardReason
+  reason: CoinRewardReason,
+  email?: string | null
 ): Promise<ServerCoinRewardResult> {
   const todayISO = getTodayInHoChiMinh();
-  const requested = COIN_REWARD_AMOUNTS[reason];
+  const baseRequested = COIN_REWARD_AMOUNTS[reason];
 
   const { data: profile } = await admin
     .from("profiles")
-    .select("ting_coins, daily_coin_earned, last_coin_reward_date")
+    .select("ting_coins, daily_coin_earned, last_coin_reward_date, plan, pro_expires_at")
     .eq("id", userId)
     .maybeSingle();
+
+  const isPro = isUserPro(
+    { plan: profile?.plan, pro_expires_at: profile?.pro_expires_at },
+    email
+  );
+  const dailyCap = isPro
+    ? PRO_LIMITS.maxDailyCoins
+    : FREE_LIMITS.maxDailyCoins;
 
   const currentCoins = Number(profile?.ting_coins ?? 50);
   const dailyEarned = Number(profile?.daily_coin_earned ?? 0);
@@ -46,7 +60,9 @@ export async function grantCoinsToUser(
       granted: 0,
       ting_coins: currentCoins,
       daily_coin_earned: dailyEarned,
-      remaining_today: Math.max(0, 60 - dailyEarned),
+      remaining_today: Math.max(0, dailyCap - dailyEarned),
+      daily_cap: dailyCap,
+      is_pro: isPro,
       reason,
     };
   }
@@ -55,8 +71,9 @@ export async function grantCoinsToUser(
     currentCoins,
     dailyEarned,
     lastRewardDate: lastDate,
-    requestedAmount: requested,
+    requestedAmount: baseRequested,
     todayISO,
+    isPro,
   });
 
   if (calc.granted <= 0) {
@@ -65,6 +82,8 @@ export async function grantCoinsToUser(
       ting_coins: calc.nextCoins,
       daily_coin_earned: calc.nextDailyEarned,
       remaining_today: calc.remainingToday,
+      daily_cap: calc.dailyCap,
+      is_pro: isPro,
       reason,
     };
   }
@@ -80,19 +99,29 @@ export async function grantCoinsToUser(
     { onConflict: "id" }
   );
 
+  const label = isPro
+    ? `👑 +${calc.granted} Xu (x2 TingVí Pro!)`
+    : undefined;
+
   return {
     granted: calc.granted,
     ting_coins: calc.nextCoins,
     daily_coin_earned: calc.nextDailyEarned,
     remaining_today: calc.remainingToday,
+    daily_cap: calc.dailyCap,
+    is_pro: isPro,
     reason,
+    label,
   };
 }
 
 export interface UserMascotStateDTO {
   ting_coins: number;
   daily_coin_earned: number;
+  daily_coin_cap: number;
   streak_freezes: number;
+  max_streak_freezes: number;
+  mascot_affection: number;
   equipped: MascotEquipped;
   inventory: string[];
   sound_enabled: boolean;
@@ -108,7 +137,7 @@ export async function getUserMascotState(
     admin
       .from("profiles")
       .select(
-        "ting_coins, daily_coin_earned, last_coin_reward_date, streak_freezes, equipped_hat, equipped_eyewear, equipped_accessory, sound_enabled, plan, pro_expires_at"
+        "ting_coins, daily_coin_earned, last_coin_reward_date, streak_freezes, mascot_affection, equipped_hat, equipped_eyewear, equipped_accessory, sound_enabled, plan, pro_expires_at"
       )
       .eq("id", userId)
       .maybeSingle(),
@@ -129,7 +158,14 @@ export async function getUserMascotState(
   return {
     ting_coins: Number(p?.ting_coins ?? 50),
     daily_coin_earned: isSameDay ? Number(p?.daily_coin_earned ?? 0) : 0,
+    daily_coin_cap: isPro
+      ? PRO_LIMITS.maxDailyCoins
+      : FREE_LIMITS.maxDailyCoins,
     streak_freezes: Math.max(0, Number(p?.streak_freezes ?? 1)),
+    max_streak_freezes: isPro
+      ? PRO_LIMITS.maxStreakFreezes
+      : FREE_LIMITS.maxStreakFreezes,
+    mascot_affection: Math.max(0, Number(p?.mascot_affection ?? 10)),
     equipped: {
       hat: p?.equipped_hat ?? null,
       eyewear: p?.equipped_eyewear ?? null,

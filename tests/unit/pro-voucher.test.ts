@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   calculateStackedProExpiry,
+  getLowestProPriceShortLabel,
   getProRemainingDays,
   isLifetimeProExpiry,
   normalizeProPlanType,
@@ -11,22 +12,31 @@ import {
   calculateVoucherDiscount,
   normalizeVoucherCode,
   validateVoucherRecord,
+  VIETQR_MIN_AMOUNT_NOTE,
+  VIETQR_MIN_TRANSFER_AMOUNT,
   type ProVoucherRecord,
 } from "@/src/lib/pro-voucher";
 
-describe("src/lib/pro-plans.ts — Cấu hình 3 gói TingVí Pro & cộng dồn ngày", () => {
-  it("định nghĩa đúng 3 gói Tháng (19k), Năm (119k / gốc 228k) và Trọn đời (249k)", () => {
-    expect(PRO_VIP_PLANS.monthly.price).toBe(19_000);
+describe("src/lib/pro-plans.ts — Bảng giá Ưu đãi Ra Mắt (2k / 10k / 20k) & cộng dồn ngày", () => {
+  it("định nghĩa đúng 3 gói Ra Mắt kèm giá gốc gạch ngang và nhãn tiết kiệm", () => {
+    expect(PRO_VIP_PLANS.monthly.amount).toBe(2_000);
+    expect(PRO_VIP_PLANS.monthly.originalAmount).toBe(19_000);
     expect(PRO_VIP_PLANS.monthly.durationDays).toBe(30);
+    expect(PRO_VIP_PLANS.monthly.badge).toContain("-89%");
 
-    expect(PRO_VIP_PLANS.yearly.price).toBe(119_000);
-    expect(PRO_VIP_PLANS.yearly.originalPrice).toBe(228_000);
+    expect(PRO_VIP_PLANS.yearly.amount).toBe(10_000);
+    expect(PRO_VIP_PLANS.yearly.originalAmount).toBe(119_000);
     expect(PRO_VIP_PLANS.yearly.durationDays).toBe(365);
     expect(PRO_VIP_PLANS.yearly.isDefault).toBe(true);
+    expect(PRO_VIP_PLANS.yearly.badge).toContain("-92%");
 
-    expect(PRO_VIP_PLANS.lifetime.price).toBe(249_000);
+    expect(PRO_VIP_PLANS.lifetime.amount).toBe(20_000);
+    expect(PRO_VIP_PLANS.lifetime.originalAmount).toBe(249_000);
     expect(PRO_VIP_PLANS.lifetime.durationDays).toBe(36_500);
     expect(PRO_VIP_PLANS.lifetime.isLifetime).toBe(true);
+    expect(PRO_VIP_PLANS.lifetime.badge).toContain("-92%");
+
+    expect(getLowestProPriceShortLabel()).toBe("2k");
   });
 
   it("chuẩn hóa tương thích cả plan_type mới lẫn plan_code cũ", () => {
@@ -49,23 +59,20 @@ describe("src/lib/pro-plans.ts — Cấu hình 3 gói TingVí Pro & cộng dồn
   it("cộng dồn chính xác số ngày cho cả 3 gói (30, 365, 36500 ngày) không mất ngày dư", () => {
     const now = new Date("2027-01-01T00:00:00.000Z");
 
-    // Gói Tháng cho user chưa có Pro -> +30 ngày
     const exp30 = calculateStackedProExpiry(null, 30, now);
     expect(exp30).toBe("2027-01-31T00:00:00.000Z");
     expect(getProRemainingDays(exp30, now)).toBe(30);
     expect(isLifetimeProExpiry(exp30, now)).toBe(false);
 
-    // Đang còn hạn tới 2027-01-31, gia hạn thêm Gói Năm (+365 ngày) -> 2028-01-31
     const stackedYear = calculateStackedProExpiry(exp30, 365, now);
     expect(stackedYear).toBe("2028-01-31T00:00:00.000Z");
 
-    // Nâng cấp lên Gói Trọn đời (+36500 ngày) -> nhận diện là Thành viên Trọn đời
     const lifetimeExp = calculateStackedProExpiry(stackedYear, 36_500, now);
     expect(isLifetimeProExpiry(lifetimeExp, now)).toBe(true);
   });
 });
 
-describe("src/lib/pro-voucher.ts — Xác thực & tính giảm giá mã ưu đãi Pro", () => {
+describe("src/lib/pro-voucher.ts — Xác thực, tính giảm giá & giữ sàn tối thiểu VietQR 2.000đ", () => {
   const baseVoucher: ProVoucherRecord = {
     id: "v-1",
     code: "TINGVI50",
@@ -87,7 +94,9 @@ describe("src/lib/pro-voucher.ts — Xác thực & tính giảm giá mã ưu đ�
   it("kiểm tra hợp lệ voucher: đang bật, chưa hết hạn, còn lượt và chưa dùng trước đó", () => {
     const now = new Date("2027-06-01T00:00:00.000Z");
 
-    expect(validateVoucherRecord(baseVoucher, { alreadyRedeemed: false, now }).valid).toBe(true);
+    expect(
+      validateVoucherRecord(baseVoucher, { alreadyRedeemed: false, now }).valid
+    ).toBe(true);
 
     expect(
       validateVoucherRecord({ ...baseVoucher, is_active: false }, { now }).reason
@@ -109,51 +118,74 @@ describe("src/lib/pro-voucher.ts — Xác thực & tính giảm giá mã ưu đ�
     ).toBe("already_used");
   });
 
-  it("tính đúng giảm giá % (TINGVI50), giảm tiền cố định không âm và tặng ngày Pro (TANTHUPRO)", () => {
-    // Giảm 50% trên Gói Năm 119.000đ -> làm tròn đẹp hàng nghìn còn 60.000đ (giảm 59.000đ)
-    const pct50 = calculateVoucherDiscount(119_000, {
+  it("giảm đúng 50% cho Gói Năm (10k -> 5k) và Trọn đời (20k -> 10k)", () => {
+    const yearly50 = calculateVoucherDiscount(10_000, {
       discount_type: "percent",
       discount_value: 50,
     });
-    expect(pct50.finalAmount).toBe(60_000);
-    expect(pct50.discountAmount).toBe(59_000);
-    expect(pct50.isFreeActivation).toBe(false);
+    expect(yearly50.finalAmount).toBe(5_000);
+    expect(yearly50.discountAmount).toBe(5_000);
+    expect(yearly50.minFloorApplied).toBe(false);
+    expect(yearly50.floorNote).toBeNull();
 
-    // Giảm 100% -> 0đ + cho kích hoạt miễn phí
-    const pct100 = calculateVoucherDiscount(119_000, {
+    const lifetime50 = calculateVoucherDiscount(20_000, {
+      discount_type: "percent",
+      discount_value: 50,
+    });
+    expect(lifetime50.finalAmount).toBe(10_000);
+    expect(lifetime50.discountAmount).toBe(10_000);
+    expect(lifetime50.minFloorApplied).toBe(false);
+  });
+
+  it("giữ sàn tối thiểu 2.000đ cho VietQR khi giá sau giảm rơi vào 1đ – 1.999đ", () => {
+    // Áp mã giảm 50% lên Gói Tháng 2.000đ -> 1.000đ < 2.000đ -> giữ sàn 2.000đ
+    const monthly50 = calculateVoucherDiscount(2_000, {
+      discount_type: "percent",
+      discount_value: 50,
+    });
+    expect(monthly50.finalAmount).toBe(VIETQR_MIN_TRANSFER_AMOUNT);
+    expect(monthly50.discountAmount).toBe(0);
+    expect(monthly50.isFreeActivation).toBe(false);
+    expect(monthly50.minFloorApplied).toBe(true);
+    expect(monthly50.floorNote).toBe(VIETQR_MIN_AMOUNT_NOTE);
+
+    // Áp mã giảm cố định 9.000đ lên Gói Năm 10.000đ -> còn 1.000đ -> giữ sàn 2.000đ (giảm thực 8.000đ)
+    const fixedFloor = calculateVoucherDiscount(10_000, {
+      discount_type: "fixed",
+      discount_value: 9_000,
+    });
+    expect(fixedFloor.finalAmount).toBe(2_000);
+    expect(fixedFloor.discountAmount).toBe(8_000);
+    expect(fixedFloor.minFloorApplied).toBe(true);
+    expect(fixedFloor.floorNote).toBe(VIETQR_MIN_AMOUNT_NOTE);
+  });
+
+  it("kích hoạt miễn phí ngay cho mã giảm 100%, mã giảm cố định >= giá gói, và mã free_days", () => {
+    const pct100 = calculateVoucherDiscount(2_000, {
       discount_type: "percent",
       discount_value: 100,
     });
     expect(pct100.finalAmount).toBe(0);
-    expect(pct100.discountAmount).toBe(119_000);
     expect(pct100.isFreeActivation).toBe(true);
+    expect(pct100.minFloorApplied).toBe(false);
 
-    // Giảm tiền cố định bình thường
-    const fixedNormal = calculateVoucherDiscount(119_000, {
+    const fixedFull = calculateVoucherDiscount(2_000, {
       discount_type: "fixed",
-      discount_value: 20_000,
+      discount_value: 5_000,
     });
-    expect(fixedNormal.finalAmount).toBe(99_000);
-    expect(fixedNormal.discountAmount).toBe(20_000);
-    expect(fixedNormal.isFreeActivation).toBe(false);
+    expect(fixedFull.finalAmount).toBe(0);
+    expect(fixedFull.discountAmount).toBe(2_000);
+    expect(fixedFull.isFreeActivation).toBe(true);
+    expect(fixedFull.minFloorApplied).toBe(false);
 
-    // Giảm tiền cố định vượt quá giá gói -> tuyệt đối không âm (chặn tại 0đ)
-    const fixedOverflow = calculateVoucherDiscount(19_000, {
-      discount_type: "fixed",
-      discount_value: 50_000,
-    });
-    expect(fixedOverflow.finalAmount).toBe(0);
-    expect(fixedOverflow.discountAmount).toBe(19_000);
-    expect(fixedOverflow.isFreeActivation).toBe(true);
-
-    // Mã tặng ngày miễn phí (TANTHUPRO: 7 ngày)
-    const freeDays = calculateVoucherDiscount(119_000, {
+    const freeDays = calculateVoucherDiscount(10_000, {
       discount_type: "free_days",
       discount_value: 7,
     });
     expect(freeDays.finalAmount).toBe(0);
     expect(freeDays.isFreeActivation).toBe(true);
     expect(freeDays.freeDays).toBe(7);
+    expect(freeDays.minFloorApplied).toBe(false);
     expect(freeDays.badgeText).toContain("7 ngày");
   });
 });

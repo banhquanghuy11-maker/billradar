@@ -2,6 +2,11 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getServerUserProStatus } from "@/lib/pro/server";
+import {
+  buildProLimitReachedBody,
+  canCreateLimitedResource,
+} from "@/src/lib/pro-entitlements";
 import { uuidSchema } from "@/src/lib/validators";
 
 export const runtime = "nodejs";
@@ -87,12 +92,34 @@ export async function POST(request: Request) {
     const limit = Math.round(parsed.data.monthly_limit);
     const category = parsed.data.category;
 
-    const { data: existing } = await admin
-      .from("category_budgets")
-      .select("id")
-      .eq("user_id", user.id)
-      .eq("category", category)
-      .maybeSingle();
+    const [existingRes, countRes, proStatus] = await Promise.all([
+      admin
+        .from("category_budgets")
+        .select("id")
+        .eq("user_id", user.id)
+        .eq("category", category)
+        .maybeSingle(),
+      admin
+        .from("category_budgets")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", user.id),
+      getServerUserProStatus(admin, user.id, user.email),
+    ]);
+
+    const existing = existingRes.data;
+    // Chỉ chặn khi TẠO MỚI danh mục vượt quá 3 mục ở bản Miễn phí (sửa mục đã có vẫn cho phép bình thường)
+    if (!existing) {
+      const check = canCreateLimitedResource(
+        "budgets",
+        Number(countRes.count ?? 0),
+        proStatus.isPro
+      );
+      if (!check.allowed) {
+        return NextResponse.json(buildProLimitReachedBody("budgets"), {
+          status: 403,
+        });
+      }
+    }
 
     const query = existing
       ? admin

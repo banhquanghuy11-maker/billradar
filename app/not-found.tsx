@@ -19,8 +19,8 @@ export default function NotFoundPage() {
           <CardContent className="flex flex-col items-center gap-4 px-5 py-8">
             <TingViNotFoundMascot className="h-36 w-40" />
 
-            <span className="inline-flex items-center rounded-full border-2 border-amber-300 bg-amber-100 px-3.5 py-0.5 text-xs font-black tracking-wider text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-              LỖI 404
+            <span className="inline-flex items-center rounded-full border-2 border-amber-300 bg-amber-100 px-3.5 py-0.5 text-xs font-black tracking-wide text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+              Ối! Đi lạc rồi
             </span>
 
             <div className="space-y-1.5">
@@ -28,7 +28,7 @@ export default function NotFoundPage() {
                 Trang bạn tìm không tồn tại
               </h1>
               <p className="text-sm font-semibold leading-relaxed text-muted-foreground">
-                Đường dẫn này có thể đã bị đổi chỗ hoặc không còn hoạt động nữa. Quay về màn hình chính để kiểm tra ví nhé!
+                Đường dẫn này có thể đã đổi chỗ. Quay về Trang chủ với Bé Ví nhé!
               </p>
             </div>
 
@@ -41,10 +41,10 @@ export default function NotFoundPage() {
                 })}
               >
                 <Home className="size-4" />
-                Về màn hình chính
+                Về Trang chủ
               </Link>
               <Link
-                href="/items"
+                href="/wallets"
                 className={buttonVariants({
                   variant: "outline",
                   size: "lg",
@@ -52,7 +52,7 @@ export default function NotFoundPage() {
                 })}
               >
                 <ReceiptText className="size-4" />
-                Xem khoản chi
+                Mở Ví của bạn
               </Link>
             </div>
           </CardContent>

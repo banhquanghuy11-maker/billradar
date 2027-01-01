@@ -43,6 +43,7 @@ export default async function DashboardLayout({
   let proExpiresAt: string | null = null;
   let tingCoins = 50;
   let streakFreezes = 1;
+  let mascotAffection = 10;
   let equippedHat: string | null = null;
   let equippedEyewear: string | null = null;
   let equippedAccessory: string | null = null;
@@ -63,7 +64,7 @@ export default async function DashboardLayout({
       reader
         .from("profiles")
         .select(
-          "display_name, full_name, avatar_url, plan, pro_expires_at, ting_coins, streak_freezes, equipped_hat, equipped_eyewear, equipped_accessory, sound_enabled, onboarding_completed"
+          "display_name, full_name, avatar_url, plan, pro_expires_at, ting_coins, streak_freezes, mascot_affection, equipped_hat, equipped_eyewear, equipped_accessory, sound_enabled, onboarding_completed"
         )
         .eq("id", user.id)
         .maybeSingle(),
@@ -101,6 +102,9 @@ export default async function DashboardLayout({
     }
     if (typeof profile?.streak_freezes === "number") {
       streakFreezes = Math.max(0, profile.streak_freezes);
+    }
+    if (typeof profile?.mascot_affection === "number") {
+      mascotAffection = Math.max(0, profile.mascot_affection);
     }
     equippedHat = profile?.equipped_hat ?? null;
     equippedEyewear = profile?.equipped_eyewear ?? null;
@@ -142,6 +146,7 @@ export default async function DashboardLayout({
         proExpiresAt,
         tingCoins,
         streakFreezes,
+        mascotAffection,
         equipped: {
           hat: equippedHat,
           eyewear: equippedEyewear,

@@ -2,8 +2,13 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getServerUserProStatus } from "@/lib/pro/server";
 import { ensureDefaultWallets } from "@/lib/wallets/server";
 import { type PiggyBankDTO, type PiggyLogDTO } from "@/src/lib/piggy";
+import {
+  buildProLimitReachedBody,
+  canCreateLimitedResource,
+} from "@/src/lib/pro-entitlements";
 import { isoDateSchema, uuidSchema } from "@/src/lib/validators";
 import { normalizeWalletColor } from "@/src/lib/wallets";
 import type { Database } from "@/types/database";
@@ -173,6 +178,29 @@ export async function POST(request: Request) {
     const nowIso = new Date().toISOString();
 
     const admin = createAdminClient();
+
+    // Kiểm tra giới hạn bản Miễn phí (tối đa 3 ống heo đang mở — không tính ống đã hoàn thành)
+    const [openPiggyCountRes, proStatus] = await Promise.all([
+      admin
+        .from("piggy_banks")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", user.id)
+        .eq("is_completed", false),
+      getServerUserProStatus(admin, user.id, user.email),
+    ]);
+
+    const openPiggyCount = Number(openPiggyCountRes.count ?? 0);
+    const check = canCreateLimitedResource(
+      "piggy",
+      openPiggyCount,
+      proStatus.isPro
+    );
+    if (!check.allowed) {
+      return NextResponse.json(buildProLimitReachedBody("piggy"), {
+        status: 403,
+      });
+    }
+
     const { data, error } = await admin
       .from("piggy_banks")
       .insert({

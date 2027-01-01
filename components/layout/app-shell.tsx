@@ -92,6 +92,7 @@ interface AppShellProps {
     proExpiresAt?: string | null;
     tingCoins?: number;
     streakFreezes?: number;
+    mascotAffection?: number;
     equipped?: MascotEquipped;
     mascotInventory?: string[];
     soundEnabled?: boolean;
@@ -112,6 +113,7 @@ export function AppShell({ user, children }: AppShellProps) {
         userId={user?.id ?? ""}
         initialCoins={user?.tingCoins ?? 50}
         initialStreakFreezes={user?.streakFreezes ?? 1}
+        initialAffection={user?.mascotAffection ?? 10}
         initialEquipped={user?.equipped}
         initialInventory={user?.mascotInventory ?? []}
         initialSoundEnabled={user?.soundEnabled ?? true}
@@ -140,6 +142,7 @@ function AppShellInner({ user, children }: AppShellProps) {
   const [feedbackOpen, setFeedbackOpen] = React.useState(false);
   const [quickAddOpen, setQuickAddOpen] = React.useState(false);
   const [editingTx, setEditingTx] = React.useState<TransactionDTO | null>(null);
+  const [quickAddDate, setQuickAddDate] = React.useState<string | null>(null);
   const [recurringModalOpen, setRecurringModalOpen] = React.useState(false);
 
   const [liveFullName, setLiveFullName] = React.useState<string | null>(
@@ -254,8 +257,12 @@ function AppShellInner({ user, children }: AppShellProps) {
     };
 
     const handleOpenQuickAdd = (event: Event) => {
-      const custom = event as CustomEvent<{ tx?: TransactionDTO | null }>;
+      const custom = event as CustomEvent<{
+        tx?: TransactionDTO | null;
+        date?: string | null;
+      }>;
       setEditingTx(custom.detail?.tx ?? null);
+      setQuickAddDate(custom.detail?.date ?? null);
       setQuickAddOpen(true);
     };
 
@@ -661,9 +668,13 @@ function AppShellInner({ user, children }: AppShellProps) {
         open={quickAddOpen}
         onOpenChange={(open) => {
           setQuickAddOpen(open);
-          if (!open) setEditingTx(null);
+          if (!open) {
+            setEditingTx(null);
+            setQuickAddDate(null);
+          }
         }}
         editingTx={editingTx}
+        initialDate={quickAddDate}
         onSwitchToRecurring={() => setRecurringModalOpen(true)}
       />
 

@@ -1,7 +1,9 @@
 "use client";
 
 import * as React from "react";
+import type { ProEntitlementFeature } from "@/src/lib/pro-entitlements";
 import type { ProFeatureKey } from "@/src/lib/subscription";
+import { ProUpsellSheet } from "@/src/components/pro-upsell-sheet";
 import { ProUpgradeDialog } from "./pro-upgrade-dialog";
 
 export interface ProContextValue {
@@ -10,6 +12,7 @@ export interface ProContextValue {
   plan: "free" | "pro";
   proExpiresAt: string | null;
   openUpgradeModal: (highlightFeature?: ProFeatureKey | null) => void;
+  openUpsell: (feature: ProEntitlementFeature) => void;
   refreshProStatus: () => Promise<{
     isPro: boolean;
     proExpiresAt: string | null;
@@ -22,6 +25,7 @@ const DEFAULT_PRO_CONTEXT: ProContextValue = {
   plan: "free",
   proExpiresAt: null,
   openUpgradeModal: () => {},
+  openUpsell: () => {},
   refreshProStatus: async () => ({ isPro: false, proExpiresAt: null }),
 };
 
@@ -51,6 +55,9 @@ export function ProProvider({
   const [upgradeOpen, setUpgradeOpen] = React.useState(false);
   const [highlightFeature, setHighlightFeature] =
     React.useState<ProFeatureKey | null>(null);
+  const [upsellOpen, setUpsellOpen] = React.useState(false);
+  const [upsellFeature, setUpsellFeature] =
+    React.useState<ProEntitlementFeature | null>(null);
 
   React.useEffect(() => {
     setIsPro(initialIsPro);
@@ -65,6 +72,11 @@ export function ProProvider({
     },
     []
   );
+
+  const openUpsell = React.useCallback((feature: ProEntitlementFeature) => {
+    setUpsellFeature(feature);
+    setUpsellOpen(true);
+  }, []);
 
   const refreshProStatus = React.useCallback(async () => {
     try {
@@ -108,9 +120,18 @@ export function ProProvider({
       plan,
       proExpiresAt,
       openUpgradeModal,
+      openUpsell,
       refreshProStatus,
     }),
-    [isPro, isAdmin, plan, proExpiresAt, openUpgradeModal, refreshProStatus]
+    [
+      isPro,
+      isAdmin,
+      plan,
+      proExpiresAt,
+      openUpgradeModal,
+      openUpsell,
+      refreshProStatus,
+    ]
   );
 
   return (
@@ -124,6 +145,11 @@ export function ProProvider({
         isAdmin={isAdmin}
         proExpiresAt={proExpiresAt}
         onRefreshProStatus={refreshProStatus}
+      />
+      <ProUpsellSheet
+        open={upsellOpen}
+        feature={upsellFeature}
+        onOpenChange={setUpsellOpen}
       />
     </ProContext.Provider>
   );

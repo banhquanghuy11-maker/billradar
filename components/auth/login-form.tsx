@@ -336,15 +336,15 @@ export function LoginForm() {
           </div>
         </div>
 
-        {/* Cột đăng nhập: Nút Google nổi khối ở trên, Email/Password gọn gàng bên dưới */}
+        {/* Cột đăng nhập: Nút Google nổi khối ở trên, Email & Mật khẩu gọn gàng bên dưới */}
         <div className="lg:col-span-6">
-          <Card className="border-2 border-slate-200 shadow-[0_8px_0_0_rgba(15,23,42,0.06)] dark:border-slate-700">
+          <Card className="border-2 border-border shadow-[0_8px_0_0_rgba(180,165,142,0.18)] dark:shadow-[0_8px_0_0_rgba(0,0,0,0.4)]">
             <CardHeader className="pb-2 text-center">
               <CardTitle className="text-xl font-black">
-                Bắt đầu với TingVí
+                Chào mừng đến TingVí! 👋
               </CardTitle>
               <CardDescription>
-                Vào ví chỉ trong 1 chạm — miễn phí và đồng bộ mọi thiết bị.
+                Ghi chi tiêu 3 giây &amp; nhắc hóa đơn tự động — miễn phí.
               </CardDescription>
             </CardHeader>
 
@@ -394,7 +394,7 @@ export function LoginForm() {
                 type="button"
                 variant="outline"
                 size="lg"
-                className="h-13 w-full rounded-2xl border-2 border-slate-200 border-b-4 border-b-slate-300 bg-white text-base font-extrabold text-slate-800 hover:bg-slate-50 active:border-b-0 active:translate-y-1 dark:bg-slate-900 dark:text-slate-100"
+                className="h-13 w-full rounded-2xl border-2 border-[#EAE4DA] border-b-4 border-b-[#DCD3C4] bg-white text-base font-extrabold text-foreground hover:bg-[#FFF8EE] active:border-b-0 active:translate-y-[3px] dark:border-[#2C3547] dark:border-b-[#151A24] dark:bg-[#222938] dark:text-[#F4F6FA] dark:hover:bg-[#2A3346]"
                 onClick={handleGoogleLogin}
                 disabled={isLoading || isGoogleLoading}
               >
@@ -456,9 +456,17 @@ export function LoginForm() {
                     </div>
 
                     <div className="space-y-1.5">
-                      <Label htmlFor="login-password" className="font-bold">
-                        Mật khẩu
-                      </Label>
+                      <div className="flex items-center justify-between gap-2">
+                        <Label htmlFor="login-password" className="font-bold">
+                          Mật khẩu
+                        </Label>
+                        <Link
+                          href="/forgot-password"
+                          className="text-xs font-extrabold text-primary hover:underline"
+                        >
+                          Quên mật khẩu?
+                        </Link>
+                      </div>
                       <div className="relative">
                         <Input
                           id="login-password"

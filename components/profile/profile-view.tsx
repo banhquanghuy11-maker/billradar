@@ -28,6 +28,7 @@ import {
   type CoverThemeKey,
 } from "@/src/lib/avatar-presets";
 import type { GamificationSummary } from "@/src/lib/gamification";
+import { getLowestProPriceShortLabel } from "@/src/lib/pro-plans";
 import { formatProExpiryDateVn } from "@/src/lib/subscription";
 import { TingViMascot } from "@/components/brand/tingvi-mascot";
 import { GroupIconBadge } from "@/components/groups/group-icon";
@@ -108,7 +109,8 @@ function formatJoinedMonthYear(iso: string): string {
 
 export function ProfileView() {
   const { isPro, isAdmin, proExpiresAt, openUpgradeModal } = usePro();
-  const { tingCoins, streakFreezes, openWardrobe } = useMascot();
+  const { tingCoins, streakFreezes, mascotAffection, openWardrobe, openQuests } =
+    useMascot();
   const [data, setData] = React.useState<ProfilePageResponse | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
@@ -419,7 +421,7 @@ export function ProfileView() {
                   className="inline-flex items-center gap-1 rounded-full border-2 border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-black text-amber-800 hover:bg-amber-100 cursor-pointer dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
                 >
                   <Crown className="size-3 text-amber-500" />
-                  Nâng cấp Pro
+                  Lên Pro · Chỉ từ {getLowestProPriceShortLabel()}
                 </Link>
               )}
               {profile.share_bank_in_groups && (
@@ -468,12 +470,12 @@ export function ProfileView() {
         />
       )}
 
-      {/* 1.5. TỦ ĐỒ BÉ VÍ CHIBI */}
-      <Card className="border-rose-200/90 bg-gradient-to-r from-[#FFE4EC]/75 via-card to-[#FEF3C7]/60 dark:border-rose-900/60 dark:from-rose-950/35 dark:via-card dark:to-amber-950/20">
-        <CardContent className="flex items-center justify-between gap-3 p-4">
+      {/* 1.5. SÂN KHẤU BÉ VÍ CHIBI + ĐIỂM THÂN THIẾT + NHIỆM VỤ */}
+      <Card className="border-rose-200/90 bg-gradient-to-r from-[#FFE4EC]/80 via-card to-[#FEF3C7]/60 dark:border-rose-900/60 dark:from-rose-950/35 dark:via-card dark:to-amber-950/20">
+        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3 min-w-0">
-            <TingViMascot variant="happy" animated className="size-15 shrink-0" />
-            <div className="min-w-0 space-y-0.5">
+            <TingViMascot variant="happy" animated className="size-16 shrink-0" />
+            <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-1.5">
                 <p className="text-sm sm:text-base font-black text-foreground">
                   Tủ đồ Bé Ví
@@ -481,23 +483,38 @@ export function ProfileView() {
                 <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-black text-amber-900 tabular-nums dark:bg-amber-950/80 dark:text-amber-200">
                   🪙 {tingCoins} Xu
                 </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#FFE4EC] px-2 py-0.5 text-[11px] font-black text-rose-700 tabular-nums dark:bg-rose-950/80 dark:text-rose-200">
+                  ❤️ {mascotAffection} thân thiết
+                </span>
               </div>
               <p className="truncate text-xs font-bold text-muted-foreground">
-                Đổi mũ, kính &amp; phụ kiện cực xinh cho Bé Ví
+                Đổi mũ, kính, phụ kiện &amp; nhận quà nhiệm vụ mỗi ngày
               </p>
             </div>
           </div>
 
-          <Button
-            type="button"
-            size="sm"
-            variant="accent"
-            onClick={openWardrobe}
-            className="shrink-0"
-          >
-            <Shirt className="size-4" />
-            <span>Phối đồ</span>
-          </Button>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={openQuests}
+              className="flex-1 sm:flex-none"
+            >
+              <Sparkles className="size-3.5 text-amber-500" />
+              <span>Nhiệm vụ</span>
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="accent"
+              onClick={openWardrobe}
+              className="flex-1 sm:flex-none"
+            >
+              <Shirt className="size-4" />
+              <span>Phối đồ</span>
+            </Button>
+          </div>
         </CardContent>
       </Card>
 

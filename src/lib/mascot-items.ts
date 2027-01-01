@@ -13,6 +13,7 @@ export interface MascotItemDef {
   price: number;
   emoji: string;
   freeForPro?: boolean;
+  proExclusive?: boolean;
   bgClass: string;
 }
 
@@ -67,6 +68,7 @@ export const MASCOT_ITEMS: MascotItemDef[] = [
     price: 120,
     emoji: "👑",
     freeForPro: true,
+    proExclusive: true,
     bgClass: "bg-[#FEF3C7] dark:bg-amber-950/60",
   },
 
@@ -101,6 +103,8 @@ export const MASCOT_ITEMS: MascotItemDef[] = [
     name: "Kính ngôi sao",
     price: 80,
     emoji: "⭐",
+    freeForPro: true,
+    proExclusive: true,
     bgClass: "bg-[#FEF3C7] dark:bg-amber-950/60",
   },
 
@@ -135,6 +139,8 @@ export const MASCOT_ITEMS: MascotItemDef[] = [
     name: "Cánh thiên thần nhỏ",
     price: 100,
     emoji: "🪽",
+    freeForPro: true,
+    proExclusive: true,
     bgClass: "bg-[#F3E8FF] dark:bg-violet-950/60",
   },
 ];
@@ -157,6 +163,6 @@ export function isMascotItemOwned(
 ): boolean {
   const def = getMascotItem(itemKey);
   if (!def) return false;
-  if (def.freeForPro && isPro) return true;
+  if ((def.freeForPro || def.proExclusive) && isPro) return true;
   return inventoryKeys.includes(itemKey);
 }

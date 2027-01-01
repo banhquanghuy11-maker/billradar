@@ -89,6 +89,8 @@ export async function POST(request: Request) {
         final_amount: result.pricing.finalAmount,
         is_free_activation: result.pricing.isFreeActivation,
         free_days: result.pricing.freeDays,
+        min_floor_applied: result.pricing.minFloorApplied,
+        floor_note: result.pricing.floorNote,
         badge_text: result.pricing.badgeText,
       },
     });

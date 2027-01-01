@@ -60,7 +60,7 @@ export default function GlobalErrorPage({
                 })}
               >
                 <Home className="size-4" />
-                Về trang chủ
+                Về Trang chủ
               </Link>
             </div>
           </CardContent>

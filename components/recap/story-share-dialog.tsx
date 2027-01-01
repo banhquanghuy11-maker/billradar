@@ -6,6 +6,7 @@ import {
   Camera,
   ChevronLeft,
   ChevronRight,
+  Crown,
   Download,
   EyeOff,
   Loader2,
@@ -18,11 +19,13 @@ import {
   renderStoryCanvas,
   renderStoryPngBlob,
   STORY_THEME_LIST,
+  STORY_THEMES,
   type StoryShareData,
   type StoryThemeKey,
 } from "@/lib/recap/render-story-canvas";
 import { triggerSparkleBurst } from "@/components/brand/sparkle-burst";
 import { useMascot } from "@/components/mascot/mascot-context";
+import { usePro } from "@/components/pro/pro-context";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -57,6 +60,7 @@ export function StoryShareDialog({
   onOpenChange,
   initialMonthKey,
 }: StoryShareDialogProps) {
+  const { isPro, openUpsell } = usePro();
   const { equipped } = useMascot();
   const [monthKey, setMonthKey] = React.useState<string>(
     () => initialMonthKey || getVnMonthKey()
@@ -211,8 +215,14 @@ export function StoryShareDialog({
     URL.revokeObjectURL(url);
   }
 
+  const isLockedVipTheme = Boolean(STORY_THEMES[theme]?.proOnly && !isPro);
+
   async function handleDownload() {
     if (!storyData) return;
+    if (isLockedVipTheme) {
+      openUpsell("vip_story");
+      return;
+    }
     setExporting("download");
     setErrorMessage(null);
     try {
@@ -231,6 +241,10 @@ export function StoryShareDialog({
 
   async function handleShare() {
     if (!storyData) return;
+    if (isLockedVipTheme) {
+      openUpsell("vip_story");
+      return;
+    }
     setExporting("share");
     setErrorMessage(null);
     try {
@@ -313,9 +327,9 @@ export function StoryShareDialog({
             </Alert>
           )}
 
-          {/* Hàng tùy chọn màu nền + Công tắc Ẩn số tiền */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-border bg-muted/30 p-2.5">
-            <div className="flex items-center gap-1.5">
+          {/* Hàng tùy chọn 5 màu nền (3 miễn phí + 2 VIP Pro) + Công tắc Ẩn số tiền */}
+          <div className="space-y-2 rounded-2xl border-2 border-border bg-muted/30 p-2.5">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
               {STORY_THEME_LIST.map((t) => {
                 const active = theme === t.key;
                 return (
@@ -324,10 +338,12 @@ export function StoryShareDialog({
                     type="button"
                     onClick={() => setTheme(t.key)}
                     className={cn(
-                      "inline-flex items-center gap-1.5 rounded-full border-2 px-2.5 py-1 text-xs font-extrabold transition-all cursor-pointer",
+                      "inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 px-2.5 py-1 text-xs font-extrabold whitespace-nowrap transition-all cursor-pointer",
                       active
-                        ? "border-emerald-500 bg-card text-foreground shadow-xs"
-                        : "border-transparent bg-transparent text-muted-foreground hover:text-foreground"
+                        ? t.proOnly
+                          ? "border-amber-500 bg-[#FEF3C7] text-amber-950 shadow-xs dark:bg-amber-950/70 dark:text-amber-100"
+                          : "border-emerald-500 bg-card text-foreground shadow-xs"
+                        : "border-transparent bg-card/60 text-muted-foreground hover:text-foreground"
                     )}
                   >
                     <span
@@ -337,24 +353,34 @@ export function StoryShareDialog({
                       )}
                     />
                     <span>{t.label}</span>
+                    {t.proOnly && (
+                      <Crown className="size-3 text-amber-500 shrink-0" />
+                    )}
                   </button>
                 );
               })}
             </div>
 
-            <div className="flex items-center gap-2 pl-1">
-              <Label
-                htmlFor="story-hide-amounts"
-                className="inline-flex items-center gap-1 text-xs font-extrabold cursor-pointer"
-              >
-                <EyeOff className="size-3.5 text-muted-foreground" />
-                <span>Ẩn số tiền</span>
-              </Label>
-              <Switch
-                id="story-hide-amounts"
-                checked={hideAmounts}
-                onCheckedChange={(checked) => setHideAmounts(checked)}
-              />
+            <div className="flex items-center justify-between gap-2 px-1">
+              <span className="text-[11px] font-bold text-muted-foreground">
+                {isLockedVipTheme
+                  ? "👑 Đang xem trước khung VIP của TingVí Pro"
+                  : "Chạm để đổi màu nền yêu thích"}
+              </span>
+              <div className="flex items-center gap-2 shrink-0">
+                <Label
+                  htmlFor="story-hide-amounts"
+                  className="inline-flex items-center gap-1 text-xs font-extrabold cursor-pointer"
+                >
+                  <EyeOff className="size-3.5 text-muted-foreground" />
+                  <span>Ẩn số tiền</span>
+                </Label>
+                <Switch
+                  id="story-hide-amounts"
+                  checked={hideAmounts}
+                  onCheckedChange={(checked) => setHideAmounts(checked)}
+                />
+              </div>
             </div>
           </div>
 
@@ -379,14 +405,24 @@ export function StoryShareDialog({
             size="lg"
             disabled={loading || !storyData || exporting !== null}
             onClick={() => void handleDownload()}
-            className="flex-1"
+            className={cn(
+              "flex-1",
+              isLockedVipTheme &&
+                "border-amber-500 border-b-emerald-700 bg-gradient-to-r from-amber-400 via-yellow-400 to-emerald-500 text-slate-950 font-black"
+            )}
           >
             {exporting === "download" ? (
               <Loader2 className="size-4 animate-spin" />
+            ) : isLockedVipTheme ? (
+              <Crown className="size-4" />
             ) : (
               <Download className="size-4" />
             )}
-            <span>Lưu ảnh về máy</span>
+            <span>
+              {isLockedVipTheme
+                ? "Mở khóa khung VIP để lưu"
+                : "Lưu ảnh về máy"}
+            </span>
           </Button>
 
           {canShareApi && (

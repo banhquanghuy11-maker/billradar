@@ -71,9 +71,12 @@ export interface Database {
           last_coin_reward_date: string | null;
           daily_coin_earned: number;
           streak_freezes: number;
+          last_pro_freeze_grant_month: string | null;
           onboarding_completed: boolean;
           referral_code: string | null;
           referred_by: string | null;
+          mascot_affection: number;
+          last_petted_at: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -105,9 +108,12 @@ export interface Database {
           last_coin_reward_date?: string | null;
           daily_coin_earned?: number;
           streak_freezes?: number;
+          last_pro_freeze_grant_month?: string | null;
           onboarding_completed?: boolean;
           referral_code?: string | null;
           referred_by?: string | null;
+          mascot_affection?: number;
+          last_petted_at?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -139,9 +145,12 @@ export interface Database {
           last_coin_reward_date?: string | null;
           daily_coin_earned?: number;
           streak_freezes?: number;
+          last_pro_freeze_grant_month?: string | null;
           onboarding_completed?: boolean;
           referral_code?: string | null;
           referred_by?: string | null;
+          mascot_affection?: number;
+          last_petted_at?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -170,6 +179,7 @@ export interface Database {
           notes: string | null;
           group_id: string | null;
           sinking_saved_amount: number;
+          default_wallet_id: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -195,6 +205,7 @@ export interface Database {
           notes?: string | null;
           group_id?: string | null;
           sinking_saved_amount?: number;
+          default_wallet_id?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -220,6 +231,7 @@ export interface Database {
           notes?: string | null;
           group_id?: string | null;
           sinking_saved_amount?: number;
+          default_wallet_id?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -511,9 +523,9 @@ export interface Database {
         Row: {
           id: string;
           code: string;
-          discount_type: string;
-          discount_value: number;
-          max_uses: number | null;
+          type: string;
+          value: number;
+          max_uses: number;
           used_count: number;
           is_active: boolean;
           expires_at: string | null;
@@ -522,9 +534,9 @@ export interface Database {
         Insert: {
           id?: string;
           code: string;
-          discount_type: string;
-          discount_value: number;
-          max_uses?: number | null;
+          type: string;
+          value: number;
+          max_uses?: number;
           used_count?: number;
           is_active?: boolean;
           expires_at?: string | null;
@@ -533,9 +545,9 @@ export interface Database {
         Update: {
           id?: string;
           code?: string;
-          discount_type?: string;
-          discount_value?: number;
-          max_uses?: number | null;
+          type?: string;
+          value?: number;
+          max_uses?: number;
           used_count?: number;
           is_active?: boolean;
           expires_at?: string | null;
@@ -548,21 +560,18 @@ export interface Database {
           id: string;
           voucher_id: string;
           user_id: string;
-          order_id: string | null;
           redeemed_at: string;
         };
         Insert: {
           id?: string;
           voucher_id: string;
           user_id: string;
-          order_id?: string | null;
           redeemed_at?: string;
         };
         Update: {
           id?: string;
           voucher_id?: string;
           user_id?: string;
-          order_id?: string | null;
           redeemed_at?: string;
         };
         Relationships: [
@@ -844,6 +853,139 @@ export interface Database {
           referred_id?: string;
           reward_coins?: number;
           created_at?: string;
+        };
+        Relationships: [];
+      };
+      quick_pins: {
+        Row: {
+          id: string;
+          user_id: string;
+          title: string;
+          amount: number;
+          category: string;
+          type: string;
+          wallet_id: string | null;
+          emoji: string;
+          sort_order: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          title: string;
+          amount: number;
+          category?: string;
+          type?: string;
+          wallet_id?: string | null;
+          emoji?: string;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          title?: string;
+          amount?: number;
+          category?: string;
+          type?: string;
+          wallet_id?: string | null;
+          emoji?: string;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "quick_pins_wallet_id_fkey";
+            columns: ["wallet_id"];
+            isOneToOne: false;
+            referencedRelation: "wallets";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      personal_debts: {
+        Row: {
+          id: string;
+          user_id: string;
+          direction: string;
+          person_name: string;
+          amount: number;
+          note: string;
+          due_date: string | null;
+          wallet_id: string | null;
+          is_settled: boolean;
+          settled_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          direction: string;
+          person_name: string;
+          amount: number;
+          note?: string;
+          due_date?: string | null;
+          wallet_id?: string | null;
+          is_settled?: boolean;
+          settled_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          direction?: string;
+          person_name?: string;
+          amount?: number;
+          note?: string;
+          due_date?: string | null;
+          wallet_id?: string | null;
+          is_settled?: boolean;
+          settled_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "personal_debts_wallet_id_fkey";
+            columns: ["wallet_id"];
+            isOneToOne: false;
+            referencedRelation: "wallets";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      app_announcements: {
+        Row: {
+          id: string;
+          title: string;
+          message: string;
+          cta_label: string | null;
+          cta_href: string | null;
+          tone: string;
+          is_active: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          title: string;
+          message?: string;
+          cta_label?: string | null;
+          cta_href?: string | null;
+          tone?: string;
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          title?: string;
+          message?: string;
+          cta_label?: string | null;
+          cta_href?: string | null;
+          tone?: string;
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
         };
         Relationships: [];
       };

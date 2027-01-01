@@ -270,6 +270,8 @@ export const payRecurringItemSchema = z.object({
     emptyToUndefined,
     z.string().datetime({ offset: true }).optional()
   ),
+  wallet_id: z.preprocess(emptyStringToNull, uuidSchema.nullable().optional()),
+  record_transaction: z.boolean().optional().default(true),
 });
 
 export const updateProfileSchema = z

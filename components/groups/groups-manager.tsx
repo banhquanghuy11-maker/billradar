@@ -224,7 +224,7 @@ export function GroupsManager() {
                   setSelectedGroupId(group.id);
                 }
               }}
-              className="group flex flex-col justify-between gap-3 rounded-3xl border-2 border-border border-b-4 bg-card p-4 text-left transition-all hover:border-emerald-300 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer dark:hover:border-emerald-700"
+              className="group flex flex-col justify-between gap-3 rounded-3xl border-2 border-border border-b-4 border-b-[#DCD3C4] bg-card p-4 text-left shadow-[0_4px_0_0_rgba(180,165,142,0.14)] transition-all hover:border-emerald-300 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer dark:border-b-[#151A24] dark:shadow-[0_4px_0_0_rgba(0,0,0,0.3)] dark:hover:border-emerald-700"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">

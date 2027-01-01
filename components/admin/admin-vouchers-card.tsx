@@ -55,6 +55,7 @@ export function AdminVouchersCard({
     React.useState<ProVoucherDiscountType>("percent");
   const [discountValue, setDiscountValue] = React.useState("50");
   const [maxUses, setMaxUses] = React.useState("100");
+  const [expiresAt, setExpiresAt] = React.useState("");
   const [creating, setCreating] = React.useState(false);
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
@@ -96,7 +97,8 @@ export function AdminVouchersCard({
           code: trimmed,
           discount_type: discountType,
           discount_value: Number(discountValue),
-          max_uses: maxUses.trim() ? Number(maxUses) : null,
+          max_uses: maxUses.trim() ? Number(maxUses) : 100,
+          expires_at: expiresAt.trim() ? `${expiresAt.trim()}T23:59:59+07:00` : null,
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -107,6 +109,7 @@ export function AdminVouchersCard({
 
       onVouchersChanged([json.voucher as AdminVoucherRow, ...vouchers]);
       setCode("");
+      setExpiresAt("");
       setFormOpen(false);
       onNotice("success", `Đã tạo mã ưu đãi ${json.voucher.code}!`);
     } catch {
@@ -238,11 +241,12 @@ export function AdminVouchersCard({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <Input
               type="number"
               inputMode="numeric"
               min={1}
+              step={1}
               value={discountValue}
               onChange={(e) => setDiscountValue(e.target.value)}
               placeholder={activeTypeMeta.placeholder}
@@ -253,10 +257,18 @@ export function AdminVouchersCard({
               type="number"
               inputMode="numeric"
               min={1}
+              step={1}
               value={maxUses}
               onChange={(e) => setMaxUses(e.target.value)}
               placeholder="Số lượt tối đa"
               className="h-10 bg-card font-extrabold tabular-nums text-base md:text-sm"
+            />
+            <Input
+              type="date"
+              aria-label="Ngày hết hạn (tùy chọn)"
+              value={expiresAt}
+              onChange={(e) => setExpiresAt(e.target.value)}
+              className="h-10 bg-card font-bold text-sm"
             />
           </div>
 
@@ -308,10 +320,33 @@ export function AdminVouchersCard({
                       {summary}
                     </span>
                   </div>
-                  <p className="text-[11px] font-bold text-muted-foreground tabular-nums">
-                    Đã dùng: {v.used_count}
-                    {v.max_uses !== null ? ` / ${v.max_uses}` : " / ∞"} lượt
-                  </p>
+                  <div className="space-y-1">
+                    <p className="text-[11px] font-bold text-muted-foreground tabular-nums">
+                      Đã dùng: {v.used_count}
+                      {v.max_uses !== null ? ` / ${v.max_uses}` : " / ∞"} lượt
+                      {v.expires_at
+                        ? ` · HSD ${new Intl.DateTimeFormat("vi-VN", {
+                            timeZone: "Asia/Ho_Chi_Minh",
+                            day: "2-digit",
+                            month: "2-digit",
+                            year: "2-digit",
+                          }).format(new Date(v.expires_at))}`
+                        : ""}
+                    </p>
+                    {v.max_uses !== null && v.max_uses > 0 && (
+                      <div className="h-1.5 w-36 max-w-full overflow-hidden rounded-full bg-muted">
+                        <div
+                          className="h-full rounded-full bg-emerald-500 transition-all"
+                          style={{
+                            width: `${Math.min(
+                              100,
+                              Math.round((v.used_count / v.max_uses) * 100)
+                            )}%`,
+                          }}
+                        />
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">

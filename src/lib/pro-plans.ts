@@ -5,7 +5,13 @@ export interface ProPlanConfig {
   legacyCode: ProPlanCode;
   name: string;
   shortLabel: string;
+  /** Giá ưu đãi hiện tại (VNĐ) */
+  amount: number;
+  /** Alias tương thích với amount */
   price: number;
+  /** Giá gốc gạch ngang (VNĐ) */
+  originalAmount: number | null;
+  /** Alias tương thích với originalAmount */
   originalPrice: number | null;
   durationDays: number;
   durationLabel: string;
@@ -16,19 +22,24 @@ export interface ProPlanConfig {
   isLifetime: boolean;
 }
 
+export const PRO_LAUNCH_BANNER_TEXT =
+  "🎉 Ưu đãi Ra Mắt — Giảm tới 92% cho người dùng đầu tiên";
+
 export const PRO_VIP_PLANS: Record<ProPlanType, ProPlanConfig> = {
   monthly: {
     type: "monthly",
     legacyCode: "pro_month",
     name: "Gói Tháng",
     shortLabel: "1 Tháng",
-    price: 19_000,
-    originalPrice: null,
+    amount: 2_000,
+    price: 2_000,
+    originalAmount: 19_000,
+    originalPrice: 19_000,
     durationDays: 30,
     durationLabel: "30 ngày",
-    tagline: "Chỉ bằng nửa ly trà sữa",
-    badge: null,
-    popularLabel: null,
+    tagline: "Rẻ hơn tiền gửi xe",
+    badge: "🎉 -89%",
+    popularLabel: "🎉 -89%",
     isDefault: false,
     isLifetime: false,
   },
@@ -37,13 +48,15 @@ export const PRO_VIP_PLANS: Record<ProPlanType, ProPlanConfig> = {
     legacyCode: "pro_year",
     name: "Gói Năm",
     shortLabel: "1 Năm",
-    price: 119_000,
-    originalPrice: 228_000,
+    amount: 10_000,
+    price: 10_000,
+    originalAmount: 119_000,
+    originalPrice: 119_000,
     durationDays: 365,
     durationLabel: "365 ngày",
-    tagline: "Chỉ ~10k/tháng cả năm",
-    badge: "🔥 Tiết kiệm 48%",
-    popularLabel: "🔥 Phổ biến nhất",
+    tagline: "Chưa tới 1.000đ/tháng",
+    badge: "🔥 Siêu hời -92%",
+    popularLabel: "🔥 Siêu hời -92%",
     isDefault: true,
     isLifetime: false,
   },
@@ -52,13 +65,15 @@ export const PRO_VIP_PLANS: Record<ProPlanType, ProPlanConfig> = {
     legacyCode: "pro_lifetime",
     name: "Gói Trọn đời",
     shortLabel: "Trọn đời",
-    price: 249_000,
-    originalPrice: null,
+    amount: 20_000,
+    price: 20_000,
+    originalAmount: 249_000,
+    originalPrice: 249_000,
     durationDays: 36_500,
     durationLabel: "Dùng mãi mãi",
-    tagline: "Trả 1 lần · Dùng mãi mãi",
-    badge: "👑 VIP",
-    popularLabel: "👑 VIP",
+    tagline: "Mua 1 lần · Dùng mãi mãi",
+    badge: "👑 Suất mở bán -92%",
+    popularLabel: "👑 Suất mở bán -92%",
     isDefault: false,
     isLifetime: true,
   },
@@ -71,6 +86,18 @@ export const PRO_VIP_PLAN_LIST: ProPlanConfig[] = [
 ];
 
 export const DEFAULT_PRO_PLAN_TYPE: ProPlanType = "yearly";
+
+/**
+ * Trả về giá thấp nhất rút gọn (VD: "2k") đọc trực tiếp từ cấu hình trung tâm
+ * để đồng bộ toàn bộ nút CTA mời nâng cấp trong app.
+ */
+export function getLowestProPriceShortLabel(): string {
+  const lowest = Math.min(...PRO_VIP_PLAN_LIST.map((p) => p.amount));
+  if (lowest >= 1_000 && lowest % 1_000 === 0) {
+    return `${lowest / 1_000}k`;
+  }
+  return `${lowest.toLocaleString("vi-VN")}đ`;
+}
 
 export interface ProComparisonRow {
   label: string;

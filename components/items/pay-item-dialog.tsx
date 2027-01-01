@@ -1,13 +1,15 @@
 "use client";
 
 import * as React from "react";
-import { AlertCircle, ArrowRight, CheckCircle2, Loader2 } from "lucide-react";
+import { AlertCircle, ArrowRight, Check, CheckCircle2, Loader2, Wallet } from "lucide-react";
+import { cn } from "cn";
 import {
   calculateMyShare,
   calculateNextDueDate,
   formatDisplayDate,
   formatVND,
 } from "@/src/lib/billing-date";
+import { getWalletVisual, type WalletDTO } from "@/src/lib/wallets";
 import { triggerSparkleBurst } from "@/components/brand/sparkle-burst";
 import { notifyCoinReward } from "@/components/mascot/mascot-context";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -21,7 +23,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { RecurringItemDTO } from "./types";
@@ -41,6 +43,9 @@ export function PayItemDialog({
 }: PayItemDialogProps) {
   const [paidAmount, setPaidAmount] = React.useState("");
   const [note, setNote] = React.useState("");
+  const [wallets, setWallets] = React.useState<WalletDTO[]>([]);
+  const [walletId, setWalletId] = React.useState<string>("");
+  const [recordTx, setRecordTx] = React.useState(true);
   const [submitting, setSubmitting] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
 
@@ -48,7 +53,27 @@ export function PayItemDialog({
     if (open && item) {
       setPaidAmount(String(item.amount));
       setNote("");
+      setRecordTx(true);
       setErrorMessage(null);
+      let active = true;
+      fetch("/api/wallets", { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((json) => {
+          if (!active || !Array.isArray(json?.wallets)) return;
+          const list = json.wallets as WalletDTO[];
+          setWallets(list);
+          const remembered = item.default_wallet_id
+            ? list.find((w) => w.id === item.default_wallet_id)
+            : null;
+          const fallback = remembered ?? list.find((w) => w.is_default) ?? list[0];
+          setWalletId(fallback?.id ?? "");
+        })
+        .catch(() => {
+          // Bỏ qua lỗi tải ví
+        });
+      return () => {
+        active = false;
+      };
     }
   }, [open, item]);
 
@@ -85,6 +110,8 @@ export function PayItemDialog({
         body: JSON.stringify({
           paid_amount: numericPaid,
           note: note.trim() || null,
+          wallet_id: recordTx && walletId ? walletId : null,
+          record_transaction: recordTx,
         }),
       });
 
@@ -100,6 +127,9 @@ export function PayItemDialog({
       triggerSparkleBurst();
       if (data.coin_reward?.granted > 0) {
         notifyCoinReward(data.coin_reward);
+      }
+      if (recordTx) {
+        window.dispatchEvent(new CustomEvent("tingvi:tx-changed"));
       }
       onPaid();
     } catch {
@@ -169,14 +199,10 @@ export function PayItemDialog({
                   </Badge>
                 )}
               </div>
-              <Input
+              <MoneyInput
                 id="pay-amount"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                step={1000}
                 value={paidAmount}
-                onChange={(e) => setPaidAmount(e.target.value)}
+                onValueChange={setPaidAmount}
                 className="text-base font-extrabold tabular-nums"
                 required
               />
@@ -187,6 +213,48 @@ export function PayItemDialog({
                     {formatVND(mySharePreview)}
                   </strong>
                 </p>
+              )}
+            </div>
+
+            {/* Liên kết trừ Ví & tự ghi vào Sổ chi tiêu */}
+            <div className="space-y-2.5 rounded-2xl border-2 border-emerald-200/80 bg-[#E8FBF3]/45 p-3 dark:border-emerald-900/70 dark:bg-emerald-950/25">
+              <label className="flex cursor-pointer items-center gap-2.5">
+                <input
+                  type="checkbox"
+                  checked={recordTx}
+                  onChange={(e) => setRecordTx(e.target.checked)}
+                  className="size-4.5 accent-emerald-600 rounded"
+                />
+                <span className="flex items-center gap-1.5 text-xs font-black text-foreground">
+                  <Wallet className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                  Trừ ví &amp; ghi vào sổ chi tiêu
+                </span>
+              </label>
+
+              {recordTx && wallets.length > 0 && (
+                <div className="flex gap-1.5 overflow-x-auto no-scrollbar pt-0.5">
+                  {wallets.map((w) => {
+                    const selected = walletId === w.id;
+                    const vis = getWalletVisual(w.color, w.type);
+                    return (
+                      <button
+                        key={w.id}
+                        type="button"
+                        onClick={() => setWalletId(w.id)}
+                        className={cn(
+                          "inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full border-2 px-2.5 py-1 text-xs font-extrabold whitespace-nowrap transition-all cursor-pointer",
+                          selected
+                            ? "border-emerald-500 bg-emerald-500 text-white"
+                            : "border-border bg-card text-foreground hover:bg-muted/50"
+                        )}
+                      >
+                        <span>{vis.emoji}</span>
+                        <span>{w.name}</span>
+                        {selected && <Check className="size-3" />}
+                      </button>
+                    );
+                  })}
+                </div>
               )}
             </div>
 

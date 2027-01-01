@@ -27,6 +27,10 @@ import {
   getTodayInHoChiMinh,
   type SurvivalLevel,
 } from "@/src/lib/billing-date";
+import {
+  computeMonthForecast,
+  getMascotPetQuote,
+} from "@/src/lib/finance-forecast";
 import type { GroupContributionDTO, GroupDTO } from "@/src/lib/groups";
 import { STUDENT_PRESETS, type StudentPreset } from "@/src/lib/presets";
 import { resolveServiceVisual } from "@/src/lib/service-icons";
@@ -59,6 +63,10 @@ import { VietQRModal } from "@/components/items/vietqr-modal";
 import { ProCrownBadge } from "@/components/pro/pro-badge";
 import { usePro } from "@/components/pro/pro-context";
 import { usePrivacy } from "@/components/privacy/privacy-context";
+import { AnnouncementBanner } from "@/components/home/announcement-banner";
+import { InstallAppCard } from "@/components/pwa/install-app-card";
+import { AnimatedNumber } from "@/components/shared/animated-number";
+import { QuickPinsBar } from "@/components/transactions/quick-pins-bar";
 import {
   getGroupIdFromSpace,
   makeGroupSpaceFilter,
@@ -209,11 +217,24 @@ function formatDayGroupHeader(dateKey: string, todayKey: string): string {
 export function RadarDashboard() {
   const { isPro, openUpgradeModal } = usePro();
   const { hideAmounts, toggleHideAmounts } = usePrivacy();
-  const { openWardrobe, openQuests, claimableQuestsCount, allQuestsClaimed } =
-    useMascot();
+  const {
+    openWardrobe,
+    openQuests,
+    claimableQuestsCount,
+    allQuestsClaimed,
+    mascotAffection,
+    petMascot,
+  } = useMascot();
   const currentMonthKey = React.useMemo(() => getVnMonthKey(), []);
   const todayKey = React.useMemo(() => getTodayInHoChiMinh(), []);
   const [insightHidden, setInsightHidden] = React.useState(false);
+
+  // Tương tác xoa đầu Bé Ví trực tiếp trên thẻ Hero
+  const [petWiggle, setPetWiggle] = React.useState(false);
+  const [petTapCount, setPetTapCount] = React.useState(0);
+  const [petSpeech, setPetSpeech] = React.useState<string | null>(null);
+  const [petHearts, setPetHearts] = React.useState<Array<{ id: number; left: number }>>([]);
+  const petSpeechTimerRef = React.useRef<number | null>(null);
 
   // Tìm kiếm & lọc Sổ hôm nay
   const [searchOpen, setSearchOpen] = React.useState(false);
@@ -668,7 +689,7 @@ export function RadarDashboard() {
     return total;
   }, [activeItems]);
 
-  // Chỉ số "Hôm nay được tiêu"
+  // Chỉ số "Hôm nay được tiêu" + Dự báo cuối tháng
   const dailyAllowance = React.useMemo(
     () =>
       calculateDailyAllowance({
@@ -679,6 +700,52 @@ export function RadarDashboard() {
       }),
     [monthlyBudget, recurringMonthlyTotal, dailyExpenseThisMonth, todayKey]
   );
+
+  const monthForecast = React.useMemo(
+    () =>
+      computeMonthForecast({
+        monthlyBudget,
+        recurringMonthlyTotal,
+        dailyExpenseThisMonth,
+        todayISO: todayKey,
+      }),
+    [monthlyBudget, recurringMonthlyTotal, dailyExpenseThisMonth, todayKey]
+  );
+
+  function handlePetMascot() {
+    const nextTap = petTapCount + 1;
+    setPetTapCount(nextTap);
+    setPetWiggle(true);
+    window.setTimeout(() => setPetWiggle(false), 520);
+
+    const heartId = Date.now() + nextTap;
+    const left = 35 + ((nextTap * 19) % 35);
+    setPetHearts((prev) => [...prev.slice(-4), { id: heartId, left }]);
+    window.setTimeout(() => {
+      setPetHearts((prev) => prev.filter((h) => h.id !== heartId));
+    }, 950);
+
+    const hourVn = Number(
+      new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Ho_Chi_Minh",
+        hour: "2-digit",
+        hour12: false,
+      }).format(new Date())
+    );
+    const quote = getMascotPetQuote({
+      hourVn: Number.isFinite(hourVn) ? hourVn : 12,
+      status: monthForecast.status,
+      affection: mascotAffection + 1,
+      tapCount: nextTap,
+    });
+    setPetSpeech(quote);
+    if (petSpeechTimerRef.current) window.clearTimeout(petSpeechTimerRef.current);
+    petSpeechTimerRef.current = window.setTimeout(() => {
+      setPetSpeech(null);
+    }, 3600);
+
+    void petMascot();
+  }
 
   const { overdueItems, urgentItems, upcomingItems, allSortedItems } =
     React.useMemo(() => {
@@ -801,6 +868,12 @@ export function RadarDashboard() {
 
   return (
     <div className="space-y-4">
+      {/* Banner thông báo toàn app từ Admin (nếu có) */}
+      <AnnouncementBanner />
+
+      {/* Gợi ý cài app ra màn hình chính 1 lần có nút đóng */}
+      <InstallAppCard variant="banner" />
+
       {/* ĐẦU TRANG 1 HÀNG GỌN */}
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-xl sm:text-2xl font-black tracking-tight text-foreground">
@@ -916,26 +989,79 @@ export function RadarDashboard() {
                       allowanceTheme.amountClass
                     )}
                   >
-                    {hideAmounts ? "••••••" : formatVND(dailyAllowance.dailyAmount)}
+                    <AnimatedNumber
+                      value={dailyAllowance.dailyAmount}
+                      formatter={formatVND}
+                      masked={hideAmounts}
+                    />
+                  </p>
+
+                  {/* 1 dòng dự báo cuối tháng thông minh */}
+                  <p
+                    className={cn(
+                      "text-xs font-extrabold leading-snug",
+                      monthForecast.status === "warning" ||
+                        monthForecast.status === "over"
+                        ? "text-rose-600 dark:text-rose-300"
+                        : "text-emerald-700 dark:text-emerald-300"
+                    )}
+                  >
+                    {hideAmounts ? "✨ Bật hiển thị để xem dự báo cuối tháng" : monthForecast.message}
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={openWardrobe}
-                  title="Chạm Bé Ví để mở Tủ đồ"
-                  aria-label="Mở Tủ đồ Bé Ví"
-                  className="relative shrink-0 transition-transform active:scale-90 cursor-pointer"
-                >
-                  <TingViHealthMascot
-                    mood={allowanceWalletMood}
-                    className="size-16 sm:size-20"
-                  />
-                  <span className="absolute right-0 bottom-0 flex size-5 items-center justify-center rounded-full bg-rose-500 text-white shadow-xs ring-2 ring-card">
-                    <Shirt className="size-3" />
-                  </span>
-                </button>
+                {/* Bé Ví tương tác trực tiếp: chạm để xoa đầu + lối tắt Tủ đồ */}
+                <div className="relative flex shrink-0 flex-col items-center gap-1">
+                  {petHearts.map((heart) => (
+                    <span
+                      key={heart.id}
+                      aria-hidden="true"
+                      style={{ left: `${heart.left}%` }}
+                      className="pointer-events-none absolute -top-2 z-20 text-base animate-heart-float"
+                    >
+                      💖
+                    </span>
+                  ))}
+
+                  <button
+                    type="button"
+                    onClick={handlePetMascot}
+                    title="Chạm để xoa đầu Bé Ví!"
+                    aria-label="Xoa đầu Bé Ví"
+                    className={cn(
+                      "relative shrink-0 transition-transform active:scale-90 cursor-pointer",
+                      petWiggle && "[animation:tingvi-wiggle_0.45s_ease-in-out]"
+                    )}
+                  >
+                    <TingViHealthMascot
+                      mood={allowanceWalletMood}
+                      className="size-16 sm:size-20"
+                    />
+                  </button>
+
+                  <div className="flex items-center gap-1">
+                    <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-100/90 px-1.5 py-0.5 text-[10px] font-black text-rose-700 tabular-nums dark:bg-rose-950/70 dark:text-rose-200">
+                      ❤️ {mascotAffection}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={openWardrobe}
+                      aria-label="Mở Tủ đồ Bé Ví"
+                      className="inline-flex items-center gap-0.5 rounded-full border border-rose-300 bg-rose-500 px-2 py-0.5 text-[10px] font-black text-white shadow-xs transition-transform active:scale-90 cursor-pointer"
+                    >
+                      <Shirt className="size-2.5" />
+                      <span>Tủ đồ</span>
+                    </button>
+                  </div>
+                </div>
               </div>
+
+              {/* Lời thoại Bé Ví khi vừa xoa đầu */}
+              {petSpeech && (
+                <div className="rounded-2xl border-2 border-emerald-200/90 bg-white/90 px-3 py-1.5 text-xs font-extrabold text-foreground shadow-xs animate-in fade-in-0 zoom-in-95 duration-150 dark:border-emerald-800/70 dark:bg-[#171C24]/95">
+                  💬 {petSpeech}
+                </div>
+              )}
 
               {/* Thanh tiến độ ngân sách tháng */}
               <div className="space-y-2">
@@ -969,6 +1095,9 @@ export function RadarDashboard() {
           </CardContent>
         </Card>
       )}
+
+      {/* Dải Ghim Chi 1 Chạm (kèm Undo 5 giây) */}
+      {!loading && <QuickPinsBar />}
 
       {/* Bong bóng Bé Ví nhắc khéo tuần này (bấm tắt gọn được) */}
       {!loading && !insightHidden && (

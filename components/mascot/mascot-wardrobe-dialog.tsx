@@ -15,7 +15,6 @@ import {
 } from "lucide-react";
 import { cn } from "cn";
 import { playShopChime } from "@/src/lib/chibi-sound";
-import { MAX_DAILY_COINS } from "@/src/lib/coin-rewards";
 import {
   getMascotItem,
   getMascotItemsBySlot,
@@ -24,6 +23,7 @@ import {
   type MascotEquipped,
   type MascotSlot,
 } from "@/src/lib/mascot-items";
+import { FREE_LIMITS, PRO_LIMITS } from "@/src/lib/pro-entitlements";
 import { triggerSparkleBurst } from "@/components/brand/sparkle-burst";
 import {
   TingViMascot,
@@ -48,7 +48,13 @@ const STAGE_MOODS: Array<{ variant: TingViMascotVariant; label: string }> = [
 ];
 
 export function MascotWardrobeDialog() {
-  const { isPro } = usePro();
+  const { isPro, openUpsell } = usePro();
+  const maxDailyCoins = isPro
+    ? PRO_LIMITS.maxDailyCoins
+    : FREE_LIMITS.maxDailyCoins;
+  const maxStreakFreezes = isPro
+    ? PRO_LIMITS.maxStreakFreezes
+    : FREE_LIMITS.maxStreakFreezes;
   const {
     tingCoins,
     dailyCoinEarned,
@@ -186,7 +192,7 @@ export function MascotWardrobeDialog() {
             </button>
 
             <div
-              title={`Hôm nay đã kiếm ${dailyCoinEarned}/${MAX_DAILY_COINS} Xu`}
+              title={`Hôm nay đã kiếm ${dailyCoinEarned}/${maxDailyCoins} Xu`}
               className="inline-flex shrink-0 items-center gap-1 rounded-full border-2 border-amber-300 bg-[#FEF3C7] px-2.5 py-1 text-xs font-black text-amber-950 tabular-nums dark:border-amber-700 dark:bg-amber-950/70 dark:text-amber-200"
             >
               <span>🪙</span>
@@ -222,7 +228,7 @@ export function MascotWardrobeDialog() {
               className="size-32"
             />
 
-            {/* Thanh Mua ngay khi đang mặc thử món chưa sở hữu */}
+            {/* Thanh hành động khi đang mặc thử món chưa sở hữu */}
             {tryingItem && !tryingOwned ? (
               <div className="mt-2 flex w-full items-center gap-2">
                 <Button
@@ -234,29 +240,46 @@ export function MascotWardrobeDialog() {
                 >
                   <X className="size-4" />
                 </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="accent"
-                  disabled={buying || tingCoins < tryingItem.price}
-                  onClick={() => void handleBuyTryingItem()}
-                  className="flex-1"
-                >
-                  {buying ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    <Sparkles className="size-4" />
-                  )}
-                  <span>
-                    {tingCoins >= tryingItem.price
-                      ? `Mua · ${tryingItem.price} Xu`
-                      : `Thiếu ${tryingItem.price - tingCoins} Xu`}
-                  </span>
-                </Button>
+                {tryingItem.proExclusive ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      setWardrobeOpen(false);
+                      openUpsell("royal_outfit");
+                    }}
+                    className="flex-1 border-amber-500 border-b-emerald-700 bg-gradient-to-r from-amber-400 via-yellow-400 to-emerald-500 text-slate-950 hover:brightness-105 font-black"
+                  >
+                    <Crown className="size-4" />
+                    <span>Mở khóa với TingVí Pro</span>
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="accent"
+                    disabled={buying || tingCoins < tryingItem.price}
+                    onClick={() => void handleBuyTryingItem()}
+                    className="flex-1"
+                  >
+                    {buying ? (
+                      <Loader2 className="size-4 animate-spin" />
+                    ) : (
+                      <Sparkles className="size-4" />
+                    )}
+                    <span>
+                      {tingCoins >= tryingItem.price
+                        ? `Mua · ${tryingItem.price} Xu`
+                        : `Thiếu ${tryingItem.price - tingCoins} Xu`}
+                    </span>
+                  </Button>
+                )}
               </div>
             ) : (
               <p className="mt-1 text-[11px] font-bold text-muted-foreground">
-                Ghi chi tiêu (+5 Xu) · Đút heo (+10 Xu) · Đóng hóa đơn (+10 Xu)
+                {isPro
+                  ? "👑 Đang x2 Xu Pro: Ghi chi (+10) · Đút heo (+20) · Hóa đơn (+20)"
+                  : "Ghi chi tiêu (+5 Xu) · Đút heo (+10 Xu) · Đóng hóa đơn (+10 Xu)"}
               </p>
             )}
           </div>
@@ -364,7 +387,7 @@ export function MascotWardrobeDialog() {
                     </span>
                   )}
 
-                  {item.freeForPro && !owned && (
+                  {(item.freeForPro || item.proExclusive) && (
                     <span className="absolute left-1.5 top-1.5 flex size-4.5 items-center justify-center rounded-full bg-amber-400 text-amber-950">
                       <Crown className="size-2.5" />
                     </span>
@@ -384,8 +407,23 @@ export function MascotWardrobeDialog() {
                   </span>
 
                   {owned ? (
-                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-black text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300">
-                      {isEquipped ? "Đang mặc" : "Đã có"}
+                    <span
+                      className={cn(
+                        "rounded-full px-2 py-0.5 text-[10px] font-black",
+                        item.proExclusive && isPro && !isEquipped
+                          ? "bg-[#FEF3C7] text-amber-900 dark:bg-amber-950/80 dark:text-amber-200"
+                          : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300"
+                      )}
+                    >
+                      {isEquipped
+                        ? "Đang mặc"
+                        : item.proExclusive && isPro
+                          ? "👑 Mở sẵn Pro"
+                          : "Đã có"}
+                    </span>
+                  ) : item.proExclusive ? (
+                    <span className="rounded-full bg-gradient-to-r from-amber-300 to-yellow-300 px-2 py-0.5 text-[10px] font-black text-amber-950">
+                      👑 Pro VIP
                     </span>
                   ) : (
                     <span className="rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-black text-amber-900 tabular-nums dark:bg-amber-950/70 dark:text-amber-200">
@@ -410,11 +448,13 @@ export function MascotWardrobeDialog() {
                       Khiên giữ chuỗi
                     </p>
                     <span className="shrink-0 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-black text-sky-700 tabular-nums dark:bg-sky-950 dark:text-sky-300">
-                      {streakFreezes}/3
+                      {streakFreezes}/{maxStreakFreezes}
                     </span>
                   </div>
                   <p className="text-[11px] font-bold text-muted-foreground leading-snug">
-                    Tự bảo vệ chuỗi lửa nếu lỡ quên 1 ngày
+                    {isPro
+                      ? "TingVí Pro tặng +2 khiên mỗi đầu tháng (tối đa 6)"
+                      : "Tự bảo vệ chuỗi lửa nếu lỡ quên 1 ngày"}
                   </p>
                 </div>
               </div>
@@ -422,8 +462,12 @@ export function MascotWardrobeDialog() {
               <Button
                 type="button"
                 size="xs"
-                variant={streakFreezes >= 3 ? "outline" : "default"}
-                disabled={buyingShield || streakFreezes >= 3 || tingCoins < 80}
+                variant={streakFreezes >= maxStreakFreezes ? "outline" : "default"}
+                disabled={
+                  buyingShield ||
+                  streakFreezes >= maxStreakFreezes ||
+                  tingCoins < 80
+                }
                 onClick={() => void handleBuyStreakShield()}
                 className="shrink-0"
               >
@@ -433,7 +477,7 @@ export function MascotWardrobeDialog() {
                   <Shield className="size-3.5" />
                 )}
                 <span>
-                  {streakFreezes >= 3
+                  {streakFreezes >= maxStreakFreezes
                     ? "Đã đầy"
                     : tingCoins >= 80
                       ? "80 Xu"

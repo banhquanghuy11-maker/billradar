@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getUserMascotState } from "@/lib/coins/server";
+import { grantMonthlyProFreezesIfEligible } from "@/lib/pro/monthly-freezes";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,8 +20,18 @@ export async function GET() {
     }
 
     const admin = createAdminClient();
+    const monthlyFreezeGrant = await grantMonthlyProFreezesIfEligible(
+      admin,
+      user.id,
+      user.email
+    );
     const state = await getUserMascotState(admin, user.id, user.email);
-    return NextResponse.json(state);
+
+    return NextResponse.json({
+      ...state,
+      just_granted_pro_freezes: monthlyFreezeGrant.justGrantedProFreezes,
+      granted_freezes_amount: monthlyFreezeGrant.grantedAmount,
+    });
   } catch (err) {
     console.error("[GET /api/mascot] Error:", err);
     return NextResponse.json(

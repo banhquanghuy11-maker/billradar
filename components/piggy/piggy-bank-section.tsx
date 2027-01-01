@@ -5,6 +5,7 @@ import {
   AlertCircle,
   ArrowDownCircle,
   ArrowUpCircle,
+  Crown,
   History,
   Loader2,
   Pencil,
@@ -25,6 +26,10 @@ import {
   type PiggyLogDTO,
 } from "@/src/lib/piggy";
 import {
+  FREE_LIMITS,
+  PRO_LIMIT_REACHED_CODE,
+} from "@/src/lib/pro-entitlements";
+import {
   getWalletVisual,
   WALLET_COLOR_OPTIONS,
   type WalletColorKey,
@@ -33,6 +38,7 @@ import {
 import { triggerSparkleBurst } from "@/components/brand/sparkle-burst";
 import { TingViMascot } from "@/components/brand/tingvi-mascot";
 import { notifyCoinReward } from "@/components/mascot/mascot-context";
+import { usePro } from "@/components/pro/pro-context";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -44,6 +50,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -79,6 +86,7 @@ export function PiggyBankSection({
   hideNumbers = false,
   onWalletBalanceChanged,
 }: PiggyBankSectionProps) {
+  const { isPro, openUpsell } = usePro();
   const [piggies, setPiggies] = React.useState<PiggyBankDTO[]>([]);
   const [logsByPiggy, setLogsByPiggy] = React.useState<
     Record<string, PiggyLogDTO[]>
@@ -152,7 +160,18 @@ export function PiggyBankSection({
     void fetchPiggies();
   }, [fetchPiggies]);
 
+  const openPiggyCount = React.useMemo(
+    () => piggies.filter((p) => !p.is_completed).length,
+    [piggies]
+  );
+  const piggyLimitReached =
+    !isPro && openPiggyCount >= (FREE_LIMITS.maxPiggyBanks ?? 3);
+
   function openCreateDialog(suggestion?: (typeof QUICK_GOAL_SUGGESTIONS)[number]) {
+    if (piggyLimitReached) {
+      openUpsell("piggy");
+      return;
+    }
     setEditingPiggy(null);
     setPName(suggestion?.name ?? "");
     setPTarget(suggestion ? String(suggestion.target) : "");
@@ -394,6 +413,11 @@ export function PiggyBankSection({
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
+        if (res.status === 403 && json.code === PRO_LIMIT_REACHED_CODE) {
+          setFormOpen(false);
+          openUpsell("piggy");
+          return;
+        }
         setFormError(json.error || "Không thể lưu ống heo.");
         return;
       }
@@ -470,16 +494,42 @@ export function PiggyBankSection({
         <CardContent className="p-4 sm:p-5 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-xs font-extrabold text-muted-foreground">
-                Tổng tiền đang nuôi heo ({piggies.length} mục tiêu)
-              </p>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <p className="text-xs font-extrabold text-muted-foreground">
+                  Tổng tiền đang nuôi heo ({piggies.length} mục tiêu)
+                </p>
+                {!isPro && (
+                  <span className="rounded-full bg-card/85 px-2 py-0.5 text-[10px] font-black text-muted-foreground tabular-nums">
+                    Đang dùng {openPiggyCount}/{FREE_LIMITS.maxPiggyBanks} ống heo
+                  </span>
+                )}
+              </div>
               <p className="mt-0.5 text-2xl sm:text-3xl font-black text-foreground tabular-nums whitespace-nowrap">
                 {hideNumbers ? "•••••• đ" : formatVND(totalSaved)}
               </p>
             </div>
-            <Button type="button" size="sm" variant="accent" onClick={() => openCreateDialog()}>
-              <Plus className="size-4" />
-              <span>Thêm heo</span>
+            <Button
+              type="button"
+              size="sm"
+              variant={piggyLimitReached ? "default" : "accent"}
+              onClick={() => openCreateDialog()}
+              className={cn(
+                "shrink-0",
+                piggyLimitReached &&
+                  "border-amber-500 border-b-emerald-700 bg-gradient-to-r from-amber-400 via-yellow-400 to-emerald-500 text-slate-950 font-black"
+              )}
+            >
+              {piggyLimitReached ? (
+                <>
+                  <Crown className="size-4" />
+                  <span>Không giới hạn</span>
+                </>
+              ) : (
+                <>
+                  <Plus className="size-4" />
+                  <span>Thêm heo</span>
+                </>
+              )}
             </Button>
           </div>
 
@@ -759,15 +809,11 @@ export function PiggyBankSection({
                 <Label htmlFor="piggy-target" className="text-xs font-extrabold">
                   Số tiền mục tiêu (VNĐ)
                 </Label>
-                <Input
+                <MoneyInput
                   id="piggy-target"
-                  type="number"
-                  inputMode="numeric"
-                  min={1000}
-                  step={50000}
-                  placeholder="5000000"
+                  placeholder="5.000.000"
                   value={pTarget}
-                  onChange={(e) => setPTarget(e.target.value)}
+                  onValueChange={setPTarget}
                   className="font-black tabular-nums"
                   required
                 />
@@ -903,14 +949,10 @@ export function PiggyBankSection({
                     </Alert>
                   )}
 
-                  <Input
-                    type="number"
-                    inputMode="numeric"
-                    min={1000}
-                    step={1000}
+                  <MoneyInput
                     placeholder="Nhập số tiền (VNĐ)"
                     value={customAmount}
-                    onChange={(e) => setCustomAmount(e.target.value)}
+                    onValueChange={setCustomAmount}
                     className="text-lg font-black tabular-nums"
                     required
                   />

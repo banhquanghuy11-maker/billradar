@@ -41,7 +41,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { Label } from "@/components/ui/label";
 
 interface SinkingFundSectionProps {
@@ -459,14 +459,10 @@ export function SinkingFundSection({
                 <Label htmlFor="sinking-custom-amount" className="text-xs font-extrabold">
                   Số tiền đã để riêng (VNĐ)
                 </Label>
-                <Input
+                <MoneyInput
                   id="sinking-custom-amount"
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  step={10000}
                   value={customAmount}
-                  onChange={(e) => setCustomAmount(e.target.value)}
+                  onValueChange={setCustomAmount}
                   className="text-base font-black tabular-nums"
                   required
                 />

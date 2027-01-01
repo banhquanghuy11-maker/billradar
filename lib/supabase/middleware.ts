@@ -8,6 +8,8 @@ import type { Database } from "@/types/database";
 
 const PUBLIC_PATHS = [
   "/login",
+  "/forgot-password",
+  "/reset-password",
   "/auth/callback",
   "/api/health",
   "/privacy",

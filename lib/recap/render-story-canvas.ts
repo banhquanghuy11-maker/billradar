@@ -1,11 +1,18 @@
 import { formatVND } from "@/src/lib/billing-date";
 import type { MascotEquipped } from "@/src/lib/mascot-items";
 
-export type StoryThemeKey = "cream" | "pink" | "mint";
+export type StoryThemeKey =
+  | "cream"
+  | "pink"
+  | "mint"
+  | "royal_gold"
+  | "pastel_night";
 
 export interface StoryThemeDef {
   key: StoryThemeKey;
   label: string;
+  proOnly?: boolean;
+  isDark?: boolean;
   swatchClass: string;
   bgTop: string;
   bgMid: string;
@@ -81,12 +88,55 @@ export const STORY_THEMES: Record<StoryThemeKey, StoryThemeDef> = {
     bubbleBorder: "#6EE7B7",
     sparkleColors: ["#10B981", "#38BDF8", "#FBBF24"],
   },
+  royal_gold: {
+    key: "royal_gold",
+    label: "Vàng Hoàng Gia ✨",
+    proOnly: true,
+    swatchClass: "bg-gradient-to-br from-[#FEF3C7] via-[#FDE68A] to-[#FBBF24]",
+    bgTop: "#FFFBEB",
+    bgMid: "#FEF3C7",
+    bgBottom: "#FDE68A",
+    cardBg: "#FFFFFF",
+    cardBorder: "#F59E0B",
+    pillBg: "#F59E0B",
+    pillText: "#FFFFFF",
+    accentColor: "#D97706",
+    secondaryAccent: "#10B981",
+    titleColor: "#451A03",
+    mutedColor: "#92400E",
+    bubbleBg: "#FFFBEB",
+    bubbleBorder: "#F59E0B",
+    sparkleColors: ["#F59E0B", "#FB7185", "#10B981"],
+  },
+  pastel_night: {
+    key: "pastel_night",
+    label: "Đêm Sao Pastel 🌌",
+    proOnly: true,
+    isDark: true,
+    swatchClass: "bg-gradient-to-br from-[#1E1B4B] via-[#312E81] to-[#4C1D95]",
+    bgTop: "#17153B",
+    bgMid: "#2E236C",
+    bgBottom: "#433D8B",
+    cardBg: "rgba(255, 255, 255, 0.94)",
+    cardBorder: "#C4B5FD",
+    pillBg: "#FDE047",
+    pillText: "#1E1B4B",
+    accentColor: "#FDE047",
+    secondaryAccent: "#F472B6",
+    titleColor: "#1E1B4B",
+    mutedColor: "#64748B",
+    bubbleBg: "#F5F3FF",
+    bubbleBorder: "#A78BFA",
+    sparkleColors: ["#FDE047", "#F9A8D4", "#7DD3FC"],
+  },
 };
 
 export const STORY_THEME_LIST: StoryThemeDef[] = [
   STORY_THEMES.cream,
   STORY_THEMES.pink,
   STORY_THEMES.mint,
+  STORY_THEMES.royal_gold,
+  STORY_THEMES.pastel_night,
 ];
 
 export interface StoryShareData {
@@ -852,7 +902,9 @@ export function renderStoryCanvas(
 
   // Họa tiết đám mây tròn nhẹ + sao lấp lánh
   ctx.save();
-  ctx.fillStyle = "rgba(255,255,255,0.52)";
+  ctx.fillStyle = theme.isDark
+    ? "rgba(255,255,255,0.08)"
+    : "rgba(255,255,255,0.52)";
   ctx.beginPath();
   ctx.arc(130, 210, 170, 0, Math.PI * 2);
   ctx.fill();
@@ -865,12 +917,51 @@ export function renderStoryCanvas(
   ctx.beginPath();
   ctx.arc(940, 1740, 175, 0, Math.PI * 2);
   ctx.fill();
+
+  if (theme.isDark) {
+    // Các chấm sao lấp lánh trên nền Đêm Sao Pastel
+    ctx.fillStyle = "rgba(254, 240, 138, 0.72)";
+    for (const [sx, sy, sr] of [
+      [88, 120, 4],
+      [230, 250, 5],
+      [820, 145, 4],
+      [970, 220, 6],
+      [95, 560, 5],
+      [985, 620, 4],
+      [180, 860, 4],
+      [920, 890, 5],
+      [120, 1790, 5],
+      [960, 1810, 4],
+    ]) {
+      ctx.beginPath();
+      ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
   ctx.restore();
 
   drawFourPointStar(ctx, 130, 355, 22, theme.sparkleColors[0]);
   drawFourPointStar(ctx, 945, 290, 26, theme.sparkleColors[1]);
   drawFourPointStar(ctx, 885, 675, 18, theme.sparkleColors[2]);
   drawFourPointStar(ctx, 168, 705, 16, theme.sparkleColors[1]);
+
+  // Huy hiệu PRO 👑 góc phải trên cho 2 khung VIP độc quyền
+  if (theme.proOnly) {
+    ctx.save();
+    ctx.fillStyle = "#F59E0B";
+    ctx.strokeStyle = "#FEF3C7";
+    ctx.lineWidth = 4;
+    drawRoundRect(ctx, CANVAS_W - 236, 48, 180, 60, 30);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = `900 28px ${FONT_FAMILY}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("PRO 👑", CANVAS_W - 146, 79);
+    ctx.restore();
+  }
 
   // 2. Nhãn tháng trên cùng
   const monthText = `✨ TỔNG KẾT ${data.monthLabel.toUpperCase()}`;
@@ -913,7 +1004,7 @@ export function renderStoryCanvas(
   );
 
   // 4. Tên người dùng + huy hiệu Chuỗi lửa
-  ctx.fillStyle = theme.titleColor;
+  ctx.fillStyle = theme.isDark ? "#FFFFFF" : theme.titleColor;
   ctx.font = `900 58px ${FONT_FAMILY}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";

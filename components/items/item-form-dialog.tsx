@@ -39,6 +39,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -607,18 +608,14 @@ export function ItemFormDialog({
             <Label htmlFor="item-amount" className="font-extrabold">
               2. Tổng số tiền (VNĐ) *
             </Label>
-            <Input
+            <MoneyInput
               id="item-amount"
-              type="number"
-              inputMode="numeric"
-              min={0}
-              step={1000}
-              placeholder="VD: 3000000"
+              placeholder="VD: 3.000.000"
               value={form.amount}
-              onChange={(e) =>
-                setForm((prev) => ({ ...prev, amount: e.target.value }))
+              onValueChange={(val) =>
+                setForm((prev) => ({ ...prev, amount: val }))
               }
-              className="text-base font-extrabold"
+              className="text-base font-extrabold tabular-nums"
               required
             />
           </div>

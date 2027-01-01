@@ -25,10 +25,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { usePro } from "@/components/pro/pro-context";
 import { notifyCoinReward, useMascot } from "./mascot-context";
 
 export function DailyQuestsDialog() {
   const router = useRouter();
+  const { isPro } = usePro();
   const { questsOpen, setQuestsOpen, refreshQuests, tingCoins } = useMascot();
   const [quests, setQuests] = React.useState<DailyQuestItemDTO[]>([]);
   const [loading, setLoading] = React.useState(false);
@@ -89,7 +91,13 @@ export function DailyQuestsDialog() {
         granted: Number(json.reward_coins ?? quest.reward_coins),
         ting_coins:
           typeof json.ting_coins === "number" ? json.ting_coins : undefined,
-        label: `+${json.reward_coins ?? quest.reward_coins} Xu quà nhiệm vụ!`,
+        is_pro: isPro,
+        label:
+          typeof json.label === "string"
+            ? json.label
+            : isPro
+              ? `👑 +${json.reward_coins ?? quest.reward_coins} Xu (x2 TingVí Pro!)`
+              : `+${json.reward_coins ?? quest.reward_coins} Xu quà nhiệm vụ!`,
       });
       await refreshQuests();
     } catch {
@@ -131,7 +139,11 @@ export function DailyQuestsDialog() {
           <div className="flex items-center gap-3 rounded-3xl border-2 border-amber-200/90 bg-gradient-to-r from-[#FEF3C7]/75 via-card to-[#FFE4EC]/55 p-3 dark:border-amber-900/60 dark:from-amber-950/35 dark:via-card dark:to-rose-950/25">
             <TingViMascot variant="happy" animated className="size-13 shrink-0" />
             <p className="text-xs font-extrabold leading-snug text-foreground">
-              Hoàn thành 2 việc nhỏ mỗi ngày để mở hộp quà <strong className="text-amber-700 dark:text-amber-300">+50 Xu</strong> sắm đồ cho Bé Ví nhé!
+              Hoàn thành 2 việc nhỏ mỗi ngày để mở hộp quà{" "}
+              <strong className="text-amber-700 dark:text-amber-300">
+                {isPro ? "+100 Xu (x2 Pro 👑)" : "+50 Xu"}
+              </strong>{" "}
+              sắm đồ cho Bé Ví nhé!
             </p>
           </div>
 

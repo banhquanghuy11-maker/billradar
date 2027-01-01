@@ -1,6 +1,10 @@
 import type { ProVoucherDiscountType } from "@/types/database";
 import { formatVND } from "./billing-date";
 
+export const VIETQR_MIN_TRANSFER_AMOUNT = 2_000;
+export const VIETQR_MIN_AMOUNT_NOTE =
+  "Mức chuyển tối thiểu qua VietQR là 2.000đ";
+
 export interface ProVoucherRecord {
   id: string;
   code: string;
@@ -33,6 +37,8 @@ export interface VoucherPricingResult {
   freeDays: number;
   discountType: ProVoucherDiscountType;
   discountValue: number;
+  minFloorApplied: boolean;
+  floorNote: string | null;
   badgeText: string;
 }
 
@@ -127,9 +133,9 @@ export function validateVoucherRecord(
 
 /**
  * Tính số tiền giảm và giá cuối cho 1 gói Pro dựa trên mã ưu đãi:
- * - `percent`: giảm % (0–100%), làm tròn giá cuối gọn hàng nghìn (tối thiểu 0đ).
- * - `fixed`: giảm số tiền cố định (không âm, tối thiểu 0đ).
- * - `free_days`: tặng thẳng `discount_value` ngày Pro miễn phí (giá cuối = 0đ).
+ * - `free_days` hoặc giảm 100% (giá sau giảm <= 0đ): kích hoạt miễn phí ngay.
+ * - Nếu giá sau giảm nằm trong khoảng 1đ – 1.999đ: tự động giữ sàn tối thiểu 2.000đ
+ *   để Napas 247 / VietQR luôn quét được và khớp đối soát VCB 100%.
  */
 export function calculateVoucherDiscount(
   planPrice: number,
@@ -150,13 +156,15 @@ export function calculateVoucherDiscount(
       freeDays,
       discountType,
       discountValue: freeDays,
+      minFloorApplied: false,
+      floorNote: null,
       badgeText: `Tặng ngay ${freeDays} ngày Pro!`,
     };
   }
 
   if (discountType === "percent") {
     const pct = Math.min(100, Math.max(0, rawValue));
-    if (pct >= 100) {
+    if (pct >= 100 || originalAmount === 0) {
       return {
         originalAmount,
         discountAmount: originalAmount,
@@ -165,48 +173,97 @@ export function calculateVoucherDiscount(
         freeDays: 0,
         discountType,
         discountValue: 100,
+        minFloorApplied: false,
+        floorNote: null,
         badgeText: "Miễn phí 100%!",
       };
     }
 
     const exactFinal = originalAmount * ((100 - pct) / 100);
-    // Làm tròn đẹp hàng nghìn nếu giá gói >= 10.000đ để chuyển khoản gọn
     const roundedFinal =
-      originalAmount >= 10_000
-        ? Math.max(0, Math.round(exactFinal / 1_000) * 1_000)
-        : Math.max(0, Math.round(exactFinal));
-    const finalAmount = Math.min(originalAmount, roundedFinal);
+      exactFinal >= VIETQR_MIN_TRANSFER_AMOUNT
+        ? Math.round(exactFinal / 1_000) * 1_000
+        : Math.round(exactFinal);
+
+    if (roundedFinal <= 0) {
+      return {
+        originalAmount,
+        discountAmount: originalAmount,
+        finalAmount: 0,
+        isFreeActivation: true,
+        freeDays: 0,
+        discountType,
+        discountValue: pct,
+        minFloorApplied: false,
+        floorNote: null,
+        badgeText: "Miễn phí 100%!",
+      };
+    }
+
+    const minFloorApplied = roundedFinal < VIETQR_MIN_TRANSFER_AMOUNT;
+    const finalAmount = Math.min(
+      originalAmount,
+      minFloorApplied ? VIETQR_MIN_TRANSFER_AMOUNT : roundedFinal
+    );
     const discountAmount = Math.max(0, originalAmount - finalAmount);
 
     return {
       originalAmount,
       discountAmount,
       finalAmount,
-      isFreeActivation: finalAmount === 0,
+      isFreeActivation: false,
       freeDays: 0,
       discountType,
       discountValue: pct,
-      badgeText: `Đã giảm ${formatVND(discountAmount)} (-${pct}%)`,
+      minFloorApplied,
+      floorNote: minFloorApplied ? VIETQR_MIN_AMOUNT_NOTE : null,
+      badgeText:
+        discountAmount > 0
+          ? `Đã giảm ${formatVND(discountAmount)} (-${pct}%)`
+          : `Đã áp mã (-${pct}% · giữ sàn 2.000đ)`,
     };
   }
 
-  // `fixed`: giảm số tiền cố định, đảm bảo giá cuối không âm
-  const cappedDiscount = Math.min(originalAmount, Math.round(rawValue));
-  const finalAmount = Math.max(0, originalAmount - cappedDiscount);
-  const discountAmount = originalAmount - finalAmount;
+  // `fixed`: giảm số tiền cố định — <= 0đ kích hoạt miễn phí, 1đ..1.999đ giữ sàn 2.000đ
+  const fixedDiscount = Math.round(rawValue);
+  const rawFinal = originalAmount - fixedDiscount;
+
+  if (rawFinal <= 0) {
+    return {
+      originalAmount,
+      discountAmount: originalAmount,
+      finalAmount: 0,
+      isFreeActivation: true,
+      freeDays: 0,
+      discountType,
+      discountValue: fixedDiscount,
+      minFloorApplied: false,
+      floorNote: null,
+      badgeText: "Miễn phí 100%!",
+    };
+  }
+
+  const minFloorApplied = rawFinal < VIETQR_MIN_TRANSFER_AMOUNT;
+  const finalAmount = Math.min(
+    originalAmount,
+    minFloorApplied ? VIETQR_MIN_TRANSFER_AMOUNT : rawFinal
+  );
+  const discountAmount = Math.max(0, originalAmount - finalAmount);
 
   return {
     originalAmount,
     discountAmount,
     finalAmount,
-    isFreeActivation: finalAmount === 0,
+    isFreeActivation: false,
     freeDays: 0,
-    discountType: "fixed",
-    discountValue: Math.round(rawValue),
+    discountType,
+    discountValue: fixedDiscount,
+    minFloorApplied,
+    floorNote: minFloorApplied ? VIETQR_MIN_AMOUNT_NOTE : null,
     badgeText:
-      finalAmount === 0
-        ? "Miễn phí 100%!"
-        : `Đã giảm ${formatVND(discountAmount)}`,
+      discountAmount > 0
+        ? `Đã giảm ${formatVND(discountAmount)}`
+        : "Đã áp mã (giữ sàn 2.000đ)",
   };
 }
 

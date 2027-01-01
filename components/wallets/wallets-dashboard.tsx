@@ -8,8 +8,11 @@ import {
   Camera,
   ChevronLeft,
   ChevronRight,
+  Crown,
   Eye,
   EyeOff,
+  FileSpreadsheet,
+  HandCoins,
   Loader2,
   Pencil,
   PiggyBank,
@@ -19,6 +22,11 @@ import {
 } from "lucide-react";
 import { cn } from "cn";
 import { formatVND } from "@/src/lib/billing-date";
+import { playCoinTing } from "@/src/lib/chibi-sound";
+import {
+  FREE_LIMITS,
+  PRO_LIMIT_REACHED_CODE,
+} from "@/src/lib/pro-entitlements";
 import {
   getVnMonthKey,
   getWalletVisual,
@@ -35,8 +43,10 @@ import type { RecurringItemDTO } from "@/components/items/types";
 import { useMascot } from "@/components/mascot/mascot-context";
 import { WeeklyInsightBubble } from "@/components/mascot/weekly-insight-bubble";
 import { PiggyBankSection } from "@/components/piggy/piggy-bank-section";
+import { usePro } from "@/components/pro/pro-context";
 import { usePrivacy } from "@/components/privacy/privacy-context";
 import { StoryShareDialog } from "@/components/recap/story-share-dialog";
+import { AnimatedNumber } from "@/components/shared/animated-number";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -48,10 +58,16 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { CategoryBudgetsSection } from "./category-budgets-section";
+import { DebtsSection } from "./debts-section";
+import {
+  SixMonthTrendChart,
+  type SixMonthTrendPoint,
+} from "./six-month-trend-chart";
 import {
   SpendingDonutSvg,
   type DonutSliceItem,
@@ -92,15 +108,20 @@ function formatMonthTitle(monthKey: string): string {
 }
 
 export function WalletsDashboard() {
+  const { isPro, openUpsell } = usePro();
   const { openWardrobe } = useMascot();
   const { hideAmounts: hideBalance, toggleHideAmounts: toggleHideBalance } =
     usePrivacy();
-  const [activeSubTab, setActiveSubTab] = React.useState<"wallets" | "piggy">(
-    "wallets"
-  );
+  const [exportingExcel, setExportingExcel] = React.useState(false);
+  const [activeSubTab, setActiveSubTab] = React.useState<
+    "overview" | "piggy" | "debts"
+  >("overview");
   const [monthKey, setMonthKey] = React.useState<string>(() => getVnMonthKey());
   const [wallets, setWallets] = React.useState<WalletDTO[]>([]);
   const [summary, setSummary] = React.useState<MonthlyTxSummary | null>(null);
+  const [sixMonthTrend, setSixMonthTrend] = React.useState<
+    SixMonthTrendPoint[]
+  >([]);
   const [recentTxForInsight, setRecentTxForInsight] = React.useState<
     TransactionDTO[]
   >([]);
@@ -144,8 +165,11 @@ export function WalletsDashboard() {
   React.useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
-      if (params.get("tab") === "piggy") {
+      const tabParam = params.get("tab");
+      if (tabParam === "piggy") {
         setActiveSubTab("piggy");
+      } else if (tabParam === "debts") {
+        setActiveSubTab("debts");
       }
     } catch {
       // Bỏ qua
@@ -167,7 +191,7 @@ export function WalletsDashboard() {
       }
       try {
         const [monthRes, recentRes, itemsRes] = await Promise.all([
-          fetch(`/api/transactions?month=${targetMonth}`, {
+          fetch(`/api/transactions?month=${targetMonth}&trend=1`, {
             cache: "no-store",
           }),
           fetch("/api/transactions?limit=150", { cache: "no-store" }),
@@ -180,6 +204,9 @@ export function WalletsDashboard() {
         }
         setWallets((json.wallets ?? []) as WalletDTO[]);
         setSummary((json.summary ?? null) as MonthlyTxSummary | null);
+        if (Array.isArray(json.six_month_trend)) {
+          setSixMonthTrend(json.six_month_trend as SixMonthTrendPoint[]);
+        }
         setSelectedCategory(null);
 
         if (recentRes.ok) {
@@ -240,7 +267,14 @@ export function WalletsDashboard() {
     };
   }, [fetchMonthData, monthKey]);
 
+  const walletLimitReached =
+    !isPro && wallets.length >= (FREE_LIMITS.maxWallets ?? 3);
+
   function openCreateWallet() {
+    if (walletLimitReached) {
+      openUpsell("wallets");
+      return;
+    }
     setEditingWallet(null);
     setWName("");
     setWType("other");
@@ -249,6 +283,50 @@ export function WalletsDashboard() {
     setWDefault(false);
     setWalletFormError(null);
     setWalletDialogOpen(true);
+  }
+
+  async function handleExportExcel() {
+    if (!isPro) {
+      openUpsell("excel_export");
+      return;
+    }
+    setExportingExcel(true);
+    setErrorMessage(null);
+    try {
+      const res = await fetch(
+        `/api/transactions/export?month=${encodeURIComponent(monthKey)}`,
+        { cache: "no-store" }
+      );
+      if (res.status === 403) {
+        const json = await res.json().catch(() => ({}));
+        if (json.code === PRO_LIMIT_REACHED_CODE) {
+          openUpsell("excel_export");
+          return;
+        }
+      }
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        setErrorMessage(json.error || "Chưa xuất được bảng Excel lúc này.");
+        return;
+      }
+
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `tingvi-chi-tieu-${monthKey}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      playCoinTing();
+      triggerSparkleBurst();
+      showToast(`Đã tải bảng Excel ${formatMonthTitle(monthKey)}!`);
+    } catch {
+      setErrorMessage("Lỗi kết nối khi xuất bảng Excel.");
+    } finally {
+      setExportingExcel(false);
+    }
   }
 
   function openEditWallet(wallet: WalletDTO) {
@@ -308,6 +386,11 @@ export function WalletsDashboard() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
+        if (res.status === 403 && json.code === PRO_LIMIT_REACHED_CODE) {
+          setWalletDialogOpen(false);
+          openUpsell("wallets");
+          return;
+        }
         setWalletFormError(json.error || "Không thể lưu ví.");
         return;
       }
@@ -443,42 +526,66 @@ export function WalletsDashboard() {
             <TingViMascot variant="piggy" animated className="size-11" />
           </button>
           <h1 className="truncate text-xl sm:text-2xl font-black tracking-tight">
-            {activeSubTab === "piggy" ? "Ống heo mục tiêu" : "Ví & Thống kê"}
+            {activeSubTab === "piggy"
+              ? "Ống heo mục tiêu"
+              : activeSubTab === "debts"
+                ? "Sổ Vay & Nợ"
+                : "Ví & Thống kê"}
           </h1>
         </div>
 
-        <Button
-          type="button"
-          size="xs"
-          variant="accent"
-          onClick={() => setStoryOpen(true)}
-          className="shrink-0"
-        >
-          <Camera className="size-3.5" />
-          <span>Tạo ảnh khoe</span>
-        </Button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {activeSubTab === "overview" && (
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              disabled={exportingExcel}
+              onClick={() => void handleExportExcel()}
+              className="shrink-0"
+            >
+              {exportingExcel ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <FileSpreadsheet className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+              )}
+              <span className="hidden xs:inline sm:inline">Xuất Excel</span>
+              {!isPro && <Crown className="size-3 text-amber-500" />}
+            </Button>
+          )}
+          <Button
+            type="button"
+            size="xs"
+            variant="accent"
+            onClick={() => setStoryOpen(true)}
+            className="shrink-0"
+          >
+            <Camera className="size-3.5" />
+            <span>Tạo ảnh khoe</span>
+          </Button>
+        </div>
       </div>
 
-      {/* 2 tab con mượt ở trên cùng: Ví & Biểu đồ | Ống heo */}
+      {/* 3 tab con mượt ở trên cùng: Tổng quan · Ống heo · Vay & Nợ */}
       <div
         role="tablist"
-        aria-label="Chuyển Ví và Ống heo"
-        className="grid grid-cols-2 gap-1.5 rounded-2xl border-2 border-border bg-muted/50 p-1.5"
+        aria-label="Chuyển Tổng quan, Ống heo và Vay nợ"
+        className="grid grid-cols-3 gap-1.5 rounded-2xl border-2 border-border bg-muted/50 p-1.5"
       >
         <button
           type="button"
           role="tab"
-          aria-selected={activeSubTab === "wallets"}
-          onClick={() => setActiveSubTab("wallets")}
+          aria-selected={activeSubTab === "overview"}
+          onClick={() => setActiveSubTab("overview")}
           className={cn(
-            "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-2xl border-2 border-b-4 px-2.5 py-1.5 text-xs sm:text-sm font-black whitespace-nowrap transition-all active:border-b-0 active:translate-y-[3px] cursor-pointer",
-            activeSubTab === "wallets"
+            "inline-flex min-h-10 items-center justify-center gap-1 rounded-2xl border-2 border-b-4 px-2 py-1.5 text-xs sm:text-sm font-black whitespace-nowrap transition-all active:border-b-0 active:translate-y-[3px] cursor-pointer",
+            activeSubTab === "overview"
               ? "border-emerald-600 border-b-emerald-700 bg-emerald-500 text-white"
               : "border-transparent border-b-transparent text-muted-foreground hover:text-foreground"
           )}
         >
-          <Wallet className="size-4 shrink-0" />
-          <span>Ví &amp; Biểu đồ</span>
+          <Wallet className="size-3.5 sm:size-4 shrink-0" />
+          <span>Tổng quan</span>
         </button>
 
         <button
@@ -487,19 +594,45 @@ export function WalletsDashboard() {
           aria-selected={activeSubTab === "piggy"}
           onClick={() => setActiveSubTab("piggy")}
           className={cn(
-            "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-2xl border-2 border-b-4 px-2.5 py-1.5 text-xs sm:text-sm font-black whitespace-nowrap transition-all active:border-b-0 active:translate-y-[3px] cursor-pointer",
+            "inline-flex min-h-10 items-center justify-center gap-1 rounded-2xl border-2 border-b-4 px-2 py-1.5 text-xs sm:text-sm font-black whitespace-nowrap transition-all active:border-b-0 active:translate-y-[3px] cursor-pointer",
             activeSubTab === "piggy"
               ? "border-rose-600 border-b-rose-700 bg-rose-500 text-white"
               : "border-transparent border-b-transparent text-muted-foreground hover:text-foreground"
           )}
         >
-          <PiggyBank className="size-4 shrink-0" />
+          <PiggyBank className="size-3.5 sm:size-4 shrink-0" />
           <span>Ống heo</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeSubTab === "debts"}
+          onClick={() => setActiveSubTab("debts")}
+          className={cn(
+            "inline-flex min-h-10 items-center justify-center gap-1 rounded-2xl border-2 border-b-4 px-2 py-1.5 text-xs sm:text-sm font-black whitespace-nowrap transition-all active:border-b-0 active:translate-y-[3px] cursor-pointer",
+            activeSubTab === "debts"
+              ? "border-amber-600 border-b-amber-700 bg-amber-500 text-white"
+              : "border-transparent border-b-transparent text-muted-foreground hover:text-foreground"
+          )}
+        >
+          <HandCoins className="size-3.5 sm:size-4 shrink-0" />
+          <span>Vay &amp; Nợ</span>
         </button>
       </div>
 
       {activeSubTab === "piggy" ? (
         <PiggyBankSection
+          wallets={wallets}
+          hideNumbers={hideBalance}
+          onWalletBalanceChanged={(updatedWallet) => {
+            setWallets((prev) =>
+              prev.map((w) => (w.id === updatedWallet.id ? updatedWallet : w))
+            );
+          }}
+        />
+      ) : activeSubTab === "debts" ? (
+        <DebtsSection
           wallets={wallets}
           hideNumbers={hideBalance}
           onWalletBalanceChanged={(updatedWallet) => {
@@ -540,11 +673,23 @@ export function WalletsDashboard() {
           <CardContent className="p-4 sm:p-5 space-y-3.5">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 space-y-0.5">
-                <span className="text-xs font-extrabold text-muted-foreground">
-                  Tổng tài sản ({wallets.length} ví)
-                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs font-extrabold text-muted-foreground">
+                    Tổng tài sản ({wallets.length} ví)
+                  </span>
+                  {!isPro && (
+                    <span className="rounded-full bg-card/85 px-2 py-0.5 text-[10px] font-black text-muted-foreground tabular-nums">
+                      Đang dùng {wallets.length}/{FREE_LIMITS.maxWallets} ví
+                    </span>
+                  )}
+                </div>
                 <p className="text-3xl sm:text-4xl font-black tracking-tight text-foreground tabular-nums whitespace-nowrap">
-                  {hideBalance ? "•••••• đ" : formatVND(totalBalance)}
+                  <AnimatedNumber
+                    value={totalBalance}
+                    formatter={formatVND}
+                    masked={hideBalance}
+                    maskText="•••••• đ"
+                  />
                 </p>
               </div>
 
@@ -567,10 +712,23 @@ export function WalletsDashboard() {
                 type="button"
                 size="sm"
                 onClick={openCreateWallet}
-                className="w-full"
+                className={cn(
+                  "w-full",
+                  walletLimitReached &&
+                    "border-amber-500 border-b-emerald-700 bg-gradient-to-r from-amber-400 via-yellow-400 to-emerald-500 text-slate-950 font-black"
+                )}
               >
-                <Plus className="size-4" />
-                <span>Thêm ví</span>
+                {walletLimitReached ? (
+                  <>
+                    <Crown className="size-4" />
+                    <span className="truncate">Thêm không giới hạn</span>
+                  </>
+                ) : (
+                  <>
+                    <Plus className="size-4" />
+                    <span>Thêm ví</span>
+                  </>
+                )}
               </Button>
               <Button
                 type="button"
@@ -801,6 +959,16 @@ export function WalletsDashboard() {
       </Card>
 
       {/* ================================================================= */}
+      {/* 3.5. BIỂU ĐỒ XU HƯỚNG 6 THÁNG (THU VS CHI SVG)                    */}
+      {/* ================================================================= */}
+      {!loading && sixMonthTrend.length > 0 && (
+        <SixMonthTrendChart
+          data={sixMonthTrend}
+          hideNumbers={hideBalance}
+        />
+      )}
+
+      {/* ================================================================= */}
       {/* 4. GIỚI HẠN CHI TIÊU THEO DANH MỤC (HŨ CHI TIÊU)                  */}
       {/* ================================================================= */}
       <CategoryBudgetsSection
@@ -862,12 +1030,11 @@ export function WalletsDashboard() {
                 <Label htmlFor="wallet-balance" className="text-xs font-extrabold">
                   Số dư hiện tại (VNĐ)
                 </Label>
-                <Input
+                <MoneyInput
                   id="wallet-balance"
-                  type="number"
-                  inputMode="numeric"
+                  allowNegative
                   value={wBalance}
-                  onChange={(e) => setWBalance(e.target.value)}
+                  onValueChange={setWBalance}
                   className="font-black tabular-nums"
                   required
                 />
@@ -1064,15 +1231,11 @@ export function WalletsDashboard() {
                 <Label htmlFor="transfer-amount" className="text-xs font-extrabold">
                   Số tiền muốn chuyển (VNĐ)
                 </Label>
-                <Input
+                <MoneyInput
                   id="transfer-amount"
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  step={1000}
                   placeholder="0"
                   value={transferAmount}
-                  onChange={(e) => setTransferAmount(e.target.value)}
+                  onValueChange={setTransferAmount}
                   className="text-lg font-black tabular-nums"
                   required
                 />

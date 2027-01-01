@@ -21,16 +21,18 @@ describe("src/lib/subscription.ts & payment-config.ts — Gói TingVí Pro & Vie
     }
   });
 
-  it("định nghĩa đúng 3 gói VIP: Tháng (19k), Năm (119k) và Trọn đời (249k)", () => {
-    expect(PRO_PLANS.pro_month.price).toBe(19_000);
+  it("định nghĩa đúng 3 gói Ưu đãi Ra Mắt: Tháng (2k), Năm (10k) và Trọn đời (20k)", () => {
+    expect(PRO_PLANS.pro_month.price).toBe(2_000);
+    expect(PRO_PLANS.pro_month.originalPrice).toBe(19_000);
     expect(PRO_PLANS.pro_month.durationDays).toBe(30);
-    expect(PRO_PLANS.pro_year.price).toBe(119_000);
-    expect(PRO_PLANS.pro_year.originalPrice).toBe(228_000);
+    expect(PRO_PLANS.pro_year.price).toBe(10_000);
+    expect(PRO_PLANS.pro_year.originalPrice).toBe(119_000);
     expect(PRO_PLANS.pro_year.durationDays).toBe(365);
-    expect(PRO_PLANS.pro_year.badge).toContain("48%");
-    expect(PRO_PLANS.pro_lifetime.price).toBe(249_000);
+    expect(PRO_PLANS.pro_year.badge).toContain("92%");
+    expect(PRO_PLANS.pro_lifetime.price).toBe(20_000);
+    expect(PRO_PLANS.pro_lifetime.originalPrice).toBe(249_000);
     expect(PRO_PLANS.pro_lifetime.durationDays).toBe(36_500);
-    expect(PRO_PLANS.pro_lifetime.badge).toContain("VIP");
+    expect(PRO_PLANS.pro_lifetime.badge).toContain("92%");
   });
 
   it("isUserPro trả về true cho Admin trong ADMIN_EMAIL ngay cả khi profile là free", () => {
