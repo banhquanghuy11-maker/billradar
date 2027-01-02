@@ -35,7 +35,7 @@ const patchEconomySchema = z.object({
       seed_budget_vnd: z.coerce.number().int().min(0).max(50_000).optional(),
       weekly_cap_vnd: z.coerce.number().int().min(0).max(50_000).optional(),
       emergency_pause_cash_prizes: z.boolean().optional(),
-      wheel_spin_cost: z.coerce.number().int().min(1).max(10_000).optional(),
+      wheel_spin_cost: z.coerce.number().int().min(0).max(10_000).optional(),
       wheel_max_daily_spins: z.coerce.number().int().min(1).max(50).optional(),
       daily_checkin_points: z.coerce.number().int().min(0).max(1000).optional(),
       referral_signup_referrer_points: z.coerce.number().int().min(0).max(5000).optional(),
@@ -162,10 +162,41 @@ export async function PATCH(request: Request) {
     const nowIso = new Date().toISOString();
 
     if (parsed.data.settings) {
+      const s = parsed.data.settings;
+      // Ghi đúng tên cột thực tế trên Supabase Singapore (`spin_cost_points`, `daily_spin_limit`, `referral_signup_points`)
       const upsertRow: Database["public"]["Tables"]["reward_economy_settings"]["Insert"] =
         {
           id: 1,
-          ...parsed.data.settings,
+          ...(s.monthly_budget_vnd !== undefined
+            ? { monthly_budget_vnd: s.monthly_budget_vnd }
+            : {}),
+          ...(s.revenue_share_percent !== undefined
+            ? { revenue_share_percent: s.revenue_share_percent }
+            : {}),
+          ...(s.seed_budget_vnd !== undefined
+            ? { seed_budget_vnd: s.seed_budget_vnd }
+            : {}),
+          ...(s.weekly_cap_vnd !== undefined
+            ? { weekly_cap_vnd: s.weekly_cap_vnd }
+            : {}),
+          ...(s.emergency_pause_cash_prizes !== undefined
+            ? { emergency_pause_cash_prizes: s.emergency_pause_cash_prizes }
+            : {}),
+          ...(s.wheel_spin_cost !== undefined
+            ? { spin_cost_points: s.wheel_spin_cost }
+            : {}),
+          ...(s.wheel_max_daily_spins !== undefined
+            ? { daily_spin_limit: s.wheel_max_daily_spins }
+            : {}),
+          ...(s.daily_checkin_points !== undefined
+            ? { daily_checkin_points: s.daily_checkin_points }
+            : {}),
+          ...(s.referral_signup_referrer_points !== undefined
+            ? { referral_signup_points: s.referral_signup_referrer_points }
+            : {}),
+          ...(s.referral_active_bonus_points !== undefined
+            ? { referral_active_bonus_points: s.referral_active_bonus_points }
+            : {}),
           updated_at: nowIso,
         };
       const { error: settingsErr } = await admin
@@ -189,9 +220,7 @@ export async function PATCH(request: Request) {
     if (parsed.data.prizes && parsed.data.prizes.length > 0) {
       await Promise.all(
         parsed.data.prizes.map((p) => {
-          const patch: Database["public"]["Tables"]["wheel_prizes"]["Update"] = {
-            updated_at: nowIso,
-          };
+          const patch: Database["public"]["Tables"]["wheel_prizes"]["Update"] = {};
           if (p.weight !== undefined) patch.weight = p.weight;
           if (p.remaining_stock !== undefined)
             patch.remaining_stock = p.remaining_stock;
@@ -200,11 +229,12 @@ export async function PATCH(request: Request) {
             patch.min_active_days = p.min_active_days;
           if (p.is_active !== undefined) patch.is_active = p.is_active;
 
-          const byId = UUID_REGEX.test(p.id);
-          return admin
-            .from("wheel_prizes")
-            .update(patch)
-            .eq(byId ? "id" : "code", byId ? p.id : (p.code ?? p.id));
+          if (Object.keys(patch).length === 0) return Promise.resolve();
+          const targetCode = p.code ?? (!UUID_REGEX.test(p.id) ? p.id : null);
+          if (targetCode) {
+            return admin.from("wheel_prizes").update(patch).eq("code", targetCode);
+          }
+          return admin.from("wheel_prizes").update(patch).eq("id", p.id);
         })
       );
     }

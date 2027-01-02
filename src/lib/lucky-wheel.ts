@@ -1,6 +1,6 @@
 import type { PayoutStatus, PayoutType, WheelRewardType } from "@/types/database";
 
-export const WHEEL_SPIN_COST = 50;
+export const WHEEL_SPIN_COST = 20;
 export const WHEEL_MAX_DAILY_SPINS = 2;
 export const WHEEL_SPIN_XP = 15;
 export const WHEEL_REAL_PRIZE_MIN_ACTIVE_DAYS_30D = 7;
@@ -57,12 +57,12 @@ export const DEFAULT_MISS_WHEEL_PRIZES: [WheelPrizeDTO, WheelPrizeDTO] = [
     code: "miss_1",
     name: "Chúc may mắn",
     short_label: "May mắn",
-    emoji: "🍀",
-    color: "#F5F2EA",
+    emoji: "",
+    color: "#F1F5F9",
     reward_type: "miss",
     prize_type: "miss",
     reward_value: 0,
-    weight: 26,
+    weight: 20,
     monthly_limit: null,
     remaining_stock: null,
     stock_month: null,
@@ -75,12 +75,12 @@ export const DEFAULT_MISS_WHEEL_PRIZES: [WheelPrizeDTO, WheelPrizeDTO] = [
     code: "miss_2",
     name: "Lần sau nhé",
     short_label: "Lần sau",
-    emoji: "✨",
-    color: "#EAE5D9",
+    emoji: "",
+    color: "#E2E8F0",
     reward_type: "miss",
     prize_type: "miss",
     reward_value: 0,
-    weight: 20,
+    weight: 15,
     monthly_limit: null,
     remaining_stock: null,
     stock_month: null,
@@ -91,11 +91,7 @@ export const DEFAULT_MISS_WHEEL_PRIZES: [WheelPrizeDTO, WheelPrizeDTO] = [
 ];
 
 /**
- * Danh sách mặc định 8 ô vòng quay fintech tối giản tông xanh ngọc – kem – vàng:
- * - 2 ô trượt kem dịu đối xứng (miss_1, miss_2)
- * - 3 ô điểm & khiên xanh ngọc / xanh mint / xanh teal (points_15, shield_1x, points_30)
- * - 2 ô TingVí Pro indigo & navy trầm (pro_7d, pro_30d)
- * - 1 ô Lì xì 20.000đ vàng hổ phách làm điểm nhấn duy nhất (cash_20k)
+ * Danh sách mặc định 8 ô vòng quay fintech tối giản tông xanh lục bảo – teal – navy – kem – vàng:
  */
 export const FALLBACK_WHEEL_PRIZES: WheelPrizeDTO[] = [
   DEFAULT_MISS_WHEEL_PRIZES[0],
@@ -104,12 +100,12 @@ export const FALLBACK_WHEEL_PRIZES: WheelPrizeDTO[] = [
     code: "points_15",
     name: "+15 Điểm Ting",
     short_label: "+15 điểm",
-    emoji: "🪙",
+    emoji: "",
     color: "#10B981",
     reward_type: "points",
     prize_type: "points",
     reward_value: 15,
-    weight: 22,
+    weight: 25,
     monthly_limit: null,
     remaining_stock: null,
     stock_month: null,
@@ -122,12 +118,12 @@ export const FALLBACK_WHEEL_PRIZES: WheelPrizeDTO[] = [
     code: "shield_1x",
     name: "Khiên giữ chuỗi",
     short_label: "Khiên x1",
-    emoji: "🛡️",
-    color: "#14B8A6",
+    emoji: "",
+    color: "#0D9488",
     reward_type: "shield",
     prize_type: "shield",
     reward_value: 1,
-    weight: 14,
+    weight: 12,
     monthly_limit: null,
     remaining_stock: null,
     stock_month: null,
@@ -140,8 +136,8 @@ export const FALLBACK_WHEEL_PRIZES: WheelPrizeDTO[] = [
     code: "pro_7d",
     name: "TingVí Pro 7 ngày",
     short_label: "Pro 7 ngày",
-    emoji: "👑",
-    color: "#312E81",
+    emoji: "",
+    color: "#3730A3",
     reward_type: "pro_days",
     prize_type: "pro_days",
     reward_value: 7,
@@ -159,8 +155,8 @@ export const FALLBACK_WHEEL_PRIZES: WheelPrizeDTO[] = [
     code: "points_30",
     name: "+30 Điểm Ting",
     short_label: "+30 điểm",
-    emoji: "💎",
-    color: "#0F766E",
+    emoji: "",
+    color: "#047857",
     reward_type: "points",
     prize_type: "points",
     reward_value: 30,
@@ -177,7 +173,7 @@ export const FALLBACK_WHEEL_PRIZES: WheelPrizeDTO[] = [
     code: "pro_30d",
     name: "TingVí Pro 1 tháng",
     short_label: "Pro 1 tháng",
-    emoji: "🌟",
+    emoji: "",
     color: "#1E293B",
     reward_type: "pro_days",
     prize_type: "pro_days",

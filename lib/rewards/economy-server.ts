@@ -65,15 +65,16 @@ export async function getRewardEconomySettings(
   }
 
   const raw = data as unknown as Record<string, unknown>;
-  const wheelSpinCost = raw.wheel_spin_cost ?? raw.spin_cost_points ?? 50;
+  // Ưu tiên cột thật trên Supabase Singapore (`spin_cost_points`, `daily_spin_limit`, `referral_signup_points`)
+  const wheelSpinCost = raw.spin_cost_points ?? raw.wheel_spin_cost ?? 20;
   const parsedSpinCost = Number(wheelSpinCost);
   const resolvedSpinCost =
     Number.isFinite(parsedSpinCost) && parsedSpinCost >= 0
       ? Math.floor(parsedSpinCost)
-      : 50;
-  const maxDailySpins = raw.wheel_max_daily_spins ?? raw.daily_spin_limit ?? 2;
+      : 20;
+  const maxDailySpins = raw.daily_spin_limit ?? raw.wheel_max_daily_spins ?? 2;
   const refReferrer =
-    raw.referral_signup_referrer_points ?? raw.referral_signup_points ?? 30;
+    raw.referral_signup_points ?? raw.referral_signup_referrer_points ?? 30;
   const refReferred =
     raw.referral_signup_referred_points ?? raw.referral_signup_points ?? 20;
 
@@ -172,7 +173,7 @@ export async function getMonthlyEconomyStats(
       ? nextWeekStartKey
       : nextMonthStartKey;
 
-  const [payoutsRes, ordersRes, spinsRes] = await Promise.all([
+  const [payoutsRes, ordersRes, spinsRes, cashRedemptionsRes] = await Promise.all([
     admin.from("reward_payout_requests").select("*"),
     admin
       .from("pro_orders")
@@ -183,6 +184,10 @@ export async function getMonthlyEconomyStats(
       .select("*")
       .gte("spin_date", spinCommitmentStartKey)
       .lt("spin_date", spinCommitmentEndKey),
+    admin
+      .from("reward_redemptions")
+      .select("id, reward_code, created_at")
+      .eq("reward_code", "cash_20k"),
   ]);
   if (payoutsRes.error) {
     throw new Error(`Không đọc được yêu cầu nhận quà: ${payoutsRes.error.message}`);
@@ -199,11 +204,15 @@ export async function getMonthlyEconomyStats(
   let weeklySpentVnd = 0;
   let weeklyPendingVnd = 0;
   const claimedSpinIds = new Set<string>();
+  const claimedRedemptionIds = new Set<string>();
 
   for (const row of payoutsRes.data ?? []) {
     const raw = row as unknown as Record<string, unknown>;
     if (typeof raw.spin_id === "string" && raw.spin_id.length > 0) {
       claimedSpinIds.add(raw.spin_id);
+    }
+    if (typeof raw.redemption_id === "string" && raw.redemption_id.length > 0) {
+      claimedRedemptionIds.add(raw.redemption_id);
     }
     const status = String(raw.status ?? "");
     if (status !== "pending" && status !== "completed") continue;
@@ -213,7 +222,7 @@ export async function getMonthlyEconomyStats(
       typeof raw.created_at === "string" ? raw.created_at : new Date().toISOString();
     const refIso = status === "completed" ? processedAt || createdAt : createdAt;
     const vnDateKey = getVnDateKey(refIso);
-    const amt = Math.max(0, Number(raw.amount ?? raw.amount_vnd ?? 0) || 0);
+    const amt = Math.max(0, Number(raw.amount_vnd ?? raw.amount ?? 0) || 0);
     if (getVnMonthKey(refIso) === monthKey) {
       if (status === "completed") spentVnd += amt;
       else if (status === "pending") pendingVnd += amt;
@@ -240,6 +249,17 @@ export async function getMonthlyEconomyStats(
   });
   pendingVnd += unclaimed.monthlyVnd;
   weeklyPendingVnd += unclaimed.weeklyVnd;
+
+  for (const red of cashRedemptionsRes.data ?? []) {
+    const redId = String(red.id ?? "");
+    if (!redId || claimedRedemptionIds.has(redId)) continue;
+    const createdAt = String(red.created_at ?? "");
+    if (getVnMonthKey(createdAt) === monthKey) pendingVnd += 20_000;
+    const vnDate = getVnDateKey(createdAt);
+    if (vnDate >= weekStartKey && vnDate < nextWeekStartKey) {
+      weeklyPendingVnd += 20_000;
+    }
+  }
 
   let proRevenueMonthVnd = 0;
   for (const ord of ordersRes.data ?? []) {

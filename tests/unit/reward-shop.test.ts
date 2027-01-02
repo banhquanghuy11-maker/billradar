@@ -14,8 +14,8 @@ describe("reward-shop", () => {
     expect(REWARD_SHOP_ITEMS.map((i) => [i.code, i.title, i.points])).toEqual([
       ["streak_freeze_1x", "Khiên giữ chuỗi", 80],
       ["pro_7d", "TingVí Pro 7 ngày", 300],
-      ["pro_30d", "TingVí Pro 1 tháng", 900],
-      ["cash_20k", "Lì xì 20.000đ", 1000],
+      ["pro_30d", "TingVí Pro 1 tháng", 1000],
+      ["cash_20k", "Lì xì 20.000đ", 1200],
     ]);
   });
 
@@ -77,7 +77,7 @@ describe("reward-shop", () => {
 
     const expiredRes = evaluateRewardRedemption({
       rewardCode: "pro_30d",
-      currentPoints: 950,
+      currentPoints: 1050,
       plan: "pro",
       proExpiresAt: "2026-12-01T00:00:00.000Z", // đã hết hạn
       now: NOW,
@@ -202,7 +202,7 @@ describe("reward-shop", () => {
 
     const okRedeem = evaluateRewardRedemption({
       rewardCode: "cash_20k",
-      currentPoints: 1200,
+      currentPoints: 1400,
       plan: "free",
       cashRewardAvailable: unlocked.available,
       now: NOW,

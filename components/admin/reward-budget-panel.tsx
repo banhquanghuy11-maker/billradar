@@ -485,19 +485,31 @@ export function RewardBudgetPanel({ users, onNotice }: RewardBudgetPanelProps) {
             ))}
           </div>
 
-          {/* Bảng gọn 6 ô Vòng quay (tỉ lệ weight & tồn kho) */}
+          {/* Bảng gọn 8 ô Vòng quay (tỉ lệ weight & tồn kho — hiển thị rõ Light & Dark Mode) */}
           <div className="space-y-1.5 border-t border-border/70 pt-3">
             <p className="text-[11px] font-black text-muted-foreground">
-              Tỉ lệ trúng (Weight) &amp; Tồn kho từng ô:
+              Tỉ lệ trúng (Weight) &amp; Tồn kho 8 ô Vòng quay:
             </p>
             {prizes.map((p) => (
               <div
-                key={p.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border bg-muted/25 px-3 py-2 text-xs"
+                key={p.code || p.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/80 bg-card px-3 py-2 text-xs"
               >
-                <span className="font-black text-foreground truncate min-w-[130px] flex-1">
-                  {p.emoji} {p.name}
-                </span>
+                <div className="flex min-w-[140px] flex-1 items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="size-3 shrink-0 rounded-full border border-black/15 dark:border-white/25"
+                    style={{ backgroundColor: p.color || "#10B981" }}
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate font-bold text-foreground">
+                      {p.name || p.short_label || p.code}
+                    </p>
+                    <p className="truncate text-[10px] font-medium text-muted-foreground">
+                      {p.short_label} · {p.code}
+                    </p>
+                  </div>
+                </div>
                 <div className="flex items-center gap-2">
                   <label className="flex items-center gap-1 text-[11px] font-bold text-muted-foreground">
                     <span>Tỉ lệ</span>
@@ -510,7 +522,7 @@ export function RewardBudgetPanel({ users, onNotice }: RewardBudgetPanelProps) {
                         const w = Math.max(0, Math.trunc(Number(e.target.value) || 0));
                         setPrizes((prev) =>
                           prev.map((row) =>
-                            row.id === p.id ? { ...row, weight: w } : row
+                            row.code === p.code ? { ...row, weight: w } : row
                           )
                         );
                       }}
@@ -529,7 +541,7 @@ export function RewardBudgetPanel({ users, onNotice }: RewardBudgetPanelProps) {
                           const s = Math.max(0, Math.trunc(Number(e.target.value) || 0));
                           setPrizes((prev) =>
                             prev.map((row) =>
-                              row.id === p.id
+                              row.code === p.code
                                 ? { ...row, remaining_stock: s }
                                 : row
                             )
@@ -544,7 +556,7 @@ export function RewardBudgetPanel({ users, onNotice }: RewardBudgetPanelProps) {
                     onCheckedChange={(checked) =>
                       setPrizes((prev) =>
                         prev.map((row) =>
-                          row.id === p.id ? { ...row, is_active: checked } : row
+                          row.code === p.code ? { ...row, is_active: checked } : row
                         )
                       )
                     }

@@ -13,8 +13,8 @@ import {
   HelpCircle,
   History,
   Loader2,
-  Lock,
   PenLine,
+  RotateCw,
   Shield,
   Sparkles,
   Target,
@@ -23,13 +23,18 @@ import {
 } from "lucide-react";
 import { cn } from "cn";
 import { playPiggyComplete } from "@/src/lib/chibi-sound";
+import { EARN_POINTS_TIPS } from "@/src/lib/reward-shop";
 import {
-  EARN_POINTS_TIPS,
-  REWARD_SHOP_ITEMS,
-  type CashRewardAvailabilityStatus,
-  type RewardCode,
-  type RewardShopItem,
-} from "@/src/lib/reward-shop";
+  CANONICAL_WHEEL_SLICES,
+  DEFAULT_DAILY_SPIN_LIMIT,
+  DEFAULT_SPIN_COST_POINTS,
+  REDEEM_CATALOG,
+  type RedeemApiSuccessDTO,
+  type RedeemCatalogItem,
+  type RedeemRewardCode,
+  type RewardStoreStateDTO,
+  type SpinApiSuccessDTO,
+} from "@/src/lib/reward-store";
 import { triggerSparkleBurst } from "@/components/brand/sparkle-burst";
 import {
   useMascot,
@@ -46,20 +51,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
 import { LuckyWheel } from "./lucky-wheel";
 import {
   PayoutClaimDialog,
   type PayoutClaimTarget,
 } from "./payout-claim-dialog";
 import { TingCoinIcon } from "./ting-coin-badge";
-
-interface RedemptionHistoryRow {
-  id: string;
-  reward_code: string;
-  points_spent: number;
-  reward_label: string;
-  created_at: string;
-}
 
 function formatShortDate(iso: string): string {
   try {
@@ -75,15 +73,11 @@ function formatShortDate(iso: string): string {
   }
 }
 
-const DEFAULT_CASH_STATUS: CashRewardAvailabilityStatus = {
-  available: false,
-  lockedByBudget: true,
-  reason: "Mở tự động khi quỹ thưởng đủ điều kiện.",
-  remainingBudgetVnd: 0,
-  remainingWeeklyVnd: 0,
-};
+function formatPointsLabel(points: number): string {
+  return `${points.toLocaleString("vi-VN")}đ`;
+}
 
-function RewardItemIcon({ code }: { code: RewardCode }) {
+function RedeemItemIcon({ code }: { code: RedeemRewardCode }) {
   if (code === "streak_freeze_1x") {
     return (
       <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-teal-500/20 bg-teal-500/10 text-teal-600 dark:border-teal-400/25 dark:bg-teal-400/10 dark:text-teal-300">
@@ -114,15 +108,35 @@ function RewardItemIcon({ code }: { code: RewardCode }) {
 
 function EarnTipIcon({ id }: { id: string }) {
   if (id === "log_tx") {
-    return <PenLine className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" strokeWidth={1.9} />;
+    return (
+      <PenLine
+        className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
+        strokeWidth={1.9}
+      />
+    );
   }
   if (id === "pay_bill") {
-    return <CheckCircle2 className="size-3.5 shrink-0 text-sky-600 dark:text-sky-400" strokeWidth={1.9} />;
+    return (
+      <CheckCircle2
+        className="size-3.5 shrink-0 text-teal-600 dark:text-teal-400"
+        strokeWidth={1.9}
+      />
+    );
   }
   if (id === "under_budget") {
-    return <Target className="size-3.5 shrink-0 text-violet-600 dark:text-violet-400" strokeWidth={1.9} />;
+    return (
+      <Target
+        className="size-3.5 shrink-0 text-indigo-600 dark:text-indigo-400"
+        strokeWidth={1.9}
+      />
+    );
   }
-  return <Flame className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" strokeWidth={1.9} />;
+  return (
+    <Flame
+      className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400"
+      strokeWidth={1.9}
+    />
+  );
 }
 
 export function RewardShopDialog() {
@@ -140,54 +154,56 @@ export function RewardShopDialog() {
   } = useMascot();
 
   const [tab, setTab] = React.useState<RewardShopTabKey>(rewardShopTab);
-  const [isLifetime, setIsLifetime] = React.useState(false);
-  const [cashStatus, setCashStatus] =
-    React.useState<CashRewardAvailabilityStatus>(DEFAULT_CASH_STATUS);
-  const [savedBank, setSavedBank] = React.useState<{
-    bank_bin: string | null;
-    bank_account_no: string | null;
-    bank_account_name: string | null;
-  }>({
-    bank_bin: null,
-    bank_account_no: null,
-    bank_account_name: null,
-  });
-  const [claimTarget, setClaimTarget] =
-    React.useState<PayoutClaimTarget | null>(null);
-  const [history, setHistory] = React.useState<RedemptionHistoryRow[]>([]);
-  const [redeemingCode, setRedeemingCode] = React.useState<RewardCode | null>(
-    null
-  );
-  const [tipsOpen, setTipsOpen] = React.useState(false);
-  const [historyOpen, setHistoryOpen] = React.useState(false);
-  const [helpOpen, setHelpOpen] = React.useState(false);
+  const [store, setStore] = React.useState<RewardStoreStateDTO | null>(null);
+  const [loading, setLoading] = React.useState(false);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
+  const [redeemingCode, setRedeemingCode] =
+    React.useState<RedeemRewardCode | null>(null);
   const [feedback, setFeedback] = React.useState<{
     type: "success" | "error";
     text: string;
   } | null>(null);
+  const [claimTarget, setClaimTarget] =
+    React.useState<PayoutClaimTarget | null>(null);
+  const [tipsOpen, setTipsOpen] = React.useState(false);
+  const [historyOpen, setHistoryOpen] = React.useState(false);
+  const [helpOpen, setHelpOpen] = React.useState(false);
 
-  const loadShop = React.useCallback(async () => {
-    try {
-      const res = await fetch("/api/rewards", { cache: "no-store" });
-      if (!res.ok) return;
-      const json = await res.json();
-      syncRewardBalances({
-        tingCoins: Number(json.ting_coins ?? tingCoins),
-        excelExportCredits: Number(json.excel_export_credits ?? 0),
-        streakFreezes: Number(json.streak_freezes ?? streakFreezes),
-      });
-      setIsLifetime(Boolean(json.is_lifetime));
-      if (json.cash_reward_status) {
-        setCashStatus(json.cash_reward_status as CashRewardAvailabilityStatus);
+  const loadStore = React.useCallback(
+    async (options?: { silent?: boolean }) => {
+      if (!options?.silent) {
+        setLoading(true);
+        setLoadError(null);
       }
-      if (json.saved_bank) {
-        setSavedBank(json.saved_bank);
+      try {
+        const res = await fetch("/api/rewards/store", { cache: "no-store" });
+        const json = (await res.json().catch(() => null)) as
+          | (RewardStoreStateDTO & { error?: string })
+          | null;
+
+        if (!res.ok || !json || !Array.isArray(json.prizes)) {
+          setLoadError(
+            json?.error || "Chưa tải được Cửa hàng Điểm Ting, bạn thử lại nhé."
+          );
+          return;
+        }
+
+        setStore(json);
+        setLoadError(null);
+        syncRewardBalances({
+          tingCoins: json.ting_coins,
+          streakFreezes: json.streak_freezes,
+        });
+      } catch {
+        setLoadError(
+          "Không có kết nối mạng. Kiểm tra lại Wi-Fi/4G rồi thử lại nhé."
+        );
+      } finally {
+        setLoading(false);
       }
-      setHistory((json.history ?? []) as RedemptionHistoryRow[]);
-    } catch {
-      // Giữ trạng thái hiện tại
-    }
-  }, [syncRewardBalances, tingCoins, streakFreezes]);
+    },
+    [syncRewardBalances]
+  );
 
   React.useEffect(() => {
     setTab(rewardShopTab);
@@ -197,11 +213,55 @@ export function RewardShopDialog() {
     if (rewardShopOpen) {
       setTab(rewardShopTab);
       setFeedback(null);
-      void loadShop();
+      setLoadError(null);
+      void loadStore();
     }
-  }, [rewardShopOpen, rewardShopTab, loadShop]);
+  }, [rewardShopOpen, rewardShopTab, loadStore]);
 
-  async function handleRedeem(item: RewardShopItem) {
+  async function handleSpinCommitted(result: SpinApiSuccessDTO) {
+    syncRewardBalances({
+      tingCoins: result.ting_coins,
+      streakFreezes: result.streak_freezes,
+    });
+
+    setStore((prev) => {
+      if (!prev) return prev;
+      const nextUnclaimed = result.requires_payout
+        ? [
+            {
+              source: "spin" as const,
+              id: result.spin_id,
+              prize_code: result.prize_code,
+              prize_label: result.prize_label,
+              amount_vnd: result.value_amount || 20_000,
+              created_at: new Date().toISOString(),
+            },
+            ...prev.unclaimed_payouts,
+          ]
+        : prev.unclaimed_payouts;
+
+      return {
+        ...prev,
+        ting_coins: result.ting_coins,
+        streak_freezes: result.streak_freezes,
+        plan: result.plan,
+        is_pro: result.plan === "pro" || prev.is_pro,
+        pro_expires_at: result.pro_expires_at,
+        spins_today: result.spins_today,
+        daily_spin_limit: result.daily_spin_limit,
+        remaining_spins_today: result.remaining_spins_today,
+        unclaimed_payouts: nextUnclaimed,
+      };
+    });
+
+    if (result.prize_type === "pro_days") {
+      await refreshProStatus();
+    }
+    window.dispatchEvent(new CustomEvent("tingvi:data-updated"));
+    void loadStore({ silent: true });
+  }
+
+  async function handleRedeem(item: RedeemCatalogItem) {
     if (redeemingCode) return;
     setRedeemingCode(item.code);
     setFeedback(null);
@@ -211,26 +271,56 @@ export function RewardShopDialog() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reward_code: item.code }),
       });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
+      const json = (await res.json().catch(() => null)) as
+        | RedeemApiSuccessDTO
+        | { ok: false; code?: string; error?: string }
+        | null;
+
+      if (!res.ok || !json || !json.ok) {
         setFeedback({
           type: "error",
-          text: json.error || "Chưa thể đổi quà lúc này.",
+          text:
+            (json && "error" in json && json.error) ||
+            "Chưa thể đổi quà lúc này, bạn thử lại nhé.",
         });
         return;
       }
 
       syncRewardBalances({
-        tingCoins: Number(json.ting_coins),
-        excelExportCredits: Number(json.excel_export_credits),
-        streakFreezes: Number(json.streak_freezes),
+        tingCoins: json.ting_coins,
+        streakFreezes: json.streak_freezes,
       });
-      if (json.redemption) {
-        setHistory((prev) => [
-          json.redemption as RedemptionHistoryRow,
-          ...prev.slice(0, 19),
-        ]);
-      }
+
+      setStore((prev) => {
+        if (!prev) return prev;
+        const nextUnclaimed = json.requires_payout
+          ? [
+              {
+                source: "redemption" as const,
+                id: json.redemption_id,
+                prize_code: "cash_20k",
+                prize_label: json.reward_label,
+                amount_vnd: json.cash_value_vnd || 20_000,
+                created_at: json.redemption.created_at,
+              },
+              ...prev.unclaimed_payouts,
+            ]
+          : prev.unclaimed_payouts;
+
+        return {
+          ...prev,
+          ting_coins: json.ting_coins,
+          streak_freezes: json.streak_freezes,
+          plan: json.plan,
+          is_pro: json.is_pro,
+          pro_expires_at: json.pro_expires_at,
+          unclaimed_payouts: nextUnclaimed,
+          redemption_history: [
+            json.redemption,
+            ...prev.redemption_history.slice(0, 19),
+          ],
+        };
+      });
 
       playPiggyComplete();
       triggerSparkleBurst();
@@ -243,17 +333,52 @@ export function RewardShopDialog() {
       if (item.code === "pro_7d" || item.code === "pro_30d") {
         await refreshProStatus();
       }
-      if (json.requires_payout && json.payout_target) {
-        setClaimTarget(json.payout_target as PayoutClaimTarget);
-        void loadShop();
+      if (json.requires_payout && json.redemption_id) {
+        setClaimTarget({
+          source: "redemption",
+          id: json.redemption_id,
+          prizeLabel: json.reward_label,
+          amountVnd: json.cash_value_vnd || 20_000,
+        });
       }
       window.dispatchEvent(new CustomEvent("tingvi:data-updated"));
+      void loadStore({ silent: true });
     } catch {
-      setFeedback({ type: "error", text: "Lỗi kết nối máy chủ." });
+      setFeedback({
+        type: "error",
+        text: "Không có kết nối mạng. Kiểm tra lại Wi-Fi/4G rồi thử lại nhé.",
+      });
     } finally {
       setRedeemingCode(null);
     }
   }
+
+  const displayCoins = store ? store.ting_coins : tingCoins;
+  const displayFreezes = store ? store.streak_freezes : streakFreezes;
+  const redeemItems = store?.redeem_items ?? [...REDEEM_CATALOG];
+  const fallbackStore: RewardStoreStateDTO = store ?? {
+    ting_coins: tingCoins,
+    streak_freezes: streakFreezes,
+    plan: "free",
+    is_pro: false,
+    is_lifetime: false,
+    pro_expires_at: null,
+    spin_cost_points: DEFAULT_SPIN_COST_POINTS,
+    daily_spin_limit: DEFAULT_DAILY_SPIN_LIMIT,
+    spins_today: 0,
+    remaining_spins_today: DEFAULT_DAILY_SPIN_LIMIT,
+    allow_cash_redeem: false,
+    prizes: [...CANONICAL_WHEEL_SLICES],
+    redeem_items: [...REDEEM_CATALOG],
+    unclaimed_payouts: [],
+    payout_requests: [],
+    redemption_history: [],
+    saved_bank: {
+      bank_bin: null,
+      bank_account_no: null,
+      bank_account_name: null,
+    },
+  };
 
   return (
     <Dialog open={rewardShopOpen} onOpenChange={setRewardShopOpen}>
@@ -261,8 +386,8 @@ export function RewardShopDialog() {
         showCloseButton={false}
         className="flex max-h-[92dvh] flex-col overflow-hidden p-0 pb-0 md:max-w-[420px] md:p-0"
       >
-        {/* Header gọn 1 dòng + Banner số dư mảnh + Tabs đồng nhất Lucide */}
-        <div className="shrink-0 space-y-2 px-4 pt-1 pb-2.5 md:px-5 md:pt-3.5">
+        {/* Header gọn + Thẻ số dư xanh lục bảo + 2 Tab Lucide nét mảnh */}
+        <div className="shrink-0 space-y-2.5 px-4 pt-2 pb-2.5 md:px-5 md:pt-4">
           <div className="flex items-center justify-between gap-2">
             <DialogHeader className="min-w-0 flex-row items-center gap-2 space-y-0">
               <span className="flex size-7 shrink-0 items-center justify-center rounded-xl bg-amber-500/12 text-amber-600 dark:bg-amber-400/15 dark:text-amber-300">
@@ -272,7 +397,7 @@ export function RewardShopDialog() {
                 Cửa hàng Điểm Ting
               </DialogTitle>
               <DialogDescription className="sr-only">
-                Quay thưởng và đổi quà bằng Điểm Ting
+                Vòng quay và đổi quà bằng Điểm Ting
               </DialogDescription>
             </DialogHeader>
 
@@ -280,8 +405,8 @@ export function RewardShopDialog() {
               <button
                 type="button"
                 onClick={() => setHelpOpen(true)}
-                aria-label="Hướng dẫn Điểm Ting"
-                title="Hướng dẫn Điểm Ting"
+                aria-label="Hướng dẫn tích điểm"
+                title="Hướng dẫn tích điểm"
                 className="inline-flex size-8 items-center justify-center rounded-full border border-border/80 bg-muted/40 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground active:scale-95 cursor-pointer"
               >
                 <HelpCircle className="size-4" strokeWidth={1.9} />
@@ -295,24 +420,25 @@ export function RewardShopDialog() {
             </div>
           </div>
 
-          {/* Banner số dư mảnh & tinh gọn */}
+          {/* Thẻ số dư xanh lục bảo */}
           <div className="flex items-center justify-between gap-2 rounded-2xl border border-emerald-500/25 bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 px-3.5 py-2.5 text-white shadow-xs dark:border-emerald-500/20 dark:from-emerald-950 dark:via-teal-950 dark:to-slate-900">
             <div className="flex min-w-0 items-center gap-2">
               <TingCoinIcon size={20} />
               <span className="truncate text-sm font-extrabold tracking-tight tabular-nums">
-                {tingCoins}{" "}
+                {displayCoins.toLocaleString("vi-VN")}{" "}
                 <span className="font-semibold text-white/90">Điểm Ting</span>
               </span>
             </div>
             <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white/95 backdrop-blur-xs tabular-nums">
-              <Shield className="size-3.5 text-sky-200" strokeWidth={2} />
+              <Shield className="size-3.5 text-teal-200" strokeWidth={2} />
               <span>
-                Khiên giữ chuỗi: <strong className="font-bold text-white">{streakFreezes}</strong>
+                Khiên giữ chuỗi:{" "}
+                <strong className="font-bold text-white">{displayFreezes}</strong>
               </span>
             </span>
           </div>
 
-          {/* 2 tab gọn: Vòng quay · Đổi quà */}
+          {/* 2 tab icon Lucide nét mảnh */}
           <div
             role="tablist"
             className="grid grid-cols-2 gap-1 rounded-xl border border-border/80 bg-muted/60 p-1"
@@ -358,15 +484,15 @@ export function RewardShopDialog() {
           </div>
         </div>
 
-        {/* Nội dung cuộn mượt */}
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain space-y-2.5 px-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] md:px-5">
+        {/* Nội dung chính */}
+        <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-y-contain px-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] md:px-5">
           {feedback && (
             <Alert
               variant={feedback.type === "error" ? "destructive" : "default"}
               className={cn(
                 "rounded-xl border py-2.5",
                 feedback.type === "success" &&
-                  "border-emerald-500/30 bg-emerald-500/10 text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-950/50 dark:text-emerald-100"
+                  "border-emerald-500/30 bg-emerald-500/10 text-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-100"
               )}
             >
               {feedback.type === "error" ? (
@@ -383,17 +509,43 @@ export function RewardShopDialog() {
             </Alert>
           )}
 
-          {tab === "wheel" ? (
+          {loading && !store ? (
+            <div className="space-y-3 py-3">
+              <Skeleton className="h-9 w-full rounded-xl" />
+              <Skeleton className="mx-auto size-[268px] rounded-full" />
+              <Skeleton className="h-11 w-full rounded-xl" />
+            </div>
+          ) : loadError && !store ? (
+            <div className="space-y-3 rounded-2xl border border-border/80 bg-muted/25 px-4 py-8 text-center">
+              <div className="mx-auto flex size-11 items-center justify-center rounded-2xl bg-rose-500/10 text-rose-600 dark:bg-rose-400/15 dark:text-rose-400">
+                <AlertCircle className="size-5" strokeWidth={1.9} />
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm font-bold text-foreground">
+                  Chưa tải được Cửa hàng Điểm Ting
+                </p>
+                <p className="mx-auto max-w-[260px] text-xs leading-relaxed text-muted-foreground">
+                  {loadError}
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => void loadStore()}
+                className="rounded-xl px-4 font-bold"
+              >
+                <RotateCw className="size-3.5" strokeWidth={2} />
+                <span>Thử lại</span>
+              </Button>
+            </div>
+          ) : tab === "wheel" ? (
             <LuckyWheel
-              onFeedback={setFeedback}
-              onSwitchToDirect={() => {
-                setTab("pro");
-                setRewardShopTab("pro");
-              }}
+              store={fallbackStore}
+              onSpinCommitted={handleSpinCommitted}
+              onOpenPayoutClaim={(target) => setClaimTarget(target)}
             />
           ) : (
             <>
-              {/* Lối tắt nhận điểm nhiệm vụ nếu đang có mốc chờ */}
               {claimableQuestsCount > 0 && (
                 <button
                   type="button"
@@ -401,7 +553,7 @@ export function RewardShopDialog() {
                     setRewardShopOpen(false);
                     openQuests();
                   }}
-                  className="flex w-full items-center justify-between gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/8 px-3 py-2 text-left text-xs font-semibold text-emerald-900 transition-colors hover:bg-emerald-500/12 active:scale-[0.99] cursor-pointer dark:border-emerald-500/25 dark:bg-emerald-950/40 dark:text-emerald-200"
+                  className="flex w-full items-center justify-between gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/8 px-3 py-2 text-left text-xs font-semibold text-emerald-900 transition-colors hover:bg-emerald-500/12 active:scale-[0.99] cursor-pointer dark:bg-emerald-950/40 dark:text-emerald-200"
                 >
                   <span className="inline-flex min-w-0 items-center gap-2">
                     <Sparkles
@@ -418,17 +570,17 @@ export function RewardShopDialog() {
                 </button>
               )}
 
-              {/* 4 Thẻ Đổi quà sạch, không lặp số dư, không cắt chữ */}
+              {/* Danh sách 4 món Đổi quà sạch, không cắt chữ, không lặp số dư, không hiện số suất */}
               <div className="space-y-2.5">
-                {REWARD_SHOP_ITEMS.map((item) => {
+                {redeemItems.map((item) => {
                   const isProDay =
                     item.code === "pro_7d" || item.code === "pro_30d";
                   const isCash = item.code === "cash_20k";
-                  const blockedLifetime = isProDay && isLifetime;
-                  const blockedCash = isCash && !cashStatus.available;
-                  const enough = tingCoins >= item.points;
+                  const blockedLifetime = isProDay && fallbackStore.is_lifetime;
+                  const blockedCash = isCash && !fallbackStore.allow_cash_redeem;
+                  const enough = displayCoins >= item.points;
+                  const missing = Math.max(0, item.points - displayCoins);
                   const busy = redeemingCode === item.code;
-                  const missingPoints = Math.max(0, item.points - tingCoins);
 
                   return (
                     <div
@@ -436,47 +588,28 @@ export function RewardShopDialog() {
                       className={cn(
                         "rounded-2xl border p-3.5 transition-colors",
                         blockedCash
-                          ? "border-border/70 bg-muted/25"
+                          ? "border-border/75 bg-muted/20"
                           : "border-border/80 bg-card"
                       )}
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex min-w-0 flex-1 items-start gap-3">
-                          <RewardItemIcon code={item.code} />
+                          <RedeemItemIcon code={item.code} />
 
                           <div className="min-w-0 flex-1 space-y-0.5">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <p className="text-[13.5px] font-bold leading-snug text-foreground">
                                 {item.title}
                               </p>
-                              {blockedCash ? (
-                                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
-                                  <Lock className="size-2.5" strokeWidth={2} />
-                                  Tạm khóa
-                                </span>
-                              ) : item.badge && item.code === "pro_7d" ? (
+                              {item.badge && item.code === "pro_7d" && (
                                 <span className="shrink-0 rounded-full bg-indigo-500/12 px-2 py-0.5 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-400/15 dark:text-indigo-300">
                                   {item.badge}
                                 </span>
-                              ) : null}
+                              )}
                             </div>
-
                             <p className="text-[11.5px] leading-relaxed text-muted-foreground">
                               {item.description}
                             </p>
-
-                            {blockedCash && (
-                              <p className="pt-0.5 inline-flex items-start gap-1 text-[11px] font-medium leading-snug text-muted-foreground">
-                                <Lock
-                                  className="mt-0.5 size-3 shrink-0"
-                                  strokeWidth={2}
-                                />
-                                <span>
-                                  {cashStatus.reason ||
-                                    "Mở tự động khi quỹ thưởng đủ điều kiện."}
-                                </span>
-                              </p>
-                            )}
                           </div>
                         </div>
 
@@ -486,15 +619,9 @@ export function RewardShopDialog() {
                               Trọn đời
                             </span>
                           ) : blockedCash ? (
-                            <button
-                              type="button"
-                              disabled
-                              aria-label={`${item.title}: Tạm khóa`}
-                              className="inline-flex h-8 items-center gap-1 rounded-xl border border-border/80 bg-muted/70 px-2.5 text-xs font-semibold text-muted-foreground cursor-not-allowed tabular-nums"
-                            >
-                              <Lock className="size-3" strokeWidth={2} />
-                              <span>{item.points}đ</span>
-                            </button>
+                            <span className="inline-flex max-w-[132px] items-center justify-center rounded-xl border border-border/80 bg-muted/70 px-2.5 py-1.5 text-center text-[11px] font-semibold leading-tight text-muted-foreground">
+                              Tạm mở theo quỹ tháng
+                            </span>
                           ) : enough ? (
                             <Button
                               type="button"
@@ -507,7 +634,7 @@ export function RewardShopDialog() {
                               {busy ? (
                                 <Loader2 className="size-3.5 animate-spin" />
                               ) : (
-                                <span>Đổi · {item.points}đ</span>
+                                <span>Đổi · {formatPointsLabel(item.points)}</span>
                               )}
                             </Button>
                           ) : (
@@ -515,13 +642,13 @@ export function RewardShopDialog() {
                               <button
                                 type="button"
                                 disabled
-                                aria-label={`Thiếu ${missingPoints} Điểm Ting để đổi ${item.title}`}
+                                aria-label={`Cần thêm ${missing} Điểm Ting để đổi ${item.title}`}
                                 className="inline-flex h-8 items-center rounded-xl border border-border/80 bg-muted/75 px-3 text-xs font-bold text-muted-foreground cursor-not-allowed tabular-nums"
                               >
-                                {item.points}đ
+                                {formatPointsLabel(item.points)}
                               </button>
                               <span className="text-[10.5px] font-medium text-muted-foreground tabular-nums">
-                                Thiếu {missingPoints}đ
+                                Thiếu {formatPointsLabel(missing)}
                               </span>
                             </>
                           )}
@@ -532,7 +659,7 @@ export function RewardShopDialog() {
                 })}
               </div>
 
-              {/* Mục thu gọn: Cách kiếm điểm nhanh */}
+              {/* Cách kiếm điểm nhanh (thu gọn) */}
               <div className="rounded-xl border border-border/80 bg-muted/20">
                 <button
                   type="button"
@@ -580,13 +707,13 @@ export function RewardShopDialog() {
                       className="mt-1 w-full rounded-xl text-xs font-semibold"
                     >
                       <Gift className="size-3.5" strokeWidth={1.9} />
-                      Mở bảng nhiệm vụ hôm nay
+                      Mở nhiệm vụ hôm nay
                     </Button>
                   </div>
                 )}
               </div>
 
-              {/* Mục thu gọn: Lịch sử đã đổi */}
+              {/* Lịch sử đã đổi (thu gọn) */}
               <div className="rounded-xl border border-border/80 bg-muted/20">
                 <button
                   type="button"
@@ -595,10 +722,10 @@ export function RewardShopDialog() {
                 >
                   <span className="inline-flex items-center gap-2">
                     <History
-                      className="size-3.5 text-sky-500"
+                      className="size-3.5 text-teal-600 dark:text-teal-400"
                       strokeWidth={1.9}
                     />
-                    Lịch sử đã đổi ({history.length})
+                    Lịch sử đã đổi ({fallbackStore.redemption_history.length})
                   </span>
                   <ChevronDown
                     className={cn(
@@ -609,12 +736,12 @@ export function RewardShopDialog() {
                 </button>
                 {historyOpen && (
                   <div className="space-y-2 border-t border-border/60 px-3 py-2.5">
-                    {history.length === 0 ? (
+                    {fallbackStore.redemption_history.length === 0 ? (
                       <p className="text-xs text-muted-foreground">
                         Chưa có lượt đổi quà nào.
                       </p>
                     ) : (
-                      history.map((row) => (
+                      fallbackStore.redemption_history.map((row) => (
                         <div
                           key={row.id}
                           className="flex items-center justify-between gap-2 text-xs"
@@ -628,7 +755,7 @@ export function RewardShopDialog() {
                             </p>
                           </div>
                           <span className="shrink-0 font-bold text-rose-600 tabular-nums dark:text-rose-400">
-                            -{row.points_spent}đ
+                            -{formatPointsLabel(row.points_spent)}
                           </span>
                         </div>
                       ))
@@ -640,34 +767,35 @@ export function RewardShopDialog() {
           )}
         </div>
 
-        {/* Hộp thoại hướng dẫn ngắn gọn */}
+        {/* Hộp thoại hướng dẫn tích điểm ngắn gọn (mở từ nút ?) */}
         <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
           <DialogContent className="flex max-h-[85dvh] flex-col overflow-y-auto rounded-3xl p-4 sm:max-w-sm">
             <DialogHeader className="text-left">
               <DialogTitle className="text-base font-bold">
-                Cách dùng Điểm Ting
+                Cách tích &amp; dùng Điểm Ting
               </DialogTitle>
               <DialogDescription className="text-xs">
-                Ba điểm chính bạn cần biết:
+                Tóm tắt nhanh trong 3 dòng:
               </DialogDescription>
             </DialogHeader>
             <ul className="space-y-2 text-xs leading-relaxed text-foreground">
               <li className="rounded-xl border border-border/70 bg-muted/35 p-3">
-                Ghi chi tiêu đều đặn mỗi ngày để tích lũy Điểm Ting.
+                Ghi chi tiêu hằng ngày, đóng hóa đơn đúng hạn và giữ chuỗi ngày
+                để nhận Điểm Ting tự động.
               </li>
               <li className="rounded-xl border border-border/70 bg-muted/35 p-3">
-                Dùng điểm để quay thưởng hoặc đổi Khiên giữ chuỗi, TingVí Pro và
-                Lì xì 20.000đ.
+                Dùng điểm để quay Vòng quay mỗi ngày hoặc đổi thẳng Khiên giữ
+                chuỗi, TingVí Pro và Lì xì 20.000đ.
               </li>
               <li className="rounded-xl border border-border/70 bg-muted/35 p-3">
-                Trạng thái yêu cầu chuyển khoản Lì xì hiển thị trực tiếp trong
-                tab Vòng quay.
+                Quà Lì xì 20.000đ được chuyển khoản trực tiếp qua VietQR vào 20h
+                Chủ Nhật hằng tuần.
               </li>
             </ul>
             <Button
               type="button"
               onClick={() => setHelpOpen(false)}
-              className="w-full rounded-xl font-bold"
+              className="w-full rounded-xl bg-emerald-600 font-bold text-white hover:bg-emerald-700"
             >
               Đã hiểu
             </Button>
@@ -680,10 +808,21 @@ export function RewardShopDialog() {
             if (!open) setClaimTarget(null);
           }}
           target={claimTarget}
-          savedBank={savedBank}
-          onSubmitted={(_created, msg) => {
+          savedBank={fallbackStore.saved_bank}
+          onSubmitted={(created, msg) => {
             setFeedback({ type: "success", text: msg });
-            void loadShop();
+            setStore((prev) => {
+              if (!prev) return prev;
+              return {
+                ...prev,
+                unclaimed_payouts: prev.unclaimed_payouts.filter((u) =>
+                  u.source === "spin"
+                    ? u.id !== created.spin_id
+                    : u.id !== created.redemption_id
+                ),
+                payout_requests: [created, ...prev.payout_requests],
+              };
+            });
             window.dispatchEvent(new CustomEvent("tingvi:data-updated"));
           }}
         />

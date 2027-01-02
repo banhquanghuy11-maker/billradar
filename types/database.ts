@@ -1511,14 +1511,19 @@ export interface Database {
       };
       wheel_prizes: {
         Row: {
-          id: string;
+          id?: string;
           code: string;
-          name: string;
+          name?: string;
+          label: string;
           short_label: string;
-          emoji: string;
-          color: string;
-          reward_type: string;
-          reward_value: number;
+          emoji?: string;
+          color?: string;
+          color_hex: string;
+          reward_type?: string;
+          prize_type: string;
+          reward_value?: number;
+          value_amount: number;
+          requires_payout: boolean;
           weight: number;
           monthly_limit: number | null;
           remaining_stock: number | null;
@@ -1526,18 +1531,23 @@ export interface Database {
           min_active_days: number;
           sort_order: number;
           is_active: boolean;
-          created_at: string;
-          updated_at: string;
+          created_at?: string;
+          updated_at?: string;
         };
         Insert: {
           id?: string;
           code: string;
-          name: string;
+          name?: string;
+          label: string;
           short_label: string;
           emoji?: string;
           color?: string;
-          reward_type: string;
+          color_hex?: string;
+          reward_type?: string;
+          prize_type: string;
           reward_value?: number;
+          value_amount?: number;
+          requires_payout?: boolean;
           weight?: number;
           monthly_limit?: number | null;
           remaining_stock?: number | null;
@@ -1552,11 +1562,16 @@ export interface Database {
           id?: string;
           code?: string;
           name?: string;
+          label?: string;
           short_label?: string;
           emoji?: string;
           color?: string;
+          color_hex?: string;
           reward_type?: string;
+          prize_type?: string;
           reward_value?: number;
+          value_amount?: number;
+          requires_payout?: boolean;
           weight?: number;
           monthly_limit?: number | null;
           remaining_stock?: number | null;
@@ -1573,14 +1588,16 @@ export interface Database {
         Row: {
           id: string;
           user_id: string;
-          prize_id: string | null;
+          prize_id?: string | null;
           prize_code: string;
-          prize_name: string;
-          reward_type: string;
-          reward_value: number;
-          cost_points: number;
+          prize_label: string;
+          prize_name?: string;
+          reward_type?: string;
+          reward_value?: number;
+          points_spent: number;
+          cost_points?: number;
           spin_date: string;
-          requires_payout: boolean;
+          requires_payout?: boolean;
           created_at: string;
         };
         Insert: {
@@ -1588,9 +1605,11 @@ export interface Database {
           user_id: string;
           prize_id?: string | null;
           prize_code: string;
-          prize_name: string;
-          reward_type: string;
+          prize_label: string;
+          prize_name?: string;
+          reward_type?: string;
           reward_value?: number;
+          points_spent?: number;
           cost_points?: number;
           spin_date?: string;
           requires_payout?: boolean;
@@ -1601,59 +1620,67 @@ export interface Database {
           user_id?: string;
           prize_id?: string | null;
           prize_code?: string;
+          prize_label?: string;
           prize_name?: string;
           reward_type?: string;
           reward_value?: number;
+          points_spent?: number;
           cost_points?: number;
           spin_date?: string;
           requires_payout?: boolean;
           created_at?: string;
         };
-        Relationships: [
-          {
-            foreignKeyName: "wheel_spins_prize_id_fkey";
-            columns: ["prize_id"];
-            isOneToOne: false;
-            referencedRelation: "wheel_prizes";
-            referencedColumns: ["id"];
-          },
-        ];
+        Relationships: [];
       };
       reward_payout_requests: {
         Row: {
           id: string;
           user_id: string;
-          spin_id: string;
+          spin_id: string | null;
+          redemption_id?: string | null;
           prize_code: string;
-          prize_name: string;
-          payout_type: string;
-          amount: number;
-          bank_bin: string | null;
-          bank_name: string | null;
-          bank_account_no: string | null;
+          prize_label: string;
+          prize_name?: string;
+          amount_vnd: number;
+          amount?: number;
+          payout_method: string;
+          payout_type?: string;
+          bank_code: string | null;
+          bank_bin?: string | null;
+          bank_name?: string | null;
+          bank_account: string | null;
+          bank_account_no?: string | null;
           bank_account_name: string | null;
           phone_number: string | null;
-          telco: string | null;
+          carrier: string | null;
+          telco?: string | null;
           status: string;
           admin_note: string | null;
-          points_refunded: boolean;
+          points_refunded?: boolean;
           processed_at: string | null;
           created_at: string;
-          updated_at: string;
+          updated_at?: string;
         };
         Insert: {
           id?: string;
           user_id: string;
-          spin_id: string;
+          spin_id?: string | null;
+          redemption_id?: string | null;
           prize_code: string;
-          prize_name: string;
-          payout_type: string;
-          amount: number;
+          prize_label: string;
+          prize_name?: string;
+          amount_vnd: number;
+          amount?: number;
+          payout_method?: string;
+          payout_type?: string;
+          bank_code?: string | null;
           bank_bin?: string | null;
           bank_name?: string | null;
+          bank_account?: string | null;
           bank_account_no?: string | null;
           bank_account_name?: string | null;
           phone_number?: string | null;
+          carrier?: string | null;
           telco?: string | null;
           status?: string;
           admin_note?: string | null;
@@ -1665,16 +1692,23 @@ export interface Database {
         Update: {
           id?: string;
           user_id?: string;
-          spin_id?: string;
+          spin_id?: string | null;
+          redemption_id?: string | null;
           prize_code?: string;
+          prize_label?: string;
           prize_name?: string;
-          payout_type?: string;
+          amount_vnd?: number;
           amount?: number;
+          payout_method?: string;
+          payout_type?: string;
+          bank_code?: string | null;
           bank_bin?: string | null;
           bank_name?: string | null;
+          bank_account?: string | null;
           bank_account_no?: string | null;
           bank_account_name?: string | null;
           phone_number?: string | null;
+          carrier?: string | null;
           telco?: string | null;
           status?: string;
           admin_note?: string | null;
@@ -1683,15 +1717,7 @@ export interface Database {
           created_at?: string;
           updated_at?: string;
         };
-        Relationships: [
-          {
-            foreignKeyName: "reward_payout_requests_spin_id_fkey";
-            columns: ["spin_id"];
-            isOneToOne: true;
-            referencedRelation: "wheel_spins";
-            referencedColumns: ["id"];
-          },
-        ];
+        Relationships: [];
       };
       referral_events: {
         Row: {
@@ -1779,13 +1805,16 @@ export interface Database {
           seed_budget_vnd: number;
           weekly_cap_vnd: number;
           emergency_pause_cash_prizes: boolean;
-          wheel_spin_cost: number;
-          wheel_max_daily_spins: number;
+          spin_cost_points: number;
+          daily_spin_limit: number;
+          wheel_spin_cost?: number;
+          wheel_max_daily_spins?: number;
           daily_checkin_points: number;
-          referral_signup_referrer_points: number;
-          referral_signup_referred_points: number;
+          referral_signup_points?: number;
+          referral_signup_referrer_points?: number;
+          referral_signup_referred_points?: number;
           referral_active_bonus_points: number;
-          weekly_share_points: number;
+          weekly_share_points?: number;
           updated_at: string;
         };
         Insert: {
@@ -1795,9 +1824,12 @@ export interface Database {
           seed_budget_vnd?: number;
           weekly_cap_vnd?: number;
           emergency_pause_cash_prizes?: boolean;
+          spin_cost_points?: number;
+          daily_spin_limit?: number;
           wheel_spin_cost?: number;
           wheel_max_daily_spins?: number;
           daily_checkin_points?: number;
+          referral_signup_points?: number;
           referral_signup_referrer_points?: number;
           referral_signup_referred_points?: number;
           referral_active_bonus_points?: number;
@@ -1811,9 +1843,12 @@ export interface Database {
           seed_budget_vnd?: number;
           weekly_cap_vnd?: number;
           emergency_pause_cash_prizes?: boolean;
+          spin_cost_points?: number;
+          daily_spin_limit?: number;
           wheel_spin_cost?: number;
           wheel_max_daily_spins?: number;
           daily_checkin_points?: number;
+          referral_signup_points?: number;
           referral_signup_referrer_points?: number;
           referral_signup_referred_points?: number;
           referral_active_bonus_points?: number;
@@ -1894,6 +1929,21 @@ export interface Database {
           p_reward_type: string;
           p_reward_value: number;
           p_streak_freeze_cap: number;
+        };
+        Returns: Json;
+      };
+      spin_ting_wheel: {
+        Args: {
+          p_user_id: string;
+          p_allow_cash: boolean;
+        };
+        Returns: Json;
+      };
+      redeem_ting_reward: {
+        Args: {
+          p_user_id: string;
+          p_reward_code: string;
+          p_allow_cash: boolean;
         };
         Returns: Json;
       };

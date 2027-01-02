@@ -257,20 +257,18 @@ export async function PATCH(request: Request) {
         is_active,
       } = parsed.data;
 
-      const patch: Database["public"]["Tables"]["wheel_prizes"]["Update"] = {
-        updated_at: nowIso,
-      };
+      const patch: Database["public"]["Tables"]["wheel_prizes"]["Update"] = {};
       if (remaining_stock !== undefined) patch.remaining_stock = remaining_stock;
       if (monthly_limit !== undefined) patch.monthly_limit = monthly_limit;
       if (min_active_days !== undefined) patch.min_active_days = min_active_days;
       if (weight !== undefined) patch.weight = weight;
       if (is_active !== undefined) patch.is_active = is_active;
 
-      const byId = UUID_REGEX.test(prize_id);
+      const targetCode = prize_code ?? (!UUID_REGEX.test(prize_id) ? prize_id : null);
       const { data: updatedPrize, error: prizeErr } = await admin
         .from("wheel_prizes")
         .update(patch)
-        .eq(byId ? "id" : "code", byId ? prize_id : (prize_code ?? prize_id))
+        .eq(targetCode ? "code" : "id", targetCode ?? prize_id)
         .select("*")
         .single();
 
@@ -309,9 +307,7 @@ export async function PATCH(request: Request) {
       .update({
         status: decision,
         admin_note: trimmedNote,
-        points_refunded: shouldRefund,
         processed_at: nowIso,
-        updated_at: nowIso,
       })
       .eq("id", id)
       .eq("status", "pending")

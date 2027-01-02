@@ -49,29 +49,29 @@ export const REWARD_SHOP_ITEMS: RewardShopItem[] = [
     durationDays: 7,
     badge: "Phổ biến",
     description:
-      "Mở khóa toàn bộ tính năng Pro trong 7 ngày, tự cộng dồn nếu đang dùng Pro.",
+      "Mở toàn bộ tính năng Pro trong 7 ngày, cộng dồn nếu đang dùng Pro.",
   },
   {
     code: "pro_30d",
     title: "TingVí Pro 1 tháng",
     shortTitle: "Pro 1 tháng",
     emoji: "👑",
-    points: 900,
+    points: 1000,
     durationDays: 30,
     badge: "Tiết kiệm",
     description:
-      "Mở khóa toàn bộ tính năng Pro trong 30 ngày, tự cộng dồn nếu đang dùng Pro.",
+      "Mở toàn bộ tính năng Pro trong 30 ngày, cộng dồn nếu đang dùng Pro.",
   },
   {
     code: "cash_20k",
     title: "Lì xì 20.000đ",
     shortTitle: "Lì xì 20K",
     emoji: "🧧",
-    points: 1000,
+    points: 1200,
     cashValueVnd: CASH_20K_VALUE_VND,
     requiresPayout: true,
     badge: "VietQR",
-    description: "Chuyển khoản trực tiếp qua VietQR khi quỹ thưởng đang mở.",
+    description: "Chuyển khoản trực tiếp qua VietQR.",
   },
 ];
 
