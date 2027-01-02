@@ -248,7 +248,7 @@ export function QuickSpotlightTour({
     }
 
     // Nếu phần tử không xuất hiện sau thời gian chờ -> tự bỏ qua bước thay vì treo màn hình
-    const waitMs = hasLocatedAnyTarget ? 550 : 1800;
+    const waitMs = hasLocatedAnyTarget ? 650 : 3500;
     const skipTimer = window.setTimeout(() => {
       if (cancelled || foundEl) return;
       if (observer) {
@@ -282,15 +282,18 @@ export function QuickSpotlightTour({
   const isLast = stepIndex >= totalSteps - 1;
 
   const cutout = (() => {
+    // Trên mobile, thanh đáy có nút [+] tròn nổi lên -mt-6 (24px) nên nới phần trên để khoanh sáng trọn vẹn
+    const extraTop =
+      currentStep.id === "bottom_nav" && viewport.width < 768 ? 22 : 0;
     const x = Math.max(4, targetRect.left - SPOTLIGHT_PAD);
-    const y = Math.max(4, targetRect.top - SPOTLIGHT_PAD);
+    const y = Math.max(4, targetRect.top - SPOTLIGHT_PAD - extraTop);
     const maxW = Math.max(24, viewport.width - x - 4);
     const maxH = Math.max(24, viewport.height - y - 4);
     return {
       x,
       y,
       w: Math.min(targetRect.width + SPOTLIGHT_PAD * 2, maxW),
-      h: Math.min(targetRect.height + SPOTLIGHT_PAD * 2, maxH),
+      h: Math.min(targetRect.height + SPOTLIGHT_PAD * 2 + extraTop, maxH),
     };
   })();
 

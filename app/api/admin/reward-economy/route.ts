@@ -8,6 +8,7 @@ import {
   getRewardEconomySettings,
 } from "@/lib/rewards/economy-server";
 import { CANONICAL_WHEEL_PRIZE_CODES } from "@/src/lib/lucky-wheel";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import type { Database } from "@/types/database";
 
 export const runtime = "nodejs";
@@ -172,8 +173,14 @@ export async function PATCH(request: Request) {
         .upsert(upsertRow, { onConflict: "id" });
 
       if (settingsErr) {
+        console.error("[PATCH /api/admin/reward-economy] settings upsert error:", settingsErr);
         return NextResponse.json(
-          { error: `Không lưu được cấu hình Quỹ thưởng: ${settingsErr.message}` },
+          {
+            error: toFriendlyErrorMessage(
+              settingsErr,
+              "Không lưu được cấu hình Quỹ thưởng, bạn thử lại nhé."
+            ),
+          },
           { status: 500 }
         );
       }

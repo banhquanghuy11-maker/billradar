@@ -253,7 +253,7 @@ export function CategoryBudgetsSection({
                 Chưa đặt mức trần cho danh mục nào
               </p>
               <p className="text-[11px] font-semibold text-muted-foreground">
-                Đặt hũ Ăn vặt 500k, Ăn uống 2tr... để Bé Ví nhắc khi sắp lố!
+                Đặt hạn mức Ăn vặt 500k, Ăn uống 2 triệu để TingVí nhắc khi sắp vượt.
               </p>
             </div>
             <Plus className="size-4 shrink-0 text-primary" />

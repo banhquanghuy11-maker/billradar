@@ -1,13 +1,42 @@
 -- =============================================================================
--- Migration 014: Đồng bộ schema Supabase Singapore (Idempotent 100%)
--- Khớp chính xác schema thực tế:
---   - profiles: khóa chính là `id` (KHÔNG có `user_id`)
+-- Migration 014: Đồng bộ toàn bộ schema Quỹ thưởng & Vòng quay Supabase Singapore
+-- Đặc tính: 100% IDEMPOTENT (chạy lại nhiều lần không lỗi)
+-- Khớp chính xác tên cột thực tế trên Supabase Singapore:
+--   - profiles: khóa người dùng là `id` (KHÔNG có `user_id`)
 --   - admin_point_adjustments: `target_user_id` (KHÔNG có `user_id`)
 --   - referral_events: `referrer_id`, `referred_user_id` (KHÔNG có `user_id`)
 --   - referrals: `referrer_id`, `referred_id` (KHÔNG có `user_id`)
---   - wheel_prizes: `stock_month` NOT NULL, ghi đủ cả cột chuẩn & cột Singapore
---     (`label`, `short_label`, `prize_type`, `value_amount`, `color_hex`, `is_active`, `sort_order`)
+--   - wheel_prizes: `stock_month` NOT NULL (đặt DEFAULT + truyền tường minh YYYY-MM),
+--     ghi đủ cả cột chuẩn lẫn cột Singapore (`label`, `short_label`, `prize_type`,
+--     `value_amount`, `color_hex`, `requires_payout`, `is_active`, `sort_order`)
 -- =============================================================================
+
+-- -----------------------------------------------------------------------------
+-- 0. public.profiles (khóa chính là `id`, KHÔNG có `user_id`)
+-- -----------------------------------------------------------------------------
+ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS plan TEXT NOT NULL DEFAULT 'free',
+  ADD COLUMN IF NOT EXISTS pro_expires_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS ting_coins INTEGER NOT NULL DEFAULT 50,
+  ADD COLUMN IF NOT EXISTS streak_freezes INTEGER NOT NULL DEFAULT 1,
+  ADD COLUMN IF NOT EXISTS onboarding_completed BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS excel_export_credits INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS referral_code TEXT,
+  ADD COLUMN IF NOT EXISTS referred_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS mascot_xp INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS mascot_stage INTEGER NOT NULL DEFAULT 1,
+  ADD COLUMN IF NOT EXISTS last_share_reward_date DATE;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_profiles_referral_code_unique
+  ON public.profiles (referral_code)
+  WHERE referral_code IS NOT NULL;
+
+REVOKE INSERT, UPDATE, DELETE ON TABLE public.profiles FROM anon, authenticated;
+GRANT SELECT ON TABLE public.profiles TO authenticated;
+GRANT ALL PRIVILEGES ON TABLE public.profiles TO service_role;
+DROP POLICY IF EXISTS "profiles_insert_own" ON public.profiles;
+DROP POLICY IF EXISTS "profiles_update_own" ON public.profiles;
+DROP POLICY IF EXISTS "profiles_delete_own" ON public.profiles;
 
 -- -----------------------------------------------------------------------------
 -- 1. public.reward_economy_settings
@@ -15,12 +44,15 @@
 ALTER TABLE public.reward_economy_settings
   ADD COLUMN IF NOT EXISTS wheel_spin_cost INTEGER NOT NULL DEFAULT 50,
   ADD COLUMN IF NOT EXISTS wheel_max_daily_spins INTEGER NOT NULL DEFAULT 2,
+  ADD COLUMN IF NOT EXISTS daily_checkin_points INTEGER NOT NULL DEFAULT 5,
   ADD COLUMN IF NOT EXISTS referral_signup_referrer_points INTEGER NOT NULL DEFAULT 30,
   ADD COLUMN IF NOT EXISTS referral_signup_referred_points INTEGER NOT NULL DEFAULT 20,
+  ADD COLUMN IF NOT EXISTS referral_active_bonus_points INTEGER NOT NULL DEFAULT 50,
   ADD COLUMN IF NOT EXISTS weekly_share_points INTEGER NOT NULL DEFAULT 10,
   ADD COLUMN IF NOT EXISTS revenue_share_percent INTEGER NOT NULL DEFAULT 50,
   ADD COLUMN IF NOT EXISTS seed_budget_vnd INTEGER NOT NULL DEFAULT 0,
-  ADD COLUMN IF NOT EXISTS weekly_cap_vnd INTEGER NOT NULL DEFAULT 20000;
+  ADD COLUMN IF NOT EXISTS weekly_cap_vnd INTEGER NOT NULL DEFAULT 20000,
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
 
 DO $$
 BEGIN
@@ -65,7 +97,7 @@ ALTER TABLE public.reward_economy_settings
     CHECK (monthly_budget_vnd BETWEEN 0 AND 50000);
 
 -- -----------------------------------------------------------------------------
--- 2. public.wheel_prizes (stock_month NOT NULL + ghi đủ cả cột chuẩn & Singapore)
+-- 2. public.wheel_prizes (stock_month NOT NULL + đồng bộ đủ cả cột chuẩn & Singapore)
 -- -----------------------------------------------------------------------------
 ALTER TABLE public.wheel_prizes
   ADD COLUMN IF NOT EXISTS id UUID DEFAULT gen_random_uuid(),
@@ -80,12 +112,19 @@ ALTER TABLE public.wheel_prizes
   ADD COLUMN IF NOT EXISTS reward_value INTEGER NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS value_amount INTEGER NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS requires_payout BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS monthly_limit INTEGER,
+  ADD COLUMN IF NOT EXISTS remaining_stock INTEGER,
   ADD COLUMN IF NOT EXISTS stock_month TEXT,
+  ADD COLUMN IF NOT EXISTS min_active_days INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS sort_order INTEGER NOT NULL DEFAULT 1,
+  ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT true,
   ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
 
 ALTER TABLE public.wheel_prizes
-  ALTER COLUMN stock_month SET DEFAULT to_char(now() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM');
+  ALTER COLUMN stock_month SET DEFAULT to_char(now() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM'),
+  ALTER COLUMN monthly_limit DROP NOT NULL,
+  ALTER COLUMN remaining_stock DROP NOT NULL;
 
 UPDATE public.wheel_prizes
 SET id = COALESCE(id, gen_random_uuid()),
@@ -104,6 +143,8 @@ ALTER TABLE public.wheel_prizes
   ALTER COLUMN reward_type SET DEFAULT 'points',
   ALTER COLUMN reward_type SET NOT NULL;
 
+CREATE UNIQUE INDEX IF NOT EXISTS idx_wheel_prizes_code_unique
+  ON public.wheel_prizes (code);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_wheel_prizes_id_unique
   ON public.wheel_prizes (id);
 
@@ -129,7 +170,7 @@ BEGIN
   END LOOP;
 END $$;
 
--- Chuẩn hóa mọi giá trị loại thưởng cũ trước khi gắn lại CHECK constraint
+-- Chuẩn hóa giá trị loại thưởng cũ trước khi gắn lại CHECK constraint
 UPDATE public.wheel_prizes
 SET reward_type = CASE
   WHEN reward_type IN ('cash_bank', 'phone_card', 'pro_days', 'shield', 'points', 'miss') THEN reward_type
@@ -148,6 +189,10 @@ ALTER TABLE public.wheel_prizes
   ADD CONSTRAINT wheel_prizes_reward_type_check
   CHECK (reward_type IN ('cash_bank', 'phone_card', 'pro_days', 'shield', 'points', 'miss'));
 
+ALTER TABLE public.wheel_prizes
+  ADD CONSTRAINT wheel_prizes_prize_type_check
+  CHECK (prize_type IN ('cash_bank', 'phone_card', 'pro_days', 'shield', 'points', 'miss'));
+
 -- Tắt các mã cũ không thuộc bộ 8 ô mới
 UPDATE public.wheel_prizes
 SET is_active = false,
@@ -157,7 +202,7 @@ WHERE code NOT IN (
   'miss_2', 'points_30', 'pro_30d', 'cash_20k'
 );
 
--- Đồng bộ đủ 8 ô mới (truyền stock_month hợp lệ cho cả 8 dòng + ghi đủ cả cột chuẩn lẫn cột Singapore)
+-- Đồng bộ đủ 8 ô mới (truyền tường minh stock_month YYYY-MM + ghi đủ cả cột chuẩn lẫn cột Singapore)
 INSERT INTO public.wheel_prizes (
   code,
   name,
@@ -219,35 +264,29 @@ ON CONFLICT (code) DO UPDATE SET
 ALTER TABLE public.wheel_spins
   ADD COLUMN IF NOT EXISTS prize_id UUID,
   ADD COLUMN IF NOT EXISTS prize_name TEXT NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS prize_label TEXT NOT NULL DEFAULT '',
   ADD COLUMN IF NOT EXISTS reward_type TEXT NOT NULL DEFAULT 'points',
   ADD COLUMN IF NOT EXISTS reward_value INTEGER NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS cost_points INTEGER NOT NULL DEFAULT 50,
+  ADD COLUMN IF NOT EXISTS points_spent INTEGER NOT NULL DEFAULT 50,
   ADD COLUMN IF NOT EXISTS requires_payout BOOLEAN NOT NULL DEFAULT false;
 
-DO $$
-BEGIN
-  IF EXISTS (
-    SELECT 1 FROM information_schema.columns
-    WHERE table_schema = 'public' AND table_name = 'wheel_spins' AND column_name = 'prize_label'
-  ) THEN
-    EXECUTE 'ALTER TABLE public.wheel_spins ALTER COLUMN prize_label SET DEFAULT ''''';
-    EXECUTE 'ALTER TABLE public.wheel_spins ALTER COLUMN prize_label DROP NOT NULL';
-    EXECUTE 'UPDATE public.wheel_spins SET prize_name = COALESCE(NULLIF(prize_name, ''''), prize_label, prize_code)';
-  END IF;
+ALTER TABLE public.wheel_spins
+  ALTER COLUMN prize_label SET DEFAULT '',
+  ALTER COLUMN prize_label DROP NOT NULL,
+  ALTER COLUMN points_spent SET DEFAULT 50,
+  ALTER COLUMN points_spent DROP NOT NULL;
 
-  IF EXISTS (
-    SELECT 1 FROM information_schema.columns
-    WHERE table_schema = 'public' AND table_name = 'wheel_spins' AND column_name = 'points_spent'
-  ) THEN
-    EXECUTE 'ALTER TABLE public.wheel_spins ALTER COLUMN points_spent SET DEFAULT 50';
-    EXECUTE 'ALTER TABLE public.wheel_spins ALTER COLUMN points_spent DROP NOT NULL';
-    EXECUTE 'UPDATE public.wheel_spins SET cost_points = COALESCE(points_spent, cost_points, 50)';
-  END IF;
-END $$;
+UPDATE public.wheel_spins
+SET prize_name = COALESCE(NULLIF(prize_name, ''), NULLIF(prize_label, ''), prize_code),
+    prize_label = COALESCE(NULLIF(prize_label, ''), NULLIF(prize_name, ''), prize_code),
+    cost_points = COALESCE(cost_points, points_spent, 50),
+    points_spent = COALESCE(points_spent, cost_points, 50);
 
 UPDATE public.wheel_spins ws
 SET prize_id = COALESCE(ws.prize_id, wp.id),
     prize_name = COALESCE(NULLIF(ws.prize_name, ''), wp.name, ws.prize_code),
+    prize_label = COALESCE(NULLIF(ws.prize_label, ''), wp.label, wp.name, ws.prize_code),
     reward_type = COALESCE(NULLIF(ws.reward_type, ''), wp.reward_type, 'points'),
     reward_value = CASE WHEN ws.reward_value > 0 THEN ws.reward_value ELSE COALESCE(wp.reward_value, 0) END,
     requires_payout = CASE
@@ -265,44 +304,58 @@ CREATE INDEX IF NOT EXISTS idx_wheel_spins_user_date
 -- -----------------------------------------------------------------------------
 ALTER TABLE public.reward_payout_requests
   ADD COLUMN IF NOT EXISTS prize_name TEXT NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS prize_label TEXT NOT NULL DEFAULT '',
   ADD COLUMN IF NOT EXISTS payout_type TEXT NOT NULL DEFAULT 'bank',
+  ADD COLUMN IF NOT EXISTS payout_method TEXT NOT NULL DEFAULT 'bank',
   ADD COLUMN IF NOT EXISTS amount INTEGER NOT NULL DEFAULT 20000,
+  ADD COLUMN IF NOT EXISTS amount_vnd INTEGER NOT NULL DEFAULT 20000,
   ADD COLUMN IF NOT EXISTS bank_bin TEXT,
   ADD COLUMN IF NOT EXISTS bank_name TEXT,
   ADD COLUMN IF NOT EXISTS bank_account_no TEXT,
+  ADD COLUMN IF NOT EXISTS bank_account_name TEXT,
   ADD COLUMN IF NOT EXISTS telco TEXT,
   ADD COLUMN IF NOT EXISTS points_refunded BOOLEAN NOT NULL DEFAULT false,
   ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
 
+-- Gỡ CHECK constraint cũ trên payout_method nếu khác chuẩn ('bank' / 'phone_card')
+DO $$
+DECLARE
+  r RECORD;
+BEGIN
+  FOR r IN
+    SELECT c.conname
+    FROM pg_constraint c
+    JOIN pg_class t ON t.oid = c.conrelid
+    JOIN pg_namespace n ON n.oid = t.relnamespace
+    WHERE n.nspname = 'public'
+      AND t.relname = 'reward_payout_requests'
+      AND c.contype = 'c'
+      AND pg_get_constraintdef(c.oid) ILIKE '%payout_method%'
+  LOOP
+    EXECUTE format('ALTER TABLE public.reward_payout_requests DROP CONSTRAINT IF EXISTS %I', r.conname);
+  END LOOP;
+END $$;
+
+ALTER TABLE public.reward_payout_requests
+  ALTER COLUMN prize_label SET DEFAULT '',
+  ALTER COLUMN prize_label DROP NOT NULL,
+  ALTER COLUMN amount_vnd SET DEFAULT 20000,
+  ALTER COLUMN amount_vnd DROP NOT NULL,
+  ALTER COLUMN payout_method SET DEFAULT 'bank',
+  ALTER COLUMN payout_method DROP NOT NULL;
+
+UPDATE public.reward_payout_requests
+SET prize_name = COALESCE(NULLIF(prize_name, ''), NULLIF(prize_label, ''), prize_code),
+    prize_label = COALESCE(NULLIF(prize_label, ''), NULLIF(prize_name, ''), prize_code),
+    amount = COALESCE(amount, amount_vnd, 20000),
+    amount_vnd = COALESCE(amount_vnd, amount, 20000),
+    payout_type = CASE
+      WHEN COALESCE(payout_type, payout_method, 'bank') IN ('phone_card', 'card') THEN 'phone_card'
+      ELSE 'bank'
+    END;
+
 DO $$
 BEGIN
-  IF EXISTS (
-    SELECT 1 FROM information_schema.columns
-    WHERE table_schema = 'public' AND table_name = 'reward_payout_requests' AND column_name = 'prize_label'
-  ) THEN
-    EXECUTE 'ALTER TABLE public.reward_payout_requests ALTER COLUMN prize_label SET DEFAULT ''''';
-    EXECUTE 'ALTER TABLE public.reward_payout_requests ALTER COLUMN prize_label DROP NOT NULL';
-    EXECUTE 'UPDATE public.reward_payout_requests SET prize_name = COALESCE(NULLIF(prize_name, ''''), prize_label, prize_code)';
-  END IF;
-
-  IF EXISTS (
-    SELECT 1 FROM information_schema.columns
-    WHERE table_schema = 'public' AND table_name = 'reward_payout_requests' AND column_name = 'amount_vnd'
-  ) THEN
-    EXECUTE 'ALTER TABLE public.reward_payout_requests ALTER COLUMN amount_vnd SET DEFAULT 20000';
-    EXECUTE 'ALTER TABLE public.reward_payout_requests ALTER COLUMN amount_vnd DROP NOT NULL';
-    EXECUTE 'UPDATE public.reward_payout_requests SET amount = COALESCE(amount_vnd, amount, 20000)';
-  END IF;
-
-  IF EXISTS (
-    SELECT 1 FROM information_schema.columns
-    WHERE table_schema = 'public' AND table_name = 'reward_payout_requests' AND column_name = 'payout_method'
-  ) THEN
-    EXECUTE 'ALTER TABLE public.reward_payout_requests ALTER COLUMN payout_method SET DEFAULT ''bank''';
-    EXECUTE 'ALTER TABLE public.reward_payout_requests ALTER COLUMN payout_method DROP NOT NULL';
-    EXECUTE 'UPDATE public.reward_payout_requests SET payout_type = CASE WHEN payout_method IN (''phone_card'', ''card'') THEN ''phone_card'' ELSE ''bank'' END WHERE payout_method IS NOT NULL';
-  END IF;
-
   IF EXISTS (
     SELECT 1 FROM information_schema.columns
     WHERE table_schema = 'public' AND table_name = 'reward_payout_requests' AND column_name = 'bank_code'
@@ -326,28 +379,46 @@ BEGIN
 END $$;
 
 -- -----------------------------------------------------------------------------
--- 5. public.admin_point_adjustments (dùng đúng cột `target_user_id`, KHÔNG dùng `user_id`)
+-- 5. public.reward_redemptions (lịch sử Đổi quà)
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.reward_redemptions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  reward_code TEXT NOT NULL,
+  points_spent INTEGER NOT NULL CHECK (points_spent >= 0),
+  reward_label TEXT NOT NULL,
+  metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_reward_redemptions_user_created
+  ON public.reward_redemptions (user_id, created_at DESC);
+
+-- -----------------------------------------------------------------------------
+-- 6. public.admin_point_adjustments (dùng đúng `target_user_id`, KHÔNG dùng `user_id`)
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.admin_point_adjustments (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   target_user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-  admin_email TEXT NOT NULL,
-  delta_points INTEGER NOT NULL,
-  balance_before INTEGER NOT NULL,
-  balance_after INTEGER NOT NULL,
-  reason TEXT NOT NULL,
+  admin_email TEXT NOT NULL DEFAULT 'admin',
+  delta_points INTEGER NOT NULL DEFAULT 0,
+  balance_before INTEGER NOT NULL DEFAULT 0,
+  balance_after INTEGER NOT NULL DEFAULT 0,
+  reason TEXT NOT NULL DEFAULT '',
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+ALTER TABLE public.admin_point_adjustments
+  ADD COLUMN IF NOT EXISTS target_user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+  ADD COLUMN IF NOT EXISTS admin_email TEXT NOT NULL DEFAULT 'admin',
+  ADD COLUMN IF NOT EXISTS delta_points INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS balance_before INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS balance_after INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS reason TEXT NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT now();
+
 DO $$
 BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM information_schema.columns
-    WHERE table_schema = 'public' AND table_name = 'admin_point_adjustments' AND column_name = 'target_user_id'
-  ) THEN
-    EXECUTE 'ALTER TABLE public.admin_point_adjustments ADD COLUMN target_user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE';
-  END IF;
-
   IF EXISTS (
     SELECT 1 FROM information_schema.columns
     WHERE table_schema = 'public' AND table_name = 'admin_point_adjustments' AND column_name = 'user_id'
@@ -363,45 +434,70 @@ CREATE INDEX IF NOT EXISTS idx_admin_point_adjustments_target_user
   ON public.admin_point_adjustments (target_user_id, created_at DESC);
 
 -- -----------------------------------------------------------------------------
--- 6. public.referral_events (dùng đúng `referrer_id`, `referred_user_id`)
+-- 7. public.referral_events (`referrer_id`, `referred_user_id`) & public.referrals (`referrer_id`, `referred_id`)
 -- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.referral_events (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  referrer_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  referred_user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  referral_code TEXT NOT NULL DEFAULT '',
+  referrer_signup_points INTEGER NOT NULL DEFAULT 30,
+  referred_signup_points INTEGER NOT NULL DEFAULT 20,
+  active_bonus_points INTEGER NOT NULL DEFAULT 50,
+  active_bonus_awarded BOOLEAN NOT NULL DEFAULT false,
+  active_bonus_awarded_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.referral_events
+  ADD COLUMN IF NOT EXISTS referrer_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+  ADD COLUMN IF NOT EXISTS referred_user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+  ADD COLUMN IF NOT EXISTS referral_code TEXT NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS referrer_signup_points INTEGER NOT NULL DEFAULT 30,
+  ADD COLUMN IF NOT EXISTS referred_signup_points INTEGER NOT NULL DEFAULT 20,
+  ADD COLUMN IF NOT EXISTS active_bonus_points INTEGER NOT NULL DEFAULT 50,
+  ADD COLUMN IF NOT EXISTS active_bonus_awarded BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS active_bonus_awarded_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT now();
+
 DO $$
 BEGIN
   IF EXISTS (
-    SELECT 1 FROM information_schema.tables
-    WHERE table_schema = 'public' AND table_name = 'referral_events'
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'referral_events' AND column_name = 'referred_id'
   ) THEN
-    IF NOT EXISTS (
-      SELECT 1 FROM information_schema.columns
-      WHERE table_schema = 'public' AND table_name = 'referral_events' AND column_name = 'referred_user_id'
-    ) THEN
-      EXECUTE 'ALTER TABLE public.referral_events ADD COLUMN referred_user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE';
-    END IF;
-
-    IF EXISTS (
-      SELECT 1 FROM information_schema.columns
-      WHERE table_schema = 'public' AND table_name = 'referral_events' AND column_name = 'referred_id'
-    ) THEN
-      EXECUTE 'ALTER TABLE public.referral_events ALTER COLUMN referred_id DROP NOT NULL';
-      EXECUTE 'UPDATE public.referral_events SET referred_user_id = COALESCE(referred_user_id, referred_id)';
-    END IF;
-
-    EXECUTE 'ALTER TABLE public.referral_events ENABLE ROW LEVEL SECURITY';
-    EXECUTE 'DROP POLICY IF EXISTS "referral_events_select_own" ON public.referral_events';
-    EXECUTE 'CREATE POLICY "referral_events_select_own" ON public.referral_events FOR SELECT TO authenticated USING (auth.uid() = referrer_id OR auth.uid() = referred_user_id)';
-    EXECUTE 'GRANT SELECT ON public.referral_events TO authenticated';
-    EXECUTE 'GRANT ALL PRIVILEGES ON public.referral_events TO service_role';
+    EXECUTE 'ALTER TABLE public.referral_events ALTER COLUMN referred_id DROP NOT NULL';
+    EXECUTE 'UPDATE public.referral_events SET referred_user_id = COALESCE(referred_user_id, referred_id)';
   END IF;
 END $$;
 
+CREATE INDEX IF NOT EXISTS idx_referral_events_referrer
+  ON public.referral_events (referrer_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_referral_events_referred_user
+  ON public.referral_events (referred_user_id);
+
+CREATE TABLE IF NOT EXISTS public.referrals (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  referrer_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  referred_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  reward_coins INTEGER NOT NULL DEFAULT 30,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_referrals_referrer_id
+  ON public.referrals (referrer_id, created_at DESC);
+
 -- -----------------------------------------------------------------------------
--- 7. RLS & GRANT cho 4 bảng Quỹ thưởng / Vòng quay + nhật ký điểm Admin
+-- 8. RLS & GRANT cho toàn bộ bảng Quỹ thưởng / Vòng quay / Giới thiệu / Admin
 -- -----------------------------------------------------------------------------
 ALTER TABLE public.reward_economy_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.wheel_prizes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.wheel_spins ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.reward_payout_requests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.reward_redemptions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.admin_point_adjustments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.referral_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.referrals ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "reward_economy_settings_select_auth" ON public.reward_economy_settings;
 CREATE POLICY "reward_economy_settings_select_auth"
@@ -429,11 +525,32 @@ CREATE POLICY "reward_payout_requests_select_own"
 
 DROP POLICY IF EXISTS "reward_payout_requests_insert_own" ON public.reward_payout_requests;
 
+DROP POLICY IF EXISTS "reward_redemptions_select_own" ON public.reward_redemptions;
+CREATE POLICY "reward_redemptions_select_own"
+  ON public.reward_redemptions FOR SELECT
+  TO authenticated
+  USING (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "referral_events_select_own" ON public.referral_events;
+CREATE POLICY "referral_events_select_own"
+  ON public.referral_events FOR SELECT
+  TO authenticated
+  USING (auth.uid() = referrer_id OR auth.uid() = referred_user_id);
+
+DROP POLICY IF EXISTS "referrals_select_participant" ON public.referrals;
+CREATE POLICY "referrals_select_participant"
+  ON public.referrals FOR SELECT
+  TO authenticated
+  USING (auth.uid() = referrer_id OR auth.uid() = referred_id);
+
 GRANT SELECT ON
   public.reward_economy_settings,
   public.wheel_prizes,
   public.wheel_spins,
-  public.reward_payout_requests
+  public.reward_payout_requests,
+  public.reward_redemptions,
+  public.referral_events,
+  public.referrals
 TO authenticated;
 
 REVOKE INSERT, UPDATE, DELETE ON TABLE public.reward_payout_requests FROM anon, authenticated;
@@ -443,13 +560,16 @@ GRANT ALL PRIVILEGES ON
   public.wheel_prizes,
   public.wheel_spins,
   public.reward_payout_requests,
-  public.admin_point_adjustments
+  public.reward_redemptions,
+  public.admin_point_adjustments,
+  public.referral_events,
+  public.referrals
 TO service_role;
 
 -- -----------------------------------------------------------------------------
--- 8. RPC nguyên tử public.spin_wheel_atomic
---    - Khai báo đúng v_prize_value (vá lỗi 012)
+-- 9. RPC nguyên tử public.spin_wheel_atomic
 --    - Khớp profiles.id = p_user_id (KHÔNG dùng profiles.user_id)
+--    - Ghi đồng bộ cả prize_name/prize_label & cost_points/points_spent
 --    - Giữ nguyên trần quỹ thưởng cứng 50.000đ/tháng + khóa theo doanh thu Pro
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.spin_wheel_atomic(
@@ -726,9 +846,11 @@ BEGIN
     prize_id,
     prize_code,
     prize_name,
+    prize_label,
     reward_type,
     reward_value,
     cost_points,
+    points_spent,
     spin_date,
     requires_payout
   ) VALUES (
@@ -736,8 +858,10 @@ BEGIN
     v_prize_id,
     v_prize_code,
     v_prize_name,
+    v_prize_name,
     v_prize_type,
     CASE WHEN v_prize_type = 'miss' THEN 0 ELSE v_prize_value END,
+    v_spin_cost,
     v_spin_cost,
     v_today,
     v_is_real

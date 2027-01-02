@@ -78,6 +78,10 @@ export async function DELETE(request: Request) {
           .delete()
           .or(`referrer_id.eq.${userId},referred_id.eq.${userId}`),
         admin
+          .from("referral_events")
+          .delete()
+          .or(`referrer_id.eq.${userId},referred_user_id.eq.${userId}`),
+        admin
           .from("profiles")
           .update({ referred_by: null })
           .eq("referred_by", userId),

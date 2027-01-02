@@ -9,6 +9,7 @@ import {
   CANONICAL_WHEEL_PRIZE_CODES,
   WHEEL_SPIN_COST,
 } from "@/src/lib/lucky-wheel";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import { uuidSchema } from "@/src/lib/validators";
 import type { Database } from "@/types/database";
 
@@ -274,16 +275,27 @@ export async function PATCH(request: Request) {
         .single();
 
       if (prizeErr || !updatedPrize) {
+        console.error("[PATCH /api/admin/payouts] update_prize error:", prizeErr);
         return NextResponse.json(
-          { error: `Chưa cập nhật được giải thưởng: ${prizeErr?.message ?? ""}` },
+          {
+            error: toFriendlyErrorMessage(
+              prizeErr,
+              "Chưa cập nhật được giải thưởng, bạn thử lại nhé."
+            ),
+          },
           { status: 500 }
         );
       }
 
+      const prizeRaw = updatedPrize as unknown as Record<string, unknown>;
+      const prizeDisplayName = String(
+        prizeRaw.name ?? prizeRaw.label ?? prizeRaw.code ?? ""
+      );
+
       return NextResponse.json({
         ok: true,
         prize: updatedPrize,
-        message: `Đã cập nhật ô "${updatedPrize.name}"!`,
+        message: `Đã cập nhật ô "${prizeDisplayName}"!`,
       });
     }
 
@@ -307,8 +319,14 @@ export async function PATCH(request: Request) {
       .maybeSingle();
 
     if (updateErr) {
+      console.error("[PATCH /api/admin/payouts] process_payout error:", updateErr);
       return NextResponse.json(
-        { error: `Lỗi cập nhật yêu cầu: ${updateErr.message}` },
+        {
+          error: toFriendlyErrorMessage(
+            updateErr,
+            "Chưa cập nhật được yêu cầu trả thưởng, bạn thử lại nhé."
+          ),
+        },
         { status: 500 }
       );
     }
@@ -319,6 +337,11 @@ export async function PATCH(request: Request) {
         { status: 409 }
       );
     }
+
+    const updatedRaw = updated as unknown as Record<string, unknown>;
+    const resolvedPrizeName = String(
+      updatedRaw.prize_name ?? updatedRaw.prize_label ?? updatedRaw.prize_code ?? "Phần thưởng"
+    );
 
     if (shouldRefund) {
       const { data: prof } = await admin
@@ -338,12 +361,12 @@ export async function PATCH(request: Request) {
       await createInAppNotification(admin, {
         userId: updated.user_id,
         type: "payout_completed",
-        title: `🎉 Đã trao thưởng: ${updated.prize_name}!`,
+        title: `🎉 Đã trao thưởng: ${resolvedPrizeName}!`,
         body: trimmedNote
-          ? `Phần thưởng ${updated.prize_name} đã hoàn tất · ${trimmedNote}`
-          : `Phần thưởng ${updated.prize_name} của bạn đã được trao thành công! Chạm để xem chi tiết.`,
+          ? `Phần thưởng ${resolvedPrizeName} đã hoàn tất · ${trimmedNote}`
+          : `Phần thưởng ${resolvedPrizeName} của bạn đã được trao thành công! Chạm để xem chi tiết.`,
         actionUrl: "/?open=wheel",
-        metadata: { payout_id: updated.id, prize_name: updated.prize_name },
+        metadata: { payout_id: updated.id, prize_name: resolvedPrizeName },
         sendPush: true,
         pushTag: `tingvi-payout-done-${updated.id}`,
       });
@@ -351,7 +374,7 @@ export async function PATCH(request: Request) {
       await createInAppNotification(admin, {
         userId: updated.user_id,
         type: "payout_rejected",
-        title: `Thông báo về quà ${updated.prize_name}`,
+        title: `Thông báo về quà ${resolvedPrizeName}`,
         body: `${trimmedNote || "Yêu cầu chưa đủ điều kiện trao thưởng."}${shouldRefund ? ` Đã hoàn lại +${WHEEL_SPIN_COST} Điểm Ting cho bạn.` : ""}`,
         actionUrl: "/?open=wheel",
         metadata: { payout_id: updated.id, refunded: shouldRefund },
@@ -365,7 +388,7 @@ export async function PATCH(request: Request) {
       payout_request: updated,
       message:
         decision === "completed"
-          ? `Đã hoàn tất trao thưởng "${updated.prize_name}" và gửi thông báo cho người dùng!`
+          ? `Đã hoàn tất trao thưởng "${resolvedPrizeName}" và gửi thông báo cho người dùng!`
           : `Đã từ chối yêu cầu${shouldRefund ? ` và hoàn +${WHEEL_SPIN_COST} Điểm Ting` : ""}.`,
     });
   } catch (err) {

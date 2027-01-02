@@ -88,9 +88,10 @@ describe("quick-onboarding (Nhập môn 20 giây & Spotlight Tour 3 bước)", (
     expect(estimateDailyBudgetPreview(3_000_000, 0)).toBe(3_000_000);
   });
 
-  it("định vị tooltip đèn rọi gọn trong khung mobile 360px–430px và không che thanh menu dưới", () => {
+  it("định vị tooltip đèn rọi gọn trong khung mobile 360px–430px và không che nút Tiếp theo / thanh menu dưới", () => {
     const viewports = [
       { width: 360, height: 640 },
+      { width: 375, height: 667 },
       { width: 390, height: 844 },
       { width: 430, height: 932 },
     ];
@@ -120,7 +121,7 @@ describe("quick-onboarding (Nhập môn 20 giây & Spotlight Tour 3 bước)", (
       expect(step2.left + step2.width).toBeLessThanOrEqual(vp.width - 12);
       expect(step2.top + cardHeight).toBeLessThanOrEqual(vp.height - 84);
 
-      // Bước 3: Thanh menu dưới -> tooltip phải nằm phía trên thanh menu dưới
+      // Bước 3: Thanh menu dưới (có nút [+] tròn nổi -mt-6) -> tooltip phải nằm gọn phía trên, không chạm nút [+]
       const bottomNavY = vp.height - 72;
       const step3 = computeQuickSpotlightPlacement({
         viewportWidth: vp.width,
@@ -131,7 +132,7 @@ describe("quick-onboarding (Nhập môn 20 giây & Spotlight Tour 3 bước)", (
       expect(step3.left).toBeGreaterThanOrEqual(12);
       expect(step3.left + step3.width).toBeLessThanOrEqual(vp.width - 12);
       expect(step3.top).toBeGreaterThanOrEqual(16);
-      expect(step3.top + cardHeight).toBeLessThan(bottomNavY);
+      expect(step3.top + cardHeight).toBeLessThanOrEqual(bottomNavY - 24);
     }
   });
 });

@@ -139,8 +139,9 @@ export function computeQuickSpotlightPlacement(params: {
   const { viewportWidth, viewportHeight, cutout, cardHeight } = params;
   const isMobile = viewportWidth < 768;
   const width = Math.min(340, Math.max(240, viewportWidth - 24));
-  const gap = 14;
   const isBottomTarget = cutout.y + cutout.h > viewportHeight - 110;
+  // Chừa thêm khoảng thoáng cho nút [+] tròn nổi (-mt-6) trên thanh điều hướng di động
+  const gap = isBottomTarget && isMobile ? 24 : 14;
   const safeTop = 16;
   const safeBottom = isBottomTarget ? 16 : isMobile ? 84 : 20;
   const maxAllowedTop = Math.max(safeTop, viewportHeight - safeBottom - cardHeight);

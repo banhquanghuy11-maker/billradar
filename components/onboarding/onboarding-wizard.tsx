@@ -11,6 +11,7 @@ import {
 import { cn } from "cn";
 import { formatVND } from "@/src/lib/billing-date";
 import { playCoinTing, playPiggyComplete } from "@/src/lib/chibi-sound";
+import { invalidateClientCache } from "@/src/lib/client-cache";
 import { getCycleWindow } from "@/src/lib/finance-forecast";
 import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import {
@@ -143,6 +144,7 @@ export function OnboardingWizard({
       }
 
       markOnboardingCompletedLocal(userId);
+      invalidateClientCache("tingvi:");
       playPiggyComplete();
       triggerSparkleBurst();
 

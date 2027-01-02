@@ -7,6 +7,7 @@ import {
   CalendarDays,
   ChevronDown,
   Crown,
+  HelpCircle,
   Home,
   Loader2,
   LogOut,
@@ -575,6 +576,19 @@ function AppShellInner({ user, children }: AppShellProps) {
                 VIP
               </span>
             )}
+          </button>
+
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setAccountMenuOpen(false);
+              setQuickTourOpen(true);
+            }}
+            className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm font-bold text-foreground transition-colors hover:bg-muted active:scale-[0.98] cursor-pointer"
+          >
+            <HelpCircle className="size-4 shrink-0 text-emerald-500" />
+            <span>Xem hướng dẫn nhanh</span>
           </button>
 
           <button
