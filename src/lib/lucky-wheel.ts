@@ -58,7 +58,7 @@ export const DEFAULT_MISS_WHEEL_PRIZES: [WheelPrizeDTO, WheelPrizeDTO] = [
     name: "Chúc may mắn",
     short_label: "May mắn",
     emoji: "🍀",
-    color: "#E2E8F0",
+    color: "#F5F2EA",
     reward_type: "miss",
     prize_type: "miss",
     reward_value: 0,
@@ -76,7 +76,7 @@ export const DEFAULT_MISS_WHEEL_PRIZES: [WheelPrizeDTO, WheelPrizeDTO] = [
     name: "Lần sau nhé",
     short_label: "Lần sau",
     emoji: "✨",
-    color: "#CBD5E1",
+    color: "#EAE5D9",
     reward_type: "miss",
     prize_type: "miss",
     reward_value: 0,
@@ -91,11 +91,11 @@ export const DEFAULT_MISS_WHEEL_PRIZES: [WheelPrizeDTO, WheelPrizeDTO] = [
 ];
 
 /**
- * Danh sách mặc định 8 ô vòng quay fintech tối giản:
- * - 2 ô trượt xám dịu đối xứng (miss_1, miss_2)
- * - 3 ô điểm & khiên xanh ngọc / xanh dương (points_15, shield_1x, points_30)
- * - 2 ô TingVí Pro tím đậm (pro_7d, pro_30d)
- * - 1 ô Lì xì 20.000đ vàng ánh kim (cash_20k)
+ * Danh sách mặc định 8 ô vòng quay fintech tối giản tông xanh ngọc – kem – vàng:
+ * - 2 ô trượt kem dịu đối xứng (miss_1, miss_2)
+ * - 3 ô điểm & khiên xanh ngọc / xanh mint / xanh teal (points_15, shield_1x, points_30)
+ * - 2 ô TingVí Pro indigo & navy trầm (pro_7d, pro_30d)
+ * - 1 ô Lì xì 20.000đ vàng hổ phách làm điểm nhấn duy nhất (cash_20k)
  */
 export const FALLBACK_WHEEL_PRIZES: WheelPrizeDTO[] = [
   DEFAULT_MISS_WHEEL_PRIZES[0],
@@ -123,7 +123,7 @@ export const FALLBACK_WHEEL_PRIZES: WheelPrizeDTO[] = [
     name: "Khiên giữ chuỗi",
     short_label: "Khiên x1",
     emoji: "🛡️",
-    color: "#0284C7",
+    color: "#14B8A6",
     reward_type: "shield",
     prize_type: "shield",
     reward_value: 1,
@@ -141,7 +141,7 @@ export const FALLBACK_WHEEL_PRIZES: WheelPrizeDTO[] = [
     name: "TingVí Pro 7 ngày",
     short_label: "Pro 7 ngày",
     emoji: "👑",
-    color: "#6D28D9",
+    color: "#312E81",
     reward_type: "pro_days",
     prize_type: "pro_days",
     reward_value: 7,
@@ -160,7 +160,7 @@ export const FALLBACK_WHEEL_PRIZES: WheelPrizeDTO[] = [
     name: "+30 Điểm Ting",
     short_label: "+30 điểm",
     emoji: "💎",
-    color: "#0D9488",
+    color: "#0F766E",
     reward_type: "points",
     prize_type: "points",
     reward_value: 30,
@@ -178,7 +178,7 @@ export const FALLBACK_WHEEL_PRIZES: WheelPrizeDTO[] = [
     name: "TingVí Pro 1 tháng",
     short_label: "Pro 1 tháng",
     emoji: "🌟",
-    color: "#4C1D95",
+    color: "#1E293B",
     reward_type: "pro_days",
     prize_type: "pro_days",
     reward_value: 30,

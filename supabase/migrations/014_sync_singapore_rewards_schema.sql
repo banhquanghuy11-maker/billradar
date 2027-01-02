@@ -62,7 +62,7 @@ BEGIN
   ) THEN
     EXECUTE 'ALTER TABLE public.reward_economy_settings ALTER COLUMN spin_cost_points SET DEFAULT 50';
     EXECUTE 'ALTER TABLE public.reward_economy_settings ALTER COLUMN spin_cost_points DROP NOT NULL';
-    EXECUTE 'UPDATE public.reward_economy_settings SET wheel_spin_cost = GREATEST(1, COALESCE(spin_cost_points, wheel_spin_cost, 50))';
+    EXECUTE 'UPDATE public.reward_economy_settings SET wheel_spin_cost = GREATEST(0, COALESCE(spin_cost_points, wheel_spin_cost, 50))';
   END IF;
 
   IF EXISTS (
@@ -224,13 +224,13 @@ INSERT INTO public.wheel_prizes (
   sort_order,
   is_active
 ) VALUES
-  ('miss_1',    'Chúc may mắn',       'Chúc may mắn',       'May mắn',     '', '#E2E8F0', '#E2E8F0', 'miss',      'miss',      0,     0,     false, 26, NULL, NULL, to_char(now() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM'), 0, 1, true),
+  ('miss_1',    'Chúc may mắn',       'Chúc may mắn',       'May mắn',     '', '#F5F2EA', '#F5F2EA', 'miss',      'miss',      0,     0,     false, 26, NULL, NULL, to_char(now() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM'), 0, 1, true),
   ('points_15', '+15 Điểm Ting',      '+15 Điểm Ting',      '+15 điểm',    '', '#10B981', '#10B981', 'points',    'points',    15,    15,    false, 22, NULL, NULL, to_char(now() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM'), 0, 2, true),
-  ('shield_1x', 'Khiên giữ chuỗi',    'Khiên giữ chuỗi',    'Khiên x1',    '', '#0284C7', '#0284C7', 'shield',    'shield',    1,     1,     false, 14, NULL, NULL, to_char(now() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM'), 0, 3, true),
-  ('pro_7d',    'TingVí Pro 7 ngày',  'TingVí Pro 7 ngày',  'Pro 7 ngày',  '', '#6D28D9', '#6D28D9', 'pro_days',  'pro_days',  7,     7,     false, 10, NULL, NULL, to_char(now() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM'), 0, 4, true),
-  ('miss_2',    'Lần sau nhé',        'Lần sau nhé',        'Lần sau',     '', '#CBD5E1', '#CBD5E1', 'miss',      'miss',      0,     0,     false, 20, NULL, NULL, to_char(now() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM'), 0, 5, true),
-  ('points_30', '+30 Điểm Ting',      '+30 Điểm Ting',      '+30 điểm',    '', '#0D9488', '#0D9488', 'points',    'points',    30,    30,    false, 12, NULL, NULL, to_char(now() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM'), 0, 6, true),
-  ('pro_30d',   'TingVí Pro 1 tháng', 'TingVí Pro 1 tháng', 'Pro 1 tháng', '', '#4C1D95', '#4C1D95', 'pro_days',  'pro_days',  30,    30,    false, 4,  NULL, NULL, to_char(now() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM'), 0, 7, true),
+  ('shield_1x', 'Khiên giữ chuỗi',    'Khiên giữ chuỗi',    'Khiên x1',    '', '#14B8A6', '#14B8A6', 'shield',    'shield',    1,     1,     false, 14, NULL, NULL, to_char(now() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM'), 0, 3, true),
+  ('pro_7d',    'TingVí Pro 7 ngày',  'TingVí Pro 7 ngày',  'Pro 7 ngày',  '', '#312E81', '#312E81', 'pro_days',  'pro_days',  7,     7,     false, 10, NULL, NULL, to_char(now() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM'), 0, 4, true),
+  ('miss_2',    'Lần sau nhé',        'Lần sau nhé',        'Lần sau',     '', '#EAE5D9', '#EAE5D9', 'miss',      'miss',      0,     0,     false, 20, NULL, NULL, to_char(now() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM'), 0, 5, true),
+  ('points_30', '+30 Điểm Ting',      '+30 Điểm Ting',      '+30 điểm',    '', '#0F766E', '#0F766E', 'points',    'points',    30,    30,    false, 12, NULL, NULL, to_char(now() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM'), 0, 6, true),
+  ('pro_30d',   'TingVí Pro 1 tháng', 'TingVí Pro 1 tháng', 'Pro 1 tháng', '', '#1E293B', '#1E293B', 'pro_days',  'pro_days',  30,    30,    false, 4,  NULL, NULL, to_char(now() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM'), 0, 7, true),
   ('cash_20k',  'Lì xì 20.000đ',      'Lì xì 20.000đ',      'Lì xì 20K',   '', '#D97706', '#D97706', 'cash_bank', 'cash_bank', 20000, 20000, true,  2,  2,    2,    to_char(now() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM'), 7, 8, true)
 ON CONFLICT (code) DO UPDATE SET
   name = EXCLUDED.name,
@@ -633,6 +633,17 @@ BEGIN
   FOR UPDATE;
 
   IF NOT FOUND THEN
+    INSERT INTO public.profiles (id)
+    VALUES (p_user_id)
+    ON CONFLICT (id) DO NOTHING;
+
+    SELECT * INTO v_profile
+    FROM public.profiles
+    WHERE id = p_user_id
+    FOR UPDATE;
+  END IF;
+
+  IF NOT FOUND THEN
     RETURN jsonb_build_object('ok', false, 'reason', 'profile_not_found');
   END IF;
 
@@ -642,7 +653,7 @@ BEGIN
   v_next_month_start := (v_month_start + INTERVAL '1 month')::DATE;
   v_week_start := v_today - (extract(isodow FROM v_today)::INTEGER - 1);
   v_next_week_start := v_week_start + 7;
-  v_spin_cost := GREATEST(1, COALESCE(v_settings.wheel_spin_cost, 50));
+  v_spin_cost := GREATEST(0, COALESCE(v_settings.wheel_spin_cost, 50));
   v_daily_limit := GREATEST(1, COALESCE(v_settings.wheel_max_daily_spins, 2));
 
   SELECT count(*)::INTEGER INTO v_spins_today
@@ -669,25 +680,40 @@ BEGIN
     FROM public.wheel_prizes
     WHERE id = p_prize_id
     FOR UPDATE;
+  ELSE
+    SELECT * INTO v_prize
+    FROM public.wheel_prizes
+    WHERE code = p_prize_code
+    FOR UPDATE;
+  END IF;
 
-    IF NOT FOUND OR NOT v_prize.is_active THEN
-      RETURN jsonb_build_object('ok', false, 'reason', 'prize_unavailable');
-    END IF;
-
-    IF v_prize.code IS DISTINCT FROM p_prize_code
-      OR v_prize.name IS DISTINCT FROM p_prize_name
-      OR v_prize.reward_type IS DISTINCT FROM p_reward_type
-      OR v_prize.reward_value IS DISTINCT FROM p_reward_value
-    THEN
+  IF FOUND THEN
+    IF NOT v_prize.is_active THEN
       RETURN jsonb_build_object('ok', false, 'reason', 'prize_unavailable');
     END IF;
 
     v_prize_exists := true;
-    v_prize_type := v_prize.reward_type;
+    v_prize_id := v_prize.id;
     v_prize_code := v_prize.code;
-    v_prize_name := v_prize.name;
-    v_prize_value := GREATEST(0, v_prize.reward_value);
+    v_prize_type := COALESCE(NULLIF(v_prize.reward_type, ''), NULLIF(v_prize.prize_type, ''), p_reward_type, 'points');
+    v_prize_name := COALESCE(NULLIF(v_prize.name, ''), NULLIF(v_prize.label, ''), p_prize_name, v_prize.code);
+    v_prize_value := GREATEST(
+      0,
+      CASE
+        WHEN COALESCE(v_prize.reward_value, 0) > 0 THEN v_prize.reward_value
+        ELSE COALESCE(v_prize.value_amount, 0)
+      END
+    );
     v_remaining_stock := v_prize.remaining_stock;
+
+    IF v_prize_code IS DISTINCT FROM p_prize_code
+      OR v_prize_type IS DISTINCT FROM p_reward_type
+      OR v_prize_value IS DISTINCT FROM GREATEST(0, COALESCE(p_reward_value, 0))
+    THEN
+      RETURN jsonb_build_object('ok', false, 'reason', 'prize_unavailable');
+    END IF;
+  ELSIF p_prize_id IS NOT NULL THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'prize_unavailable');
   END IF;
 
   v_is_real := v_prize_type IN ('cash_bank', 'phone_card');
@@ -814,15 +840,15 @@ BEGIN
     END IF;
   END IF;
 
-  IF v_prize_exists AND v_prize.remaining_stock IS NOT NULL THEN
+  IF v_prize_exists AND v_prize.monthly_limit IS NOT NULL AND v_prize.remaining_stock IS NOT NULL THEN
     UPDATE public.wheel_prizes
-    SET remaining_stock = remaining_stock - 1,
+    SET remaining_stock = GREATEST(0, remaining_stock - 1),
         updated_at = v_now
     WHERE id = v_prize.id;
-    v_remaining_stock := v_prize.remaining_stock - 1;
+    v_remaining_stock := GREATEST(0, v_prize.remaining_stock - 1);
   END IF;
 
-  v_coins_after := v_profile.ting_coins - v_spin_cost;
+  v_coins_after := COALESCE(v_profile.ting_coins, 0) - v_spin_cost;
   IF v_prize_type = 'points' THEN
     v_coins_after := v_coins_after + v_prize_value;
   END IF;

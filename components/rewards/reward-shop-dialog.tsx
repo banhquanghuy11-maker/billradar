@@ -86,21 +86,21 @@ const DEFAULT_CASH_STATUS: CashRewardAvailabilityStatus = {
 function RewardItemIcon({ code }: { code: RewardCode }) {
   if (code === "streak_freeze_1x") {
     return (
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-sky-500/20 bg-sky-500/10 text-sky-600 dark:border-sky-400/25 dark:bg-sky-400/10 dark:text-sky-300">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-teal-500/20 bg-teal-500/10 text-teal-600 dark:border-teal-400/25 dark:bg-teal-400/10 dark:text-teal-300">
         <Shield className="size-4.5" strokeWidth={1.9} />
       </span>
     );
   }
   if (code === "pro_7d") {
     return (
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-violet-500/20 bg-violet-500/10 text-violet-600 dark:border-violet-400/25 dark:bg-violet-400/10 dark:text-violet-300">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-indigo-500/20 bg-indigo-500/10 text-indigo-700 dark:border-indigo-400/25 dark:bg-indigo-400/10 dark:text-indigo-300">
         <Zap className="size-4.5" strokeWidth={1.9} />
       </span>
     );
   }
   if (code === "pro_30d") {
     return (
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-indigo-500/20 bg-indigo-500/10 text-indigo-600 dark:border-indigo-400/25 dark:bg-indigo-400/10 dark:text-indigo-300">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-slate-500/20 bg-slate-500/10 text-slate-700 dark:border-slate-400/25 dark:bg-slate-400/10 dark:text-slate-200">
         <Crown className="size-4.5" strokeWidth={1.9} />
       </span>
     );
@@ -455,7 +455,7 @@ export function RewardShopDialog() {
                                   Tạm khóa
                                 </span>
                               ) : item.badge && item.code === "pro_7d" ? (
-                                <span className="shrink-0 rounded-full bg-violet-500/12 px-2 py-0.5 text-[10px] font-semibold text-violet-700 dark:bg-violet-400/15 dark:text-violet-300">
+                                <span className="shrink-0 rounded-full bg-indigo-500/12 px-2 py-0.5 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-400/15 dark:text-indigo-300">
                                   {item.badge}
                                 </span>
                               ) : null}

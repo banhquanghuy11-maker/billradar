@@ -66,6 +66,11 @@ export async function getRewardEconomySettings(
 
   const raw = data as unknown as Record<string, unknown>;
   const wheelSpinCost = raw.wheel_spin_cost ?? raw.spin_cost_points ?? 50;
+  const parsedSpinCost = Number(wheelSpinCost);
+  const resolvedSpinCost =
+    Number.isFinite(parsedSpinCost) && parsedSpinCost >= 0
+      ? Math.floor(parsedSpinCost)
+      : 50;
   const maxDailySpins = raw.wheel_max_daily_spins ?? raw.daily_spin_limit ?? 2;
   const refReferrer =
     raw.referral_signup_referrer_points ?? raw.referral_signup_points ?? 30;
@@ -84,7 +89,7 @@ export async function getRewardEconomySettings(
     seed_budget_vnd: Math.max(0, Number(raw.seed_budget_vnd ?? 0)),
     weekly_cap_vnd: Math.max(0, Number(raw.weekly_cap_vnd ?? 20_000)),
     emergency_pause_cash_prizes: Boolean(raw.emergency_pause_cash_prizes),
-    wheel_spin_cost: Math.max(1, Number(wheelSpinCost) || 50),
+    wheel_spin_cost: resolvedSpinCost,
     wheel_max_daily_spins: Math.max(1, Number(maxDailySpins) || 2),
     daily_checkin_points: Math.max(0, Number(raw.daily_checkin_points ?? 5)),
     referral_signup_referrer_points: Math.max(0, Number(refReferrer) || 0),

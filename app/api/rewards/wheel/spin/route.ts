@@ -139,17 +139,37 @@ export async function POST(request: Request) {
       admin
         .from("profiles")
         .select(
-          "ting_coins, streak_freezes, plan, pro_expires_at, mascot_xp, mascot_stage"
+          "id, ting_coins, streak_freezes, plan, pro_expires_at, mascot_xp, mascot_stage"
         )
         .eq("id", user.id)
         .maybeSingle(),
-      countUserActiveTxDays(admin, user.id, { windowDays: 30 }),
+      countUserActiveTxDays(admin, user.id, { windowDays: 30 }).catch((err) => {
+        console.error("[POST /api/rewards/wheel/spin] activeDays error:", err);
+        return { activeDays: 0, totalTransactions: 0 };
+      }),
       admin
         .from("wheel_spins")
         .select("*")
         .eq("user_id", user.id)
         .gte("spin_date", currentMonthStartDate),
     ]);
+
+    if (profileRes.error) {
+      console.error("[POST /api/rewards/wheel/spin] profile read error:", profileRes.error);
+    }
+
+    // Đảm bảo tài khoản mới luôn có dòng profiles (khóa chính id = user.id) trước khi gọi RPC
+    if (!profileRes.data) {
+      const { error: ensureProfileErr } = await admin
+        .from("profiles")
+        .upsert({ id: user.id, updated_at: new Date().toISOString() }, { onConflict: "id" });
+      if (ensureProfileErr) {
+        console.error(
+          "[POST /api/rewards/wheel/spin] ensure profile error:",
+          ensureProfileErr
+        );
+      }
+    }
 
     const realWinsThisMonth = (monthRealWinsRes.data ?? []).filter((row) => {
       const r = row as unknown as Record<string, unknown>;
@@ -171,8 +191,35 @@ export async function POST(request: Request) {
       );
     }
 
-    // Kiểm tra Cầu dao Quỹ Thưởng tháng hiện tại + Luật chống thợ săn quà (7 ngày GD thật/30 ngày & tối đa 1 suất thật/tháng)
-    const monthlyStats = await getMonthlyEconomyStats(admin, economySettings);
+    // Kiểm tra Cầu dao Quỹ Thưởng tháng hiện tại + Luật chống thợ săn quà (7 ngày GD thật/30 ngày & tối đa 1 suất thật/tháng).
+    // Nếu truy vấn thống kê quỹ lỗi -> fail-closed (khóa 100% quà tiền mặt, tự dồn xác suất sang Pro / Khiên / Điểm Ting) thay vì chặn người dùng quay.
+    let monthlyStats: Awaited<ReturnType<typeof getMonthlyEconomyStats>>;
+    let forceLockCash = false;
+    try {
+      monthlyStats = await getMonthlyEconomyStats(admin, economySettings);
+    } catch (statsErr) {
+      console.error(
+        "[POST /api/rewards/wheel/spin] getMonthlyEconomyStats fallback (cash locked):",
+        statsErr
+      );
+      forceLockCash = true;
+      monthlyStats = {
+        monthKey: getVnMonthKey(),
+        monthlyBudgetVnd: economySettings.monthly_budget_vnd,
+        effectiveMonthlyBudgetVnd: 0,
+        spentVnd: 0,
+        pendingVnd: 0,
+        monthlyUsedVnd: 0,
+        remainingBudgetVnd: 0,
+        weeklySpentVnd: 0,
+        weeklyPendingVnd: 0,
+        weeklyUsedVnd: 0,
+        weeklyCapVnd: economySettings.weekly_cap_vnd,
+        proRevenueMonthVnd: 0,
+        netBalanceVnd: 0,
+      };
+    }
+
     const { allowedPrizes: budgetPrizes } = applyRewardBudgetCircuitBreaker(
       prizes,
       {
@@ -182,7 +229,8 @@ export async function POST(request: Request) {
         weeklyCapVnd: economySettings.weekly_cap_vnd,
         weeklySpentVnd: monthlyStats.weeklySpentVnd,
         weeklyPendingVnd: monthlyStats.weeklyPendingVnd,
-        emergencyPauseCashPrizes: economySettings.emergency_pause_cash_prizes,
+        emergencyPauseCashPrizes:
+          forceLockCash || economySettings.emergency_pause_cash_prizes,
       }
     );
 
@@ -243,7 +291,14 @@ export async function POST(request: Request) {
 
     let commitResponse = await commitChosenPrize(chosen);
     if (commitResponse.error) {
-      console.error("[POST /api/rewards/wheel/spin] Atomic spin error:", commitResponse.error);
+      console.error("[POST /api/rewards/wheel/spin] Atomic spin RPC error:", {
+        code: commitResponse.error.code,
+        message: commitResponse.error.message,
+        details: commitResponse.error.details,
+        hint: commitResponse.error.hint,
+        userId: user.id,
+        prizeCode: chosen.code,
+      });
       return NextResponse.json(
         { error: "Chưa quay thưởng được lúc này, bạn thử lại nhé." },
         { status: 500 }
@@ -252,8 +307,12 @@ export async function POST(request: Request) {
 
     let committedSpin = parseAtomicSpinResult(commitResponse.data);
     if (!committedSpin) {
+      console.error(
+        "[POST /api/rewards/wheel/spin] Invalid atomic spin RPC payload:",
+        { data: commitResponse.data, userId: user.id, prizeCode: chosen.code }
+      );
       return NextResponse.json(
-        { error: "Máy chủ trả về kết quả vòng quay không hợp lệ." },
+        { error: "Chưa quay thưởng được lúc này, bạn thử lại nhé." },
         { status: 500 }
       );
     }
@@ -271,8 +330,15 @@ export async function POST(request: Request) {
         commitResponse = await commitChosenPrize(chosen);
         if (commitResponse.error) {
           console.error(
-            "[POST /api/rewards/wheel/spin] Atomic fallback spin error:",
-            commitResponse.error
+            "[POST /api/rewards/wheel/spin] Atomic fallback spin RPC error:",
+            {
+              code: commitResponse.error.code,
+              message: commitResponse.error.message,
+              details: commitResponse.error.details,
+              hint: commitResponse.error.hint,
+              userId: user.id,
+              prizeCode: chosen.code,
+            }
           );
           return NextResponse.json(
             { error: "Chưa quay thưởng được lúc này, bạn thử lại nhé." },
@@ -281,8 +347,12 @@ export async function POST(request: Request) {
         }
         committedSpin = parseAtomicSpinResult(commitResponse.data);
         if (!committedSpin) {
+          console.error(
+            "[POST /api/rewards/wheel/spin] Invalid fallback spin RPC payload:",
+            { data: commitResponse.data, userId: user.id, prizeCode: chosen.code }
+          );
           return NextResponse.json(
-            { error: "Máy chủ trả về kết quả vòng quay không hợp lệ." },
+            { error: "Chưa quay thưởng được lúc này, bạn thử lại nhé." },
             { status: 500 }
           );
         }
@@ -293,13 +363,20 @@ export async function POST(request: Request) {
       const isDailyLimit = committedSpin.reason === "daily_limit";
       const isInsufficientPoints =
         committedSpin.reason === "insufficient_points";
+      if (!isDailyLimit && !isInsufficientPoints) {
+        console.error("[POST /api/rewards/wheel/spin] Atomic spin rejected:", {
+          reason: committedSpin.reason,
+          userId: user.id,
+          prizeCode: chosen.code,
+        });
+      }
       return NextResponse.json(
         {
           error: isDailyLimit
-            ? `Hôm nay bạn đã quay hết ${maxDailySpins} lượt rồi. Hẹn ngày mai quay tiếp nha!`
+            ? `Hôm nay bạn đã quay hết ${maxDailySpins} lượt rồi. Hẹn ngày mai quay tiếp nhé.`
             : isInsufficientPoints
               ? `Cần ${spinCost} Điểm Ting mỗi lượt quay (bạn còn thiếu ${Math.max(0, spinCost - currentCoins)} điểm).`
-              : "Hiện chưa có phần thưởng khả dụng để quay.",
+              : "Chưa quay thưởng được lúc này, bạn thử lại nhé.",
         },
         { status: isDailyLimit || isInsufficientPoints ? 400 : 409 }
       );
@@ -359,8 +436,19 @@ export async function POST(request: Request) {
       rewardMessage = `Tuyệt đỉnh! Bạn trúng ${chosen.name} — điền thông tin nhận quà ngay nhé!`;
     }
 
-    // 6. Cộng +15 mascot_xp cho Bé Ví (chỉ khi trúng thưởng hoặc luôn giữ trải nghiệm tiến hóa nhẹ)
-    const xpResult = await grantMascotXp(admin, user.id, isMiss ? 0 : WHEEL_SPIN_XP);
+    // 6. Cộng +15 mascot_xp (không được làm lỗi lượt quay đã commit thành công)
+    const xpResult = await grantMascotXp(
+      admin,
+      user.id,
+      isMiss ? 0 : WHEEL_SPIN_XP
+    ).catch((xpErr) => {
+      console.error("[POST /api/rewards/wheel/spin] grantMascotXp warning:", xpErr);
+      return {
+        mascot_xp: Math.max(0, Number(profileRes.data?.mascot_xp ?? 0)),
+        mascot_stage: Math.max(1, Number(profileRes.data?.mascot_stage ?? 1)),
+        leveled_up: false,
+      };
+    });
     const prizeIndex = Math.max(
       0,
       prizes.findIndex((p) => p.code === chosen!.code)

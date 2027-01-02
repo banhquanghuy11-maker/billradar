@@ -4,7 +4,6 @@ import * as React from "react";
 import {
   AlertCircle,
   ArrowRight,
-  Banknote,
   Check,
   CheckCircle2,
   Clock,
@@ -21,7 +20,6 @@ import { formatVND } from "@/src/lib/billing-date";
 import { playCoinTing, playPiggyComplete } from "@/src/lib/chibi-sound";
 import {
   computeWheelStopRotation,
-  formatRealStockSummary,
   getMissWheelMessage,
   getWheelDisplayPrizes,
   isMissPrizeType,
@@ -93,11 +91,12 @@ function getSliceVisual(prize: WheelPrizeDTO): {
   isReal: boolean;
 } {
   const prizeType = prize.prize_type ?? prize.reward_type;
+  // Tông xanh ngọc – kem – vàng sang trọng (không cầu vồng gắt)
   if (isMissPrizeType(prizeType)) {
     return {
-      fill: prize.code === "miss_2" ? "#CBD5E1" : "#E2E8F0",
-      textColor: "#1E293B",
-      iconColor: "#334155",
+      fill: prize.code === "miss_2" ? "#EAE5D9" : "#F5F2EA",
+      textColor: "#475569",
+      iconColor: "#64748B",
       isMiss: true,
       isReal: false,
     };
@@ -113,24 +112,24 @@ function getSliceVisual(prize: WheelPrizeDTO): {
   }
   if (prizeType === "pro_days") {
     return {
-      fill: prize.code === "pro_30d" ? "#4C1D95" : "#6D28D9",
-      textColor: "#FFFFFF",
-      iconColor: "#F5F3FF",
+      fill: prize.code === "pro_30d" ? "#1E293B" : "#312E81",
+      textColor: "#F8FAFC",
+      iconColor: prize.code === "pro_30d" ? "#E2E8F0" : "#E0E7FF",
       isMiss: false,
       isReal: false,
     };
   }
   if (prizeType === "shield") {
     return {
-      fill: "#0284C7",
+      fill: "#14B8A6",
       textColor: "#FFFFFF",
-      iconColor: "#F0F9FF",
+      iconColor: "#F0FDFA",
       isMiss: false,
       isReal: false,
     };
   }
   return {
-    fill: prize.code === "points_30" ? "#0D9488" : "#10B981",
+    fill: prize.code === "points_30" ? "#0F766E" : "#10B981",
     textColor: "#FFFFFF",
     iconColor: "#ECFDF5",
     isMiss: false,
@@ -139,7 +138,8 @@ function getSliceVisual(prize: WheelPrizeDTO): {
 }
 
 /**
- * Icon SVG nét mảnh đồng nhất hệ Lucide cho 8 lát vòng quay (thay toàn bộ emoji rời rạc).
+ * Icon SVG nét mảnh đồng nhất hệ Lucide cho 8 lát vòng quay.
+ * 2 ô trượt dùng biểu tượng trung tính (Clover & Sparkles), tuyệt đối không dùng mũi tên xoay vòng.
  */
 function WheelSliceVectorIcon({
   prize,
@@ -152,26 +152,29 @@ function WheelSliceVectorIcon({
   const strokeProps = {
     fill: "none",
     stroke: color,
-    strokeWidth: 2.1,
+    strokeWidth: 2,
     strokeLinecap: "round" as const,
     strokeLinejoin: "round" as const,
   };
 
   if (isMissPrizeType(prizeType)) {
     if (prize.code === "miss_2") {
+      // Sparkles tinh tế
       return (
         <g {...strokeProps}>
-          <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-          <path d="M3 3v5h5" />
-          <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
-          <path d="M16 16h5v5" />
+          <path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7z" />
+          <path d="M19 16v3M17.5 17.5h3" />
         </g>
       );
     }
+    // Cỏ 4 lá (Clover) dịu mắt
     return (
       <g {...strokeProps}>
-        <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-        <path d="M3 3v5h5" />
+        <circle cx="9.2" cy="9.2" r="3" />
+        <circle cx="14.8" cy="9.2" r="3" />
+        <circle cx="9.2" cy="14.8" r="3" />
+        <circle cx="14.8" cy="14.8" r="3" />
+        <path d="M12 17.5v3.5" />
       </g>
     );
   }
@@ -290,6 +293,7 @@ export function LuckyWheel({
       if (!options?.silent) {
         setLoading(true);
         setLoadError(null);
+        setSpinError(null);
       }
       try {
         const res = await fetch("/api/rewards/wheel", { cache: "no-store" });
@@ -390,7 +394,7 @@ export function LuckyWheel({
         setSpinError(
           toFriendlyErrorMessage(
             json.error ?? { status: res.status },
-            "Chưa thể quay thưởng lúc này, bạn thử lại nhé."
+            "Chưa quay thưởng được lúc này, bạn thử lại nhé."
           )
         );
         return;
@@ -496,13 +500,15 @@ export function LuckyWheel({
 
   const prizes = displayPrizes;
   const sliceAngle = 360 / prizes.length;
-  const stockSummary = formatRealStockSummary(state.prizes);
+  const hasDailySpinsLeft = state.remaining_spins_today > 0;
+  const missingSpinPoints = Math.max(0, state.spin_cost - state.ting_coins);
   const canSpin =
     serverWheelReady &&
     !spinning &&
-    state.remaining_spins_today > 0 &&
-    state.ting_coins >= state.spin_cost;
-  const missingSpinPoints = Math.max(0, state.spin_cost - state.ting_coins);
+    hasDailySpinsLeft &&
+    missingSpinPoints === 0;
+  const spinCostLabel =
+    state.spin_cost > 0 ? `${state.spin_cost} Điểm Ting / lượt` : "Miễn phí";
 
   // Trạng thái đang tải lần đầu
   if (loading && !serverWheelReady) {
@@ -546,19 +552,23 @@ export function LuckyWheel({
 
   return (
     <div className="space-y-3">
-      {/* Thanh trạng thái gọn: suất Lì xì còn lại & số lượt quay hôm nay */}
-      <div className="flex items-center justify-between gap-2 rounded-xl border border-border/80 bg-muted/35 px-3 py-1.5 text-[11px] font-semibold">
-        <span className="inline-flex min-w-0 items-center gap-1.5 text-muted-foreground">
-          <Banknote
-            className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400"
-            strokeWidth={1.9}
-          />
-          <span className="truncate">
-            {stockSummary || "Tích điểm quay quà Pro & Lì xì"}
-          </span>
+      {/* Thanh thông tin gọn ngay dưới 2 tab: Trái = giá quay, Phải = lượt còn lại trong ngày */}
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-xl border border-border/80 bg-muted/35 px-3 py-2 text-[11.5px]">
+        <span className="inline-flex items-center gap-1.5 font-bold text-foreground tabular-nums">
+          <TingCoinIcon size={15} />
+          <span>{spinCostLabel}</span>
         </span>
-        <span className="shrink-0 font-bold text-foreground tabular-nums">
-          {state.remaining_spins_today}/{state.max_daily_spins} lượt
+        <span
+          className={cn(
+            "font-semibold tabular-nums",
+            hasDailySpinsLeft
+              ? "text-emerald-700 dark:text-emerald-400"
+              : "text-muted-foreground"
+          )}
+        >
+          {hasDailySpinsLeft
+            ? `Còn ${state.remaining_spins_today}/${state.max_daily_spins} lượt hôm nay`
+            : "Hết lượt hôm nay · Quay lại ngày mai"}
         </span>
       </div>
 
@@ -647,7 +657,7 @@ export function LuckyWheel({
             </svg>
           </div>
 
-          <div className="relative rounded-full border-[3px] border-amber-400/90 bg-gradient-to-b from-amber-50 to-slate-100 p-1.5 shadow-[0_6px_18px_rgba(15,23,42,0.1)] dark:border-amber-500/75 dark:from-slate-900 dark:to-amber-950/35">
+          <div className="relative rounded-full border-[3px] border-emerald-500/35 bg-gradient-to-b from-[#FCFBF7] to-[#EFECE3] p-1.5 shadow-[0_8px_22px_rgba(15,23,42,0.1)] dark:border-emerald-400/30 dark:from-slate-900 dark:to-slate-950">
             <div className="relative">
               <div
                 style={{
@@ -702,7 +712,7 @@ export function LuckyWheel({
                           d={pathD}
                           fill={visual.fill}
                           stroke="#FFFFFF"
-                          strokeWidth="2"
+                          strokeWidth="1.8"
                         />
                         <g
                           transform={`translate(${iconPos.x}, ${iconPos.y}) rotate(${centerAngle}) translate(-8.5, -8.5) scale(0.71)`}
@@ -728,7 +738,7 @@ export function LuckyWheel({
                     );
                   })}
 
-                  {/* Lớp viền vàng ánh kim làm nổi bật ô Lì xì 20K */}
+                  {/* Lớp viền vàng hổ phách nổi bật duy nhất cho ô Lì xì 20K */}
                   {prizes.map((prize, idx) => {
                     const visual = getSliceVisual(prize);
                     if (!visual.isReal) return null;
@@ -746,8 +756,8 @@ export function LuckyWheel({
                           endAngle - 0.6
                         )}
                         fill="none"
-                        stroke="#FDE047"
-                        strokeWidth="3.2"
+                        stroke="#FDE68A"
+                        strokeWidth="3"
                         strokeLinejoin="round"
                       />
                     );
@@ -760,10 +770,11 @@ export function LuckyWheel({
                         key={`light-${index}`}
                         cx={light.x}
                         cy={light.y}
-                        r={index % 2 === 0 ? 2.5 : 1.7}
-                        fill={index % 2 === 0 ? "#FEF08A" : "#FFFFFF"}
-                        stroke="#D97706"
-                        strokeWidth="0.9"
+                        r={index % 2 === 0 ? 2.3 : 1.5}
+                        fill={index % 2 === 0 ? "#FDE68A" : "#FFFFFF"}
+                        stroke="#059669"
+                        strokeOpacity="0.45"
+                        strokeWidth="0.8"
                       />
                     );
                   })}
@@ -773,12 +784,16 @@ export function LuckyWheel({
                 type="button"
                 onClick={() => void handleSpin()}
                 disabled={!canSpin}
-                aria-label={`Quay vòng quay (${state.spin_cost} Điểm Ting mỗi lượt)`}
+                aria-label={
+                  state.spin_cost > 0
+                    ? `Quay vòng quay (${state.spin_cost} Điểm Ting mỗi lượt)`
+                    : "Quay vòng quay miễn phí"
+                }
                 className={cn(
-                  "absolute left-1/2 top-1/2 z-10 flex size-[66px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-[3px] border-amber-400 bg-white text-xs font-black tracking-wide text-slate-900 shadow-md transition-transform dark:bg-slate-950 dark:text-white",
+                  "absolute left-1/2 top-1/2 z-10 flex size-[64px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-[3px] border-emerald-500/85 bg-white text-xs font-extrabold tracking-wider text-emerald-700 shadow-[0_4px_14px_rgba(15,23,42,0.16)] transition-all dark:border-emerald-400/80 dark:bg-slate-950 dark:text-emerald-300",
                   canSpin
-                    ? "cursor-pointer active:scale-95"
-                    : "cursor-not-allowed opacity-60"
+                    ? "cursor-pointer hover:bg-emerald-50 active:scale-95 dark:hover:bg-slate-900"
+                    : "cursor-not-allowed opacity-65"
                 )}
               >
                 QUAY
@@ -787,50 +802,49 @@ export function LuckyWheel({
           </div>
         </div>
 
-        {/* Chi phí rõ ràng + nút Quay chính */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-center gap-1.5 text-xs font-medium text-muted-foreground">
-            <TingCoinIcon size={15} />
-            <span>
-              Chi phí:{" "}
-              <strong className="font-bold text-foreground tabular-nums">
-                {state.spin_cost > 0
-                  ? `${state.spin_cost} Điểm Ting / lượt`
-                  : "Miễn phí"}
-              </strong>
-            </span>
-          </div>
-
+        {/* Nút CTA chính rõ ràng ngay dưới đĩa quay */}
+        <div className="space-y-1.5 pt-0.5">
           <Button
             ref={spinButtonRef}
             type="button"
             size="lg"
             disabled={!canSpin}
             onClick={() => void handleSpin()}
-            className="h-11 w-full rounded-xl text-sm font-bold"
+            className={cn(
+              "h-11 w-full rounded-xl text-sm font-bold transition-all",
+              canSpin || spinning
+                ? "bg-emerald-600 text-white shadow-xs hover:bg-emerald-700"
+                : "border border-border/80 bg-muted text-muted-foreground shadow-none hover:bg-muted disabled:opacity-100"
+            )}
           >
             {spinning ? (
               <>
                 <Loader2 className="size-4 animate-spin" />
                 <span>Đang quay...</span>
               </>
-            ) : state.remaining_spins_today <= 0 ? (
-              <span>
-                Hết lượt hôm nay ({state.max_daily_spins}/{state.max_daily_spins})
-              </span>
+            ) : !hasDailySpinsLeft ? (
+              <span>Đã hết lượt hôm nay</span>
             ) : missingSpinPoints > 0 ? (
               <span className="tabular-nums">
-                Cần thêm {missingSpinPoints} Điểm Ting để quay
+                Cần thêm {missingSpinPoints} Điểm Ting
               </span>
             ) : (
               <span className="tabular-nums">
-                Quay ngay · {state.spin_cost} Điểm Ting
+                {state.spin_cost > 0
+                  ? `Quay ngay · ${state.spin_cost} Điểm Ting`
+                  : "Quay ngay · Miễn phí"}
               </span>
             )}
           </Button>
 
+          {hasDailySpinsLeft && missingSpinPoints > 0 && !spinning && (
+            <p className="text-center text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+              Ghi chi tiêu hằng ngày để tích điểm
+            </p>
+          )}
+
           <p className="text-center text-[11px] leading-relaxed text-muted-foreground">
-            {WHEEL_PAYOUT_SCHEDULE_TEXT}.
+            Cơ hội trúng Pro, Khiên giữ chuỗi &amp; Lì xì 20K · Làm mới mỗi tháng
           </p>
         </div>
       </div>
