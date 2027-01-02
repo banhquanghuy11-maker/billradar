@@ -279,25 +279,28 @@ export function CategoryBudgetsSection({
             </div>
           </div>
 
-          <Button
+          <button
             type="button"
-            size="xs"
-            variant="secondary"
             onClick={openAddDialog}
-            className="shrink-0"
+            className={cn(
+              "tactile-btn inline-flex h-9 shrink-0 items-center gap-1 px-3 text-xs font-black cursor-pointer",
+              budgetLimitReached
+                ? "border-[#D99B00] bg-[#FFC800] text-amber-950 hover:brightness-105"
+                : "border-[#047857] bg-[#10B981] text-white hover:bg-[#059669]"
+            )}
           >
             {budgetLimitReached ? (
               <>
-                <Crown className="size-3 text-amber-500" />
+                <Crown className="size-3.5" strokeWidth={2.4} />
                 <span>Thêm hạn mức</span>
               </>
             ) : (
               <>
-                <Plus className="size-3.5" />
+                <Plus className="size-3.5 stroke-[2.6]" />
                 <span>Đặt hạn mức</span>
               </>
             )}
-          </Button>
+          </button>
         </div>
 
         {loading ? (
@@ -333,40 +336,38 @@ export function CategoryBudgetsSection({
               const diff = Math.abs(limit - spent);
 
               const barClass = isDanger
-                ? "bg-rose-500"
+                ? "bg-[#FF4B4B]"
                 : isWarn
-                  ? "bg-amber-500"
-                  : "bg-emerald-500";
+                  ? "bg-[#FFC800]"
+                  : "bg-[#10B981]";
 
               const statusText = isOver
                 ? `Vượt ${hideNumbers ? "••••" : formatShortCompactVnd(diff)}`
                 : isDanger
                   ? "Gần chạm hạn mức"
-                  : isWarn
-                    ? `Còn ${hideNumbers ? "••••" : formatShortCompactVnd(diff)}`
-                    : `Còn ${hideNumbers ? "••••" : formatShortCompactVnd(diff)}`;
+                  : `Còn ${hideNumbers ? "••••" : formatShortCompactVnd(diff)}`;
 
               const statusColor = isDanger
-                ? "text-rose-600 dark:text-rose-400"
+                ? "text-[#FF4B4B]"
                 : isWarn
-                  ? "text-amber-600 dark:text-amber-400"
-                  : "text-emerald-600 dark:text-emerald-400";
+                  ? "text-amber-600 dark:text-[#FFC800]"
+                  : "text-[#10B981]";
 
               return (
                 <button
                   key={row.id}
                   type="button"
                   onClick={() => openEditDialog(row)}
-                  className="w-full rounded-2xl border border-slate-200/70 bg-slate-50/60 p-3 text-left transition-all hover:border-slate-300/80 hover:bg-slate-50 active:scale-[0.99] cursor-pointer dark:border-white/8 dark:bg-slate-800/40 dark:hover:bg-slate-800/70"
+                  className="tactile-chip w-full border-slate-200 bg-slate-50/70 p-3 text-left hover:border-emerald-400 cursor-pointer dark:border-[#2A3E48] dark:bg-[#162329] dark:hover:border-emerald-500/70"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <BudgetCategorySquircle category={row.category} />
                       <div className="min-w-0">
-                        <p className="truncate text-xs sm:text-sm font-semibold text-foreground">
+                        <p className="truncate text-xs sm:text-sm font-extrabold text-foreground">
                           {meta.label}
                         </p>
-                        <p className="text-[11px] font-medium text-muted-foreground tabular-nums">
+                        <p className="text-[11px] font-bold text-muted-foreground tabular-nums">
                           {hideNumbers
                             ? "•••• / ••••"
                             : `${formatVND(spent)} / ${formatVND(limit)}`}
@@ -377,26 +378,26 @@ export function CategoryBudgetsSection({
                     <div className="shrink-0 text-right">
                       <p
                         className={cn(
-                          "text-xs font-semibold whitespace-nowrap tabular-nums",
+                          "text-xs font-black whitespace-nowrap tabular-nums",
                           statusColor
                         )}
                       >
                         {statusText}
                       </p>
-                      <p className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-medium text-muted-foreground tabular-nums">
+                      <p className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-bold text-muted-foreground tabular-nums">
                         <span>{pct}%</span>
                         <Pencil className="size-2.5" />
                       </p>
                     </div>
                   </div>
 
-                  <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-700/70">
+                  <div className="mt-2.5 h-3 w-full overflow-hidden rounded-full bg-slate-200/80 p-0.5 dark:bg-[#243640]">
                     <div
                       className={cn(
                         "h-full rounded-full transition-all duration-300",
                         barClass
                       )}
-                      style={{ width: `${Math.min(100, Math.max(pct > 0 ? 3 : 0, pct))}%` }}
+                      style={{ width: `${Math.min(100, Math.max(pct > 0 ? 5 : 0, pct))}%` }}
                     />
                   </div>
                 </button>

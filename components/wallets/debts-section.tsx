@@ -503,25 +503,25 @@ export function DebtsSection({
           <button
             type="button"
             onClick={() => openCreateDialog("lent")}
-            className="flex flex-col justify-between gap-2.5 rounded-2xl border border-slate-200/70 bg-white p-3.5 text-left shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] transition-all hover:border-emerald-300/80 active:scale-[0.98] dark:border-white/8 dark:bg-[#131A26] dark:shadow-none cursor-pointer"
+            className="tactile-card flex flex-col justify-between gap-2.5 p-3.5 text-left transition-all duration-100 hover:border-emerald-400 active:translate-y-[2px] active:border-b-2 cursor-pointer dark:hover:border-emerald-500/70"
           >
             <div className="flex items-center justify-between gap-1">
-              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+              <span className="text-xs font-extrabold text-slate-600 dark:text-slate-300">
                 Cần thu
               </span>
-              <span className="flex size-7 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
-                <ArrowDownLeft className="size-4" strokeWidth={2} />
+              <span className="flex size-8 items-center justify-center rounded-xl border-2 border-emerald-200 bg-emerald-50 text-[#10B981] dark:border-emerald-500/30 dark:bg-emerald-500/15">
+                <ArrowDownLeft className="size-4" strokeWidth={2.3} />
               </span>
             </div>
             <div>
-              <p className="text-lg sm:text-xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums whitespace-nowrap">
+              <p className="text-lg sm:text-xl font-black text-[#10B981] tabular-nums whitespace-nowrap">
                 <AnimatedNumber
                   value={summary.lentOpenTotal}
                   formatter={formatVND}
                   masked={hideNumbers}
                 />
               </p>
-              <p className="mt-0.5 text-[11px] font-medium text-muted-foreground">
+              <p className="mt-0.5 text-[11px] font-bold text-muted-foreground">
                 {summary.lentOpenCount} khoản đang mở
               </p>
             </div>
@@ -530,25 +530,25 @@ export function DebtsSection({
           <button
             type="button"
             onClick={() => openCreateDialog("borrowed")}
-            className="flex flex-col justify-between gap-2.5 rounded-2xl border border-slate-200/70 bg-white p-3.5 text-left shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] transition-all hover:border-rose-300/80 active:scale-[0.98] dark:border-white/8 dark:bg-[#131A26] dark:shadow-none cursor-pointer"
+            className="tactile-card flex flex-col justify-between gap-2.5 p-3.5 text-left transition-all duration-100 hover:border-[#FF4B4B] active:translate-y-[2px] active:border-b-2 cursor-pointer"
           >
             <div className="flex items-center justify-between gap-1">
-              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+              <span className="text-xs font-extrabold text-slate-600 dark:text-slate-300">
                 Cần trả
               </span>
-              <span className="flex size-7 items-center justify-center rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400">
-                <ArrowUpRight className="size-4" strokeWidth={2} />
+              <span className="flex size-8 items-center justify-center rounded-xl border-2 border-rose-200 bg-rose-50 text-[#FF4B4B] dark:border-rose-500/30 dark:bg-rose-500/15">
+                <ArrowUpRight className="size-4" strokeWidth={2.3} />
               </span>
             </div>
             <div>
-              <p className="text-lg sm:text-xl font-bold text-rose-600 dark:text-rose-400 tabular-nums whitespace-nowrap">
+              <p className="text-lg sm:text-xl font-black text-[#FF4B4B] tabular-nums whitespace-nowrap">
                 <AnimatedNumber
                   value={summary.borrowedOpenTotal}
                   formatter={formatVND}
                   masked={hideNumbers}
                 />
               </p>
-              <p className="mt-0.5 text-[11px] font-medium text-muted-foreground">
+              <p className="mt-0.5 text-[11px] font-bold text-muted-foreground">
                 {summary.borrowedOpenCount} khoản đang mở
               </p>
             </div>
@@ -559,7 +559,7 @@ export function DebtsSection({
       <div
         role="tablist"
         aria-label="Lọc sổ Vay và Nợ"
-        className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80"
+        className="grid grid-cols-2 gap-1 rounded-2xl border-2 border-slate-200 bg-slate-100 p-1 dark:border-[#2A3E48] dark:bg-[#162329]"
       >
         {([
           ["lent", "Cần thu"],
@@ -572,10 +572,10 @@ export function DebtsSection({
             aria-selected={activeFilter === value}
             onClick={() => setActiveFilter(value)}
             className={cn(
-              "min-h-9 rounded-lg px-2 text-xs transition-all cursor-pointer",
+              "min-h-9 rounded-xl px-2 text-xs transition-all cursor-pointer",
               activeFilter === value
-                ? "bg-white font-semibold text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white"
-                : "font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                ? "tactile-chip border-slate-200 bg-white font-black text-slate-900 dark:border-[#344C59] dark:bg-[#243640] dark:text-white"
+                : "font-bold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
             )}
           >
             {label}
@@ -640,7 +640,7 @@ export function DebtsSection({
             return (
               <div
                 key={debt.id}
-                className="rounded-2xl border border-slate-200/70 bg-white p-4 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] dark:border-white/8 dark:bg-[#131A26] dark:shadow-none space-y-3"
+                className="tactile-card p-4 space-y-3"
               >
                 <div className="flex items-start justify-between gap-2.5">
                   <div className="flex items-center gap-3 min-w-0">

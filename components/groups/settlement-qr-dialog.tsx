@@ -128,14 +128,14 @@ export function SettlementQrDialog({
 
         <div className="flex-1 min-h-0 overflow-y-auto space-y-3.5 px-4 pb-4 md:px-5">
           {hasBank && qrUrl && !qrError ? (
-            /* Biên lai chuyển khoản ngân hàng sạch sắc nét */
-            <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white text-slate-900 shadow-[0_6px_24px_-8px_rgba(15,23,42,0.12)] dark:border-white/10">
+            /* Biên lai chuyển khoản ngân hàng Tactile bo tròn sắc nét */
+            <div className="overflow-hidden rounded-3xl border-2 border-slate-200 border-b-4 bg-white text-slate-900 dark:border-[#2A3E48]">
               {/* Phần đầu biên lai */}
-              <div className="border-b border-slate-100 bg-slate-50/80 px-4 py-3.5 text-center">
-                <p className="text-[11px] font-medium text-slate-500">
+              <div className="border-b-2 border-slate-100 bg-emerald-50/70 px-4 py-3.5 text-center">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700">
                   Số tiền cần chuyển
                 </p>
-                <p className="mt-0.5 text-2xl font-bold tracking-tight text-emerald-700 tabular-nums">
+                <p className="mt-0.5 text-2xl font-black tracking-tight text-emerald-700 tabular-nums">
                   {formatVND(amount)}
                 </p>
               </div>
@@ -181,19 +181,19 @@ export function SettlementQrDialog({
                 </div>
               </div>
 
-              {/* 2 nút thao tác 1 chạm: Chép STK & Tải QR */}
-              <div className="grid grid-cols-2 gap-2 border-t border-slate-100 bg-slate-50/70 p-3">
+              {/* 2 nút .tactile-btn thao tác 1 chạm: Chép STK & Tải QR */}
+              <div className="grid grid-cols-2 gap-2.5 border-t-2 border-slate-100 bg-slate-50/80 p-3">
                 <button
                   type="button"
                   onClick={() =>
                     void copyValue(recipient.bank_account_no!, "stk")
                   }
-                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 shadow-2xs transition-colors hover:bg-slate-50 active:scale-95 cursor-pointer"
+                  className="tactile-btn inline-flex h-10 items-center justify-center gap-1.5 border-slate-200 bg-white px-3 text-xs font-black text-slate-800 hover:bg-slate-50 cursor-pointer"
                 >
                   {copiedField === "stk" ? (
-                    <Check className="size-3.5 text-emerald-600" />
+                    <Check className="size-3.5 text-[#10B981]" strokeWidth={2.6} />
                   ) : (
-                    <Copy className="size-3.5 text-slate-500" />
+                    <Copy className="size-3.5 text-slate-500" strokeWidth={2.2} />
                   )}
                   <span>{copiedField === "stk" ? "Đã chép" : "Chép STK"}</span>
                 </button>
@@ -202,12 +202,12 @@ export function SettlementQrDialog({
                   type="button"
                   disabled={downloading}
                   onClick={() => void handleDownloadQr()}
-                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 shadow-2xs transition-colors hover:bg-slate-50 active:scale-95 disabled:opacity-60 cursor-pointer"
+                  className="tactile-btn inline-flex h-10 items-center justify-center gap-1.5 border-[#0284C7] bg-[#1CB0F6] px-3 text-xs font-black text-white hover:brightness-105 disabled:opacity-60 cursor-pointer"
                 >
                   {downloading ? (
-                    <Loader2 className="size-3.5 animate-spin text-emerald-600" />
+                    <Loader2 className="size-3.5 animate-spin" />
                   ) : (
-                    <Download className="size-3.5 text-slate-500" />
+                    <Download className="size-3.5" strokeWidth={2.4} />
                   )}
                   <span>Tải mã QR</span>
                 </button>

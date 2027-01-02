@@ -26,7 +26,7 @@ export function ThemeQuickToggle({ className }: { className?: string }) {
           : "Chuyển sang chế độ Tối"
       }
       className={cn(
-        "inline-flex size-8.5 shrink-0 items-center justify-center rounded-full border border-slate-200/80 bg-white text-slate-600 shadow-2xs transition-colors hover:bg-slate-100 hover:text-slate-900 active:scale-95 cursor-pointer dark:border-white/10 dark:bg-[#131A26] dark:text-amber-300 dark:hover:bg-slate-800",
+        "tactile-chip inline-flex size-9 shrink-0 items-center justify-center border-slate-200 bg-card text-slate-600 hover:bg-slate-50 hover:text-slate-900 cursor-pointer dark:border-[#2A3E48] dark:text-[#FFC800] dark:hover:bg-[#22333D]",
         className
       )}
     >
@@ -59,7 +59,7 @@ export function ThemeModeSelector() {
     <div
       role="radiogroup"
       aria-label="Chọn màu nền"
-      className="grid grid-cols-3 gap-1.5 rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80"
+      className="grid grid-cols-3 gap-1.5 rounded-2xl border-2 border-slate-200 bg-slate-100 p-1 dark:border-[#2A3E48] dark:bg-[#162329]"
     >
       {THEME_OPTIONS.map((opt) => {
         const active = mounted && mode === opt.value;
@@ -72,10 +72,10 @@ export function ThemeModeSelector() {
             aria-checked={active}
             onClick={() => setTheme(opt.value)}
             className={cn(
-              "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs sm:text-sm transition-all active:scale-[0.98] cursor-pointer",
+              "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs sm:text-sm transition-all duration-100 cursor-pointer",
               active
-                ? "bg-white font-semibold text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white"
-                : "font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                ? "tactile-chip border-[#047857] bg-[#10B981] font-extrabold text-white"
+                : "font-bold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
             )}
           >
             <Icon className="size-4 shrink-0" />

@@ -197,25 +197,25 @@ export function GroupSettlementsTab({
     return (
       <div className="space-y-3">
         <div className="grid grid-cols-2 gap-2.5">
-          <div className="rounded-2xl border border-slate-200/70 bg-white p-3.5 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.06)] dark:border-white/8 dark:bg-[#131A26] dark:shadow-none">
-            <p className="text-[11px] font-medium text-muted-foreground">
+          <div className="tactile-card p-3.5">
+            <p className="text-[11px] font-extrabold text-muted-foreground">
               Tổng đã góp quỹ
             </p>
-            <p className="mt-1 text-lg font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
+            <p className="mt-1 text-lg font-black text-[#10B981] tabular-nums">
               +{formatShortCompactVnd(totalDeposits)}
             </p>
           </div>
-          <div className="rounded-2xl border border-slate-200/70 bg-white p-3.5 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.06)] dark:border-white/8 dark:bg-[#131A26] dark:shadow-none">
-            <p className="text-[11px] font-medium text-muted-foreground">
+          <div className="tactile-card p-3.5">
+            <p className="text-[11px] font-extrabold text-muted-foreground">
               Tổng đã chi từ quỹ
             </p>
-            <p className="mt-1 text-lg font-bold text-rose-600 dark:text-rose-400 tabular-nums">
+            <p className="mt-1 text-lg font-black text-[#FF4B4B] tabular-nums">
               -{formatShortCompactVnd(totalSpends)}
             </p>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/70 bg-white p-4 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.06)] space-y-2.5 dark:border-white/8 dark:bg-[#131A26] dark:shadow-none">
+        <div className="tactile-card p-4 space-y-2.5">
           <p className="text-xs font-black text-foreground">
             Đóng góp theo thành viên
           </p>

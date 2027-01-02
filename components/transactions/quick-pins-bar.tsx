@@ -479,16 +479,16 @@ export function QuickPinsBar() {
   return (
     <div data-tour="quick-add" className="space-y-2">
       <div className="flex items-center justify-between gap-2 px-0.5">
-        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
-          <Pin className="size-3.5 text-emerald-600 dark:text-emerald-400" strokeWidth={2} />
+        <span className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <Pin className="size-3.5 text-[#10B981]" strokeWidth={2.4} />
           Ghi 1 chạm
         </span>
-        <span className="text-[11px] font-medium text-muted-foreground">
+        <span className="text-[11px] font-bold text-muted-foreground">
           Chạm để ghi ngay
         </span>
       </div>
 
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
         {displayPins.map((pin) => {
           const isBusy = busyKey === pin.id;
           return (
@@ -497,21 +497,19 @@ export function QuickPinsBar() {
               type="button"
               disabled={Boolean(busyKey)}
               onClick={() => void handleTapPin(pin)}
-              className={cn(
-                "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-2xl border border-slate-200/70 bg-white px-2.5 py-1.5 text-xs text-slate-900 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.06)] whitespace-nowrap transition-all hover:border-emerald-300 active:scale-95 disabled:opacity-60 cursor-pointer dark:border-white/8 dark:bg-[#131A26] dark:text-slate-100 dark:shadow-none dark:hover:border-emerald-500/40"
-              )}
+              className="tactile-chip inline-flex min-h-11 shrink-0 items-center gap-2 border-slate-200 bg-card px-3 py-1.5 text-xs text-foreground whitespace-nowrap hover:border-emerald-400 disabled:opacity-60 cursor-pointer dark:border-[#2A3E48] dark:hover:border-emerald-500/70"
             >
               {isBusy ? (
-                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-[#10B981] dark:bg-emerald-500/15">
                   <Loader2 className="size-3.5 animate-spin" />
                 </span>
               ) : (
                 <QuickPinIconBadge category={pin.category} title={pin.title} />
               )}
-              <span className="font-medium text-slate-700 dark:text-slate-200">
+              <span className="font-extrabold text-foreground">
                 {pin.title}
               </span>
-              <span className="font-semibold text-slate-900 tabular-nums dark:text-white">
+              <span className="rounded-lg bg-slate-100 px-1.5 py-0.5 font-black text-slate-900 tabular-nums dark:bg-[#243640] dark:text-white">
                 {formatShortCompactVnd(pin.amount)}
               </span>
             </button>
@@ -521,9 +519,9 @@ export function QuickPinsBar() {
         <button
           type="button"
           onClick={() => setManageOpen(true)}
-          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-2xl border border-slate-200/70 bg-slate-100/80 px-3 py-1.5 text-xs font-semibold text-slate-600 whitespace-nowrap transition-all hover:bg-emerald-50 hover:text-emerald-700 active:scale-95 cursor-pointer dark:border-white/8 dark:bg-slate-800/70 dark:text-slate-300 dark:hover:bg-emerald-500/15 dark:hover:text-emerald-300"
+          className="tactile-chip inline-flex min-h-11 shrink-0 items-center gap-1.5 border-emerald-400/70 bg-emerald-50 px-3 py-1.5 text-xs font-black text-emerald-700 whitespace-nowrap hover:bg-emerald-100/70 cursor-pointer dark:border-emerald-500/50 dark:bg-emerald-500/15 dark:text-emerald-300"
         >
-          <Plus className="size-3.5" />
+          <Plus className="size-3.5 stroke-[2.6]" />
           <span>Ghim</span>
         </button>
       </div>
@@ -534,10 +532,10 @@ export function QuickPinsBar() {
           role="status"
           aria-live="polite"
           className={cn(
-            "fixed inset-x-3 bottom-[calc(5.2rem+env(safe-area-inset-bottom,0px))] z-[82] mx-auto flex items-center justify-between gap-2.5 rounded-2xl border-2 px-3.5 py-2.5 text-white shadow-xl animate-in fade-in-0 slide-in-from-bottom-2 duration-150 md:bottom-6",
+            "fixed inset-x-3 bottom-[calc(5.2rem+env(safe-area-inset-bottom,0px))] z-[82] mx-auto flex items-center justify-between gap-2.5 rounded-2xl border-2 border-b-4 px-3.5 py-2.5 text-white shadow-xl animate-in fade-in-0 slide-in-from-bottom-2 duration-150 md:bottom-6",
             undoToast.kind === "undo"
-              ? "max-w-md border-emerald-400/90 bg-[#18202C] dark:border-emerald-500/80 dark:bg-[#141A26]"
-              : "w-fit max-w-xs border-emerald-400/80 bg-[#18202C] px-4 dark:bg-[#141A26]"
+              ? "max-w-md border-[#047857] bg-[#1C2B33]"
+              : "w-fit max-w-xs border-[#047857] bg-[#1C2B33] px-4"
           )}
         >
           {undoToast.kind === "undo" ? (
@@ -549,7 +547,7 @@ export function QuickPinsBar() {
                     "tabular-nums whitespace-nowrap",
                     undoToast.type === "income"
                       ? "text-emerald-300"
-                      : "text-rose-300"
+                      : "text-[#FF8585]"
                   )}
                 >
                   {undoToast.type === "income" ? "+" : "-"}
@@ -565,12 +563,12 @@ export function QuickPinsBar() {
                 type="button"
                 disabled={undoing}
                 onClick={() => void handleUndo()}
-                className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-xl border border-amber-300/90 bg-amber-300 px-2.5 py-1 text-xs font-black text-amber-950 shadow-xs transition-transform hover:bg-amber-200 active:scale-95 disabled:opacity-60 cursor-pointer"
+                className="tactile-chip inline-flex min-h-8 shrink-0 items-center gap-1 rounded-xl border-[#D99B00] bg-[#FFC800] px-2.5 py-1 text-xs font-black text-amber-950 hover:brightness-105 disabled:opacity-60 cursor-pointer"
               >
                 {undoing ? (
                   <Loader2 className="size-3.5 animate-spin" />
                 ) : (
-                  <RotateCcw className="size-3.5" />
+                  <RotateCcw className="size-3.5 stroke-[2.4]" />
                 )}
                 <span>Hoàn tác</span>
               </button>

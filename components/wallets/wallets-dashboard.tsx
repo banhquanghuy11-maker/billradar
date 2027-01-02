@@ -64,21 +64,21 @@ function shiftMonthKey(monthKey: string, deltaMonths: number): string {
 function WalletSquircleBadge({ type }: { type: WalletDTO["type"] }) {
   if (type === "cash") {
     return (
-      <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300">
-        <Banknote className="size-5" strokeWidth={1.9} />
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl border-2 border-emerald-200 bg-emerald-50 text-[#10B981] dark:border-emerald-500/30 dark:bg-emerald-500/15">
+        <Banknote className="size-5" strokeWidth={2.2} />
       </span>
     );
   }
   if (type === "bank") {
     return (
-      <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-300">
-        <Landmark className="size-5" strokeWidth={1.9} />
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl border-2 border-sky-200 bg-sky-50 text-[#1CB0F6] dark:border-sky-500/30 dark:bg-sky-500/15">
+        <Landmark className="size-5" strokeWidth={2.2} />
       </span>
     );
   }
   return (
-    <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
-      <Wallet className="size-5" strokeWidth={1.9} />
+    <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl border-2 border-violet-200 bg-violet-50 text-[#8B5CF6] dark:border-violet-500/30 dark:bg-violet-500/15">
+      <Wallet className="size-5" strokeWidth={2.2} />
     </span>
   );
 }
@@ -293,21 +293,25 @@ export function WalletsDashboard() {
         </Alert>
       )}
 
-      {/* 1. HERO WALLET SUMMARY — Thẻ ngân hàng gradient xanh lục bảo đồng bộ Trang chủ */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-950 via-emerald-800 to-teal-700 p-5 text-white shadow-[0_16px_36px_-12px_rgba(6,78,59,0.52)] ring-1 ring-inset ring-white/15">
+      {/* 1. HERO WALLET SUMMARY — Thẻ Tactile 3D xanh lục bảo đồng bộ Trang chủ */}
+      <section className="tactile-card relative overflow-hidden border-[#047857] bg-[#10B981] p-5 text-white dark:border-[#047857]">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-12 -top-12 size-44 rounded-full bg-teal-300/20 blur-3xl"
+          className="pointer-events-none absolute -right-10 -top-10 size-36 rounded-full bg-white/12"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-12 -left-10 size-32 rounded-full bg-emerald-900/15"
         />
         <div className="relative space-y-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-xs font-medium text-emerald-100/80">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-emerald-50/90">
                 Tổng số dư
               </p>
-              <p className="mt-1 text-3xl sm:text-4xl font-bold tracking-tight text-white tabular-nums">
+              <p className="mt-0.5 text-3xl sm:text-4xl font-black tracking-tight text-white tabular-nums">
                 {loading ? (
-                  <Skeleton className="h-9 w-40 rounded-xl bg-white/15" />
+                  <Skeleton className="h-9 w-40 rounded-xl bg-white/20" />
                 ) : hideAmounts ? (
                   "••••••••"
                 ) : (
@@ -319,12 +323,12 @@ export function WalletsDashboard() {
               type="button"
               onClick={toggleHideAmounts}
               aria-label={hideAmounts ? "Hiện số tiền" : "Ẩn số tiền"}
-              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/12 text-white ring-1 ring-inset ring-white/20 backdrop-blur-md transition-all hover:bg-white/20 active:scale-95 cursor-pointer"
+              className="tactile-chip flex size-9 shrink-0 items-center justify-center rounded-xl border-emerald-700/50 bg-white/20 text-white hover:bg-white/28 cursor-pointer"
             >
               {hideAmounts ? (
-                <EyeOff className="size-4 text-emerald-100" />
+                <EyeOff className="size-4" />
               ) : (
-                <Eye className="size-4 text-emerald-100" />
+                <Eye className="size-4" />
               )}
             </button>
           </div>
@@ -334,30 +338,30 @@ export function WalletsDashboard() {
               type="button"
               data-tour-id="pro-wallets-add"
               onClick={handleOpenCreateWallet}
-              className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-white px-3 text-xs font-semibold text-emerald-950 shadow-sm transition-all hover:bg-emerald-50 active:scale-[0.98] cursor-pointer"
+              className="tactile-btn inline-flex h-10 w-full items-center justify-center gap-1.5 border-emerald-700/40 bg-white px-3 text-xs font-black text-emerald-700 hover:bg-emerald-50 cursor-pointer"
             >
-              <Plus className="size-4 stroke-[2.2]" />
+              <Plus className="size-4 stroke-[2.6]" />
               <span>Thêm ví</span>
             </button>
             <button
               type="button"
               disabled={wallets.length < 2}
               onClick={() => setTransferOpen(true)}
-              className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-white/12 px-3 text-xs font-semibold text-white ring-1 ring-inset ring-white/20 backdrop-blur-md transition-all hover:bg-white/20 active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+              className="tactile-btn inline-flex h-10 w-full items-center justify-center gap-1.5 border-emerald-800/60 bg-emerald-600/70 px-3 text-xs font-black text-white hover:bg-emerald-600 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
             >
-              <ArrowLeftRight className="size-4 text-emerald-200" />
+              <ArrowLeftRight className="size-4" />
               <span>Chuyển ví</span>
             </button>
           </div>
         </div>
       </section>
 
-      {/* 2. THANH SUB-TAB SEGMENTED MƯỢT */}
+      {/* 2. THANH SUB-TAB TACTILE */}
       <div className="overflow-x-auto no-scrollbar">
         <div
           role="tablist"
           aria-label="Mục quản lý ví"
-          className="grid min-w-[320px] grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80"
+          className="grid min-w-[320px] grid-cols-4 gap-1 rounded-2xl border-2 border-slate-200 bg-slate-100 p-1 dark:border-[#2A3E48] dark:bg-[#162329]"
         >
           {SUB_TABS.map((t) => {
             const active = activeTab === t.id;
@@ -369,10 +373,10 @@ export function WalletsDashboard() {
                 aria-selected={active}
                 onClick={() => handleSelectTab(t.id)}
                 className={cn(
-                  "min-h-9 rounded-lg px-2 text-xs whitespace-nowrap transition-all cursor-pointer",
+                  "min-h-9 rounded-xl px-2 text-xs whitespace-nowrap transition-all cursor-pointer",
                   active
-                    ? "bg-white font-semibold text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white"
-                    : "font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                    ? "tactile-chip border-slate-200 bg-white font-black text-slate-900 dark:border-[#344C59] dark:bg-[#243640] dark:text-white"
+                    : "font-bold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
                 )}
               >
                 {t.label}
@@ -387,20 +391,20 @@ export function WalletsDashboard() {
         <div className="space-y-4">
           {loading ? (
             <div className="space-y-2.5">
-              <Skeleton className="h-18 w-full rounded-2xl" />
-              <Skeleton className="h-18 w-full rounded-2xl" />
-              <Skeleton className="h-18 w-full rounded-2xl" />
+              <Skeleton className="h-18 w-full rounded-3xl" />
+              <Skeleton className="h-18 w-full rounded-3xl" />
+              <Skeleton className="h-18 w-full rounded-3xl" />
             </div>
           ) : wallets.length === 0 ? (
-            <div className="rounded-2xl border border-slate-200/70 bg-white px-5 py-8 text-center shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] space-y-3.5 dark:border-white/8 dark:bg-[#131A26] dark:shadow-none">
-              <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
-                <Wallet className="size-6" strokeWidth={1.8} />
+            <div className="tactile-card px-5 py-8 text-center space-y-3.5">
+              <div className="mx-auto flex size-12 items-center justify-center rounded-2xl border-2 border-emerald-200 bg-emerald-50 text-[#10B981] dark:border-emerald-500/30 dark:bg-emerald-500/15">
+                <Wallet className="size-6" strokeWidth={2.1} />
               </div>
               <div className="space-y-1">
-                <p className="text-sm font-semibold text-foreground">
+                <p className="text-sm font-black text-foreground">
                   Chưa có ví nào
                 </p>
-                <p className="mx-auto max-w-xs text-xs leading-relaxed text-muted-foreground">
+                <p className="mx-auto max-w-xs text-xs font-semibold leading-relaxed text-muted-foreground">
                   Tạo ví Tiền mặt hoặc Ngân hàng để tách riêng từng nguồn tiền và xem tổng số dư rõ ràng.
                 </p>
               </div>
@@ -408,7 +412,6 @@ export function WalletsDashboard() {
                 type="button"
                 size="sm"
                 onClick={handleOpenCreateWallet}
-                className="rounded-xl font-semibold"
               >
                 <Plus className="size-4" />
                 <span>Tạo ví đầu tiên</span>
@@ -419,29 +422,26 @@ export function WalletsDashboard() {
               {wallets.map((w) => (
                 <div
                   key={w.id}
-                  className="flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-200/70 bg-white px-3.5 py-3 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] transition-all hover:border-emerald-300/80 dark:border-white/8 dark:bg-[#131A26] dark:shadow-none dark:hover:border-emerald-500/35"
+                  className="tactile-card flex w-full items-center justify-between gap-3 px-3.5 py-3 transition-all duration-100 hover:border-emerald-400 active:translate-y-[1px] dark:hover:border-emerald-500/70"
                 >
                   <button
                     type="button"
-                    onClick={() => {
-                      setEditingWallet(w);
-                      setWalletDialogOpen(true);
-                    }}
+                    onClick={() => setReconcileWalletId(w.id)}
                     className="flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer"
                   >
                     <WalletSquircleBadge type={w.type} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
-                        <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                        <p className="truncate text-sm font-extrabold text-foreground">
                           {w.name}
                         </p>
                         {w.is_default && (
-                          <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
-                            Mặc định
+                          <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-black text-[#047857] dark:bg-emerald-500/15 dark:text-emerald-300">
+                            Chính
                           </span>
                         )}
                       </div>
-                      <p className="mt-0.5 text-[15px] font-bold text-slate-900 tabular-nums whitespace-nowrap dark:text-white">
+                      <p className="mt-0.5 text-[15px] font-extrabold text-foreground tabular-nums whitespace-nowrap">
                         {hideAmounts ? "••••••" : formatVND(w.balance)}
                       </p>
                     </div>
@@ -449,12 +449,15 @@ export function WalletsDashboard() {
 
                   <button
                     type="button"
-                    onClick={() => setReconcileWalletId(w.id)}
-                    aria-label={`Cập nhật số dư ${w.name}`}
-                    className="inline-flex h-8.5 shrink-0 items-center gap-1.5 rounded-xl bg-slate-100 px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-emerald-50 hover:text-emerald-700 active:scale-95 cursor-pointer dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-emerald-500/15 dark:hover:text-emerald-300"
+                    onClick={() => {
+                      setEditingWallet(w);
+                      setWalletDialogOpen(true);
+                    }}
+                    aria-label={`Sửa thông tin ví ${w.name}`}
+                    title="Sửa ví"
+                    className="tactile-chip flex size-9 shrink-0 items-center justify-center rounded-xl border-slate-200 bg-slate-50 text-slate-500 hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-700 cursor-pointer dark:border-[#344C59] dark:bg-[#243640] dark:text-slate-300 dark:hover:border-emerald-500/70"
                   >
-                    <Pencil className="size-3.5" strokeWidth={2} />
-                    <span>Sửa số dư</span>
+                    <Pencil className="size-4" strokeWidth={2.2} />
                   </button>
                 </div>
               ))}

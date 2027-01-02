@@ -83,7 +83,7 @@ export function HomeInstallButton() {
         disabled={installing}
         aria-label="Tải app"
         title="Tải app"
-        className="flex size-9 items-center justify-center rounded-full border border-slate-200/80 bg-white text-slate-600 shadow-2xs transition-colors hover:bg-slate-50 active:scale-95 disabled:opacity-60 cursor-pointer dark:border-white/10 dark:bg-[#131A26] dark:text-slate-300 dark:hover:bg-slate-800"
+        className="tactile-chip flex size-9 items-center justify-center border-slate-200 bg-card text-foreground hover:bg-slate-50 disabled:opacity-60 cursor-pointer dark:border-[#2A3E48] dark:hover:bg-[#22333D]"
       >
         {installing ? (
           <Smartphone className="size-4 animate-pulse text-emerald-600 dark:text-emerald-400" />

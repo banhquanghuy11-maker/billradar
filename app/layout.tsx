@@ -1,14 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { Be_Vietnam_Pro, Geist_Mono } from "next/font/google";
+import { Geist_Mono, Nunito } from "next/font/google";
 import { getSiteMetadataUrl } from "@/lib/app-url";
 import { OfflineBanner } from "@/components/pwa/offline-banner";
 import { PwaRegister } from "@/components/pwa/pwa-register";
 import "./globals.css";
 
-const beVietnamPro = Be_Vietnam_Pro({
-  variable: "--font-be-vietnam-pro",
+const nunito = Nunito({
+  variable: "--font-nunito",
   subsets: ["latin", "vietnamese"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["500", "600", "700", "800", "900"],
   display: "swap",
 });
 
@@ -75,8 +75,8 @@ export const viewport: Viewport = {
   viewportFit: "cover",
   interactiveWidget: "resizes-content",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#F5F7FA" },
-    { media: "(prefers-color-scheme: dark)", color: "#0B0F17" },
+    { media: "(prefers-color-scheme: light)", color: "#F7F9FA" },
+    { media: "(prefers-color-scheme: dark)", color: "#131F24" },
   ],
 };
 
@@ -92,7 +92,7 @@ export default function RootLayout({
     <html
       lang="vi"
       suppressHydrationWarning
-      className={`${beVietnamPro.variable} ${geistMono.variable}`}
+      className={`${nunito.variable} ${geistMono.variable}`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />

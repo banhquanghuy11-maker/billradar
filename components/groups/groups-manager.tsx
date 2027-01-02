@@ -7,6 +7,7 @@ import {
   KeyRound,
   Plus,
   RotateCw,
+  Sparkles,
   Users,
 } from "lucide-react";
 import { cn } from "cn";
@@ -190,44 +191,48 @@ export function GroupsManager() {
       {loading ? (
         <BillCardListSkeleton count={3} />
       ) : groups.length === 0 ? (
-        <div className="mx-auto flex max-w-md flex-col items-center gap-4 rounded-3xl border border-slate-200/70 bg-white px-6 py-10 text-center shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] dark:border-white/8 dark:bg-[#131A26] dark:shadow-none">
-          <div className="flex size-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
-            <Users className="size-7" strokeWidth={1.8} />
+        <div className="tactile-card mx-auto flex max-w-md flex-col items-center gap-4 px-6 py-10 text-center">
+          {/* Cụm icon Lucide tròn nổi 3D dễ thương */}
+          <div className="relative flex items-center justify-center">
+            <div className="flex size-16 items-center justify-center rounded-full border-2 border-[#047857] border-b-4 bg-[#10B981] text-white shadow-sm">
+              <Users className="size-8" strokeWidth={2.2} />
+            </div>
+            <span className="absolute -right-1.5 -top-1 flex size-7 items-center justify-center rounded-full border-2 border-[#D99B00] border-b-[3px] bg-[#FFC800] text-amber-950">
+              <Sparkles className="size-3.5" strokeWidth={2.5} />
+            </span>
           </div>
+
           <div className="space-y-1.5 max-w-xs">
-            <h2 className="text-base font-bold tracking-tight text-foreground">
+            <h2 className="text-base font-black tracking-tight text-foreground">
               Chưa có nhóm chia tiền
             </h2>
-            <p className="text-xs leading-relaxed text-muted-foreground">
+            <p className="text-xs font-semibold leading-relaxed text-muted-foreground">
               Chia tiền ăn uống, đi chơi hay tiền phòng tự động biết ai trả ai, kèm mã VietQR chuyển khoản 1 chạm.
             </p>
           </div>
-          <div className="flex w-full max-w-xs flex-col gap-2 pt-1">
-            <Button
+          <div className="flex w-full max-w-xs flex-col gap-2.5 pt-1">
+            <button
               type="button"
-              size="default"
               data-tour-id="pro-groups-create"
               onClick={handleClickCreate}
-              className="w-full"
+              className="tactile-btn inline-flex h-11 w-full items-center justify-center gap-1.5 border-[#047857] bg-[#10B981] px-4 text-sm font-black text-white hover:bg-[#059669] cursor-pointer"
             >
-              <Plus className="size-4" />
+              <Plus className="size-4.5 stroke-[2.6]" />
               <span>Tạo nhóm chia tiền</span>
               {reachedFreeGroupLimit && <ProCrownBadge size="xs" />}
-            </Button>
-            <Button
+            </button>
+            <button
               type="button"
-              size="default"
-              variant="outline"
               onClick={() => setJoinOpen(true)}
-              className="w-full"
+              className="tactile-btn inline-flex h-11 w-full items-center justify-center gap-1.5 border-slate-200 bg-card px-4 text-sm font-extrabold text-foreground hover:bg-slate-50 cursor-pointer dark:border-[#2A3E48] dark:hover:bg-[#22333D]"
             >
-              <KeyRound className="size-4 text-slate-500 dark:text-slate-400" />
+              <KeyRound className="size-4 text-[#1CB0F6]" strokeWidth={2.2} />
               <span>Vào bằng mã mời</span>
-            </Button>
+            </button>
           </div>
         </div>
       ) : (
-        <div className="space-y-2.5">
+        <div className="space-y-3">
           {groups.map((g) => {
             const isFund = g.group_mode === "fund";
             const net = g.my_net_balance ?? 0;
@@ -241,69 +246,71 @@ export function GroupsManager() {
                 key={g.id}
                 type="button"
                 onClick={() => setSelectedGroupId(g.id)}
-                className="flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-200/70 bg-white p-4 text-left shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] transition-all hover:border-emerald-300/80 active:scale-[0.99] cursor-pointer dark:border-white/8 dark:bg-[#131A26] dark:shadow-none dark:hover:border-emerald-500/35"
+                className="tactile-card flex w-full items-center justify-between gap-3 p-4 text-left transition-all duration-100 hover:border-emerald-400 active:translate-y-[2px] active:border-b-2 cursor-pointer dark:hover:border-emerald-500/70"
               >
                 <div className="flex items-start gap-3 min-w-0 flex-1">
                   <div className="relative shrink-0">
                     <GroupIconBadge icon={g.icon} size="md" />
                     {(pending > 0 || isLowFund) && (
-                      <span className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-rose-500 text-[9px] font-bold text-white ring-2 ring-white dark:ring-[#131A26]">
+                      <span className="absolute -right-1 -top-1 flex size-4.5 items-center justify-center rounded-full bg-[#FF4B4B] text-[9px] font-black text-white ring-2 ring-card">
                         {pending > 0 ? pending : "!"}
                       </span>
                     )}
                   </div>
 
-                  <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="min-w-0 flex-1 space-y-2">
                     <div className="flex items-center gap-2">
-                      <p className="truncate text-sm sm:text-[15px] font-semibold text-slate-900 dark:text-slate-100">
+                      <p className="truncate text-sm sm:text-[15px] font-black text-foreground">
                         {g.name}
                       </p>
                       <span
                         className={cn(
-                          "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                          "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-black",
                           isFund
-                            ? "bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"
-                            : "bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300"
+                            ? "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300"
+                            : "bg-sky-100 text-sky-800 dark:bg-sky-500/20 dark:text-sky-300"
                         )}
                       >
                         {isFund ? "Quỹ chung" : "Chia tiền"}
                       </span>
                     </div>
 
-                    {/* Trạng thái số dư rõ ràng */}
-                    {isFund ? (
-                      <p
-                        className={cn(
-                          "text-xs sm:text-sm font-semibold tabular-nums",
-                          isLowFund
-                            ? "text-rose-600 dark:text-rose-400"
-                            : "text-emerald-600 dark:text-emerald-400"
-                        )}
-                      >
-                        Quỹ còn {formatVND(g.fund_balance)}
-                        {isLowFund && " · Sắp cạn"}
-                      </p>
-                    ) : (
-                      <p
-                        className={cn(
-                          "text-xs sm:text-sm font-semibold tabular-nums",
-                          net > 0
-                            ? "text-emerald-600 dark:text-emerald-400"
+                    {/* Huy hiệu rõ ai nhận / ai trả */}
+                    <div>
+                      {isFund ? (
+                        <span
+                          className={cn(
+                            "inline-flex items-center rounded-xl px-2.5 py-1 text-xs font-black tabular-nums",
+                            isLowFund
+                              ? "bg-rose-50 text-[#FF4B4B] dark:bg-rose-500/15"
+                              : "bg-emerald-50 text-[#047857] dark:bg-emerald-500/15 dark:text-emerald-300"
+                          )}
+                        >
+                          Quỹ còn {formatVND(g.fund_balance)}
+                          {isLowFund && " · Sắp cạn"}
+                        </span>
+                      ) : (
+                        <span
+                          className={cn(
+                            "inline-flex items-center rounded-xl px-2.5 py-1 text-xs font-black tabular-nums",
+                            net > 0
+                              ? "bg-emerald-50 text-[#047857] dark:bg-emerald-500/15 dark:text-emerald-300"
+                              : net < 0
+                                ? "bg-rose-50 text-[#FF4B4B] dark:bg-rose-500/15 dark:text-rose-300"
+                                : "bg-slate-100 text-slate-600 dark:bg-[#243640] dark:text-slate-300"
+                          )}
+                        >
+                          {net > 0
+                            ? `Bạn được nhận +${formatVND(net)}`
                             : net < 0
-                              ? "text-rose-600 dark:text-rose-400"
-                              : "text-muted-foreground font-medium"
-                        )}
-                      >
-                        {net > 0
-                          ? `Bạn được nhận +${formatVND(net)}`
-                          : net < 0
-                            ? `Bạn cần trả -${formatVND(Math.abs(net))}`
-                            : "Đã sòng phẳng"}
-                      </p>
-                    )}
+                              ? `Bạn cần trả -${formatVND(Math.abs(net))}`
+                              : "Đã sòng phẳng"}
+                        </span>
+                      )}
+                    </div>
 
                     {/* Avatar chữ cái xếp chồng gọn gàng + số thành viên */}
-                    <div className="flex items-center gap-2 pt-0.5">
+                    <div className="flex items-center gap-2">
                       {visibleMembers.length > 0 && (
                         <div className="flex -space-x-1.5">
                           {visibleMembers.map((m, idx) => (
@@ -311,7 +318,7 @@ export function GroupsManager() {
                               key={m.participant_id}
                               title={m.full_name}
                               className={cn(
-                                "inline-flex size-5.5 items-center justify-center rounded-full text-[9px] font-bold ring-2 ring-white dark:ring-[#131A26]",
+                                "inline-flex size-6 items-center justify-center rounded-full text-[9px] font-black ring-2 ring-card",
                                 AVATAR_TONES[idx % AVATAR_TONES.length]
                               )}
                             >
@@ -319,13 +326,13 @@ export function GroupsManager() {
                             </span>
                           ))}
                           {extraCount > 0 && (
-                            <span className="inline-flex size-5.5 items-center justify-center rounded-full bg-slate-100 text-[9px] font-bold text-slate-600 ring-2 ring-white dark:bg-slate-800 dark:text-slate-300 dark:ring-[#131A26]">
+                            <span className="inline-flex size-6 items-center justify-center rounded-full bg-slate-100 text-[9px] font-black text-slate-600 ring-2 ring-card dark:bg-[#243640] dark:text-slate-300">
                               +{extraCount}
                             </span>
                           )}
                         </div>
                       )}
-                      <span className="text-[11px] font-medium text-muted-foreground tabular-nums">
+                      <span className="text-[11px] font-bold text-muted-foreground tabular-nums">
                         {g.member_count} thành viên
                       </span>
                     </div>

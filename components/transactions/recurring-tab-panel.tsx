@@ -407,20 +407,20 @@ export function RecurringTabPanel({
 
         {/* 3. Mức tiền mỗi kỳ */}
         <div className="space-y-1.5">
-          <Label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+          <Label className="text-xs font-extrabold text-muted-foreground">
             Mức tiền mỗi kỳ
           </Label>
-          <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">
+          <div className="grid grid-cols-2 gap-1 rounded-2xl border-2 border-slate-200 bg-slate-100 p-1 dark:border-[#2A3E48] dark:bg-[#162329]">
             <button
               type="button"
               onClick={() =>
                 setForm((prev) => ({ ...prev, is_variable_amount: false }))
               }
               className={cn(
-                "min-h-9 rounded-lg px-3 text-xs whitespace-nowrap transition-all cursor-pointer",
+                "min-h-9 rounded-xl px-3 text-xs whitespace-nowrap transition-all cursor-pointer",
                 !form.is_variable_amount
-                  ? "bg-white font-semibold text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white"
-                  : "font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                  ? "tactile-chip border-slate-200 bg-white font-black text-slate-900 dark:border-[#344C59] dark:bg-[#243640] dark:text-white"
+                  : "font-bold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
               )}
             >
               Cố định
@@ -431,10 +431,10 @@ export function RecurringTabPanel({
                 setForm((prev) => ({ ...prev, is_variable_amount: true }))
               }
               className={cn(
-                "min-h-9 rounded-lg px-3 text-xs whitespace-nowrap transition-all cursor-pointer",
+                "min-h-9 rounded-xl px-3 text-xs whitespace-nowrap transition-all cursor-pointer",
                 form.is_variable_amount
-                  ? "bg-white font-semibold text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white"
-                  : "font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                  ? "tactile-chip border-[#D99B00] bg-[#FFC800] font-black text-amber-950"
+                  : "font-bold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
               )}
             >
               Thay đổi theo tháng
@@ -444,10 +444,10 @@ export function RecurringTabPanel({
 
         {/* 4. Chu kỳ lặp lại */}
         <div className="space-y-1.5">
-          <Label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+          <Label className="text-xs font-extrabold text-muted-foreground">
             Lặp lại
           </Label>
-          <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">
+          <div className="grid grid-cols-3 gap-1 rounded-2xl border-2 border-slate-200 bg-slate-100 p-1 dark:border-[#2A3E48] dark:bg-[#162329]">
             {CORE_CYCLES.map((cycle) => {
               const selected = form.billing_cycle === cycle.value;
               return (
@@ -461,10 +461,10 @@ export function RecurringTabPanel({
                     }))
                   }
                   className={cn(
-                    "min-h-9 rounded-lg px-2 text-xs whitespace-nowrap transition-all cursor-pointer",
+                    "min-h-9 rounded-xl px-2 text-xs whitespace-nowrap transition-all cursor-pointer",
                     selected
-                      ? "bg-white font-semibold text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white"
-                      : "font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                      ? "tactile-chip border-[#6D28D9] bg-[#8B5CF6] font-black text-white"
+                      : "font-bold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
                   )}
                 >
                   {cycle.label}
@@ -487,16 +487,16 @@ export function RecurringTabPanel({
         />
       </div>
 
-      {/* CTA đáy đồng bộ 3 tab */}
-      <div className="shrink-0 border-t border-slate-200/70 bg-popover/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-sm md:px-5 dark:border-white/8">
+      {/* CTA đáy Tactile 3D đồng bộ 3 tab */}
+      <div className="shrink-0 border-t-2 border-slate-200 bg-popover/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-sm md:px-5 dark:border-[#2A3E48]">
         <button
           type="submit"
           disabled={submitting || !canSubmit}
           className={cn(
-            "inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl px-4 text-sm font-semibold transition-all tabular-nums",
+            "inline-flex h-12 w-full items-center justify-center gap-2 px-4 text-sm font-black tabular-nums",
             canSubmit
-              ? "bg-emerald-600 text-white shadow-[0_8px_20px_-6px_rgba(5,150,105,0.5)] hover:bg-emerald-700 active:scale-[0.99] cursor-pointer disabled:opacity-70 dark:bg-emerald-600 dark:hover:bg-emerald-500"
-              : "bg-slate-100 text-slate-400 cursor-not-allowed dark:bg-slate-800 dark:text-slate-500"
+              ? "tactile-btn border-[#6D28D9] bg-[#8B5CF6] text-white hover:brightness-105 cursor-pointer disabled:opacity-70"
+              : "rounded-2xl border-2 border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed dark:border-[#2A3E48] dark:bg-[#22333D] dark:text-slate-500"
           )}
         >
           {submitting && <Loader2 className="size-4 animate-spin" />}

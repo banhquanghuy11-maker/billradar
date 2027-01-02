@@ -153,7 +153,7 @@ export function JoinCodeDialog({
         <div className="shrink-0 px-4 pt-1 pb-2 pr-12 md:px-6 md:pt-5">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-lg font-black">
-              <KeyRound className="size-5 text-pink-500" />
+              <KeyRound className="size-5 text-[#10B981]" />
               <span>Nhập mã gia nhập nhóm</span>
             </DialogTitle>
             <DialogDescription className="text-xs font-semibold">

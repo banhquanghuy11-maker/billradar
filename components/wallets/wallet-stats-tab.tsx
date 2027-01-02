@@ -170,23 +170,23 @@ export function WalletStatsTab({
     <div className="space-y-4">
       {/* Thanh chọn tháng + Xuất Excel + Tạo ảnh khoe */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex items-center gap-1 rounded-xl border border-slate-200/80 bg-white p-1 shadow-2xs dark:border-white/10 dark:bg-[#131A26]">
+        <div className="tactile-chip inline-flex items-center gap-1 border-slate-200 bg-card p-1 dark:border-[#2A3E48]">
           <button
             type="button"
             onClick={() => onChangeMonth(-1)}
             aria-label="Tháng trước"
-            className="flex size-8 items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-white/8 cursor-pointer"
+            className="flex size-8 items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-[#243640] cursor-pointer"
           >
             <ChevronLeft className="size-4" />
           </button>
-          <span className="min-w-[92px] text-center text-xs font-semibold tabular-nums">
+          <span className="min-w-[92px] text-center text-xs font-extrabold tabular-nums">
             {loadingMonth ? "..." : formatMonthTitle(monthKey)}
           </span>
           <button
             type="button"
             onClick={() => onChangeMonth(1)}
             aria-label="Tháng sau"
-            className="flex size-8 items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-white/8 cursor-pointer"
+            className="flex size-8 items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-[#243640] cursor-pointer"
           >
             <ChevronRight className="size-4" />
           </button>
@@ -243,29 +243,29 @@ export function WalletStatsTab({
 
       {/* Tóm tắt Thu / Chi tháng */}
       <div className="grid grid-cols-2 gap-2.5">
-        <div className="rounded-2xl border border-slate-200/70 bg-white p-3.5 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] dark:border-white/8 dark:bg-[#131A26] dark:shadow-none">
+        <div className="tactile-card p-3.5">
           <div className="flex items-center justify-between gap-1">
-            <p className="text-[11px] font-medium text-muted-foreground">
+            <p className="text-[11px] font-extrabold text-muted-foreground">
               Đã chi tháng này
             </p>
-            <span className="flex size-6 items-center justify-center rounded-lg bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400">
-              <ArrowUpRight className="size-3.5" />
+            <span className="flex size-7 items-center justify-center rounded-xl border-2 border-rose-200 bg-rose-50 text-[#FF4B4B] dark:border-rose-500/30 dark:bg-rose-500/15">
+              <ArrowUpRight className="size-3.5" strokeWidth={2.4} />
             </span>
           </div>
-          <p className="mt-1.5 text-lg font-bold text-rose-600 dark:text-rose-400 tabular-nums">
+          <p className="mt-1.5 text-lg font-black text-[#FF4B4B] tabular-nums">
             {hideNumbers ? "••••••" : formatVND(totalExpense)}
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200/70 bg-white p-3.5 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] dark:border-white/8 dark:bg-[#131A26] dark:shadow-none">
+        <div className="tactile-card p-3.5">
           <div className="flex items-center justify-between gap-1">
-            <p className="text-[11px] font-medium text-muted-foreground">
+            <p className="text-[11px] font-extrabold text-muted-foreground">
               Đã thu tháng này
             </p>
-            <span className="flex size-6 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
-              <ArrowDownLeft className="size-3.5" />
+            <span className="flex size-7 items-center justify-center rounded-xl border-2 border-emerald-200 bg-emerald-50 text-[#10B981] dark:border-emerald-500/30 dark:bg-emerald-500/15">
+              <ArrowDownLeft className="size-3.5" strokeWidth={2.4} />
             </span>
           </div>
-          <p className="mt-1.5 text-lg font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
+          <p className="mt-1.5 text-lg font-black text-[#10B981] tabular-nums">
             {hideNumbers ? "••••••" : formatVND(totalIncome)}
           </p>
         </div>

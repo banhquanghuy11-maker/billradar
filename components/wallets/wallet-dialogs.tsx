@@ -8,7 +8,6 @@ import { playCoinTing } from "@/src/lib/chibi-sound";
 import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import { PRO_LIMIT_REACHED_CODE } from "@/src/lib/pro-entitlements";
 import {
-  getWalletVisual,
   WALLET_COLOR_OPTIONS,
   type WalletColorKey,
   type WalletDTO,
@@ -29,15 +28,16 @@ import { Label } from "@/components/ui/label";
 import { MoneyInput } from "@/components/ui/money-input";
 import { Switch } from "@/components/ui/switch";
 
+import { WalletSourceIcon } from "@/components/transactions/smart-input-panel";
+
 const WALLET_TYPE_OPTIONS: Array<{
   value: WalletType;
   label: string;
-  emoji: string;
 }> = [
-  { value: "cash", label: "Tiền mặt", emoji: "💵" },
-  { value: "bank", label: "Ngân hàng", emoji: "🏦" },
-  { value: "ewallet", label: "Ví điện tử", emoji: "📱" },
-  { value: "other", label: "Khác", emoji: "🐷" },
+  { value: "cash", label: "Tiền mặt" },
+  { value: "bank", label: "Ngân hàng" },
+  { value: "ewallet", label: "Ví điện tử" },
+  { value: "other", label: "Khác" },
 ];
 
 const TRANSFER_PICKS = [100_000, 200_000, 500_000, 1_000_000];
@@ -255,20 +255,21 @@ export function WalletFormDialog({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-1.5">
+            <div className="grid grid-cols-2 gap-2">
               {WALLET_TYPE_OPTIONS.map((opt) => (
                 <button
                   key={opt.value}
                   type="button"
                   onClick={() => setType(opt.value)}
                   className={cn(
-                    "min-h-9 rounded-2xl border-2 px-2.5 text-xs font-extrabold cursor-pointer",
+                    "tactile-chip inline-flex min-h-10 items-center justify-center gap-2 px-3 text-xs font-extrabold cursor-pointer",
                     type === opt.value
-                      ? "border-emerald-500 bg-[#E8FBF3] text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200"
-                      : "border-border bg-card text-foreground"
+                      ? "border-[#047857] bg-emerald-50 text-emerald-900 dark:border-[#10B981] dark:bg-emerald-500/15 dark:text-emerald-200"
+                      : "border-slate-200 bg-card text-foreground dark:border-[#2A3E48]"
                   )}
                 >
-                  {opt.emoji} {opt.label}
+                  <WalletSourceIcon type={opt.value} className="size-4" />
+                  <span>{opt.label}</span>
                 </button>
               ))}
             </div>
@@ -445,50 +446,46 @@ export function WalletTransferDialog({
             )}
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Từ ví</Label>
-              <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
-                {wallets.map((w) => {
-                  const vis = getWalletVisual(w.color, w.type);
-                  return (
-                    <button
-                      key={w.id}
-                      type="button"
-                      onClick={() => setFromId(w.id)}
-                      className={cn(
-                        "min-h-9 shrink-0 rounded-full border px-3 text-xs whitespace-nowrap transition-colors cursor-pointer",
-                        fromId === w.id
-                          ? "border-emerald-600 bg-emerald-600 font-semibold text-white"
-                          : "border-slate-200/80 bg-white font-medium text-foreground dark:border-white/10 dark:bg-slate-800/60"
-                      )}
-                    >
-                      {vis.emoji} {w.name}
-                    </button>
-                  );
-                })}
+              <Label className="text-xs font-extrabold text-muted-foreground">Từ ví</Label>
+              <div className="flex gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                {wallets.map((w) => (
+                  <button
+                    key={w.id}
+                    type="button"
+                    onClick={() => setFromId(w.id)}
+                    className={cn(
+                      "tactile-chip inline-flex min-h-9 shrink-0 items-center gap-1.5 px-3 text-xs font-extrabold whitespace-nowrap cursor-pointer",
+                      fromId === w.id
+                        ? "border-[#047857] bg-[#10B981] text-white"
+                        : "border-slate-200 bg-card text-foreground dark:border-[#2A3E48]"
+                    )}
+                  >
+                    <WalletSourceIcon type={w.type} className="size-3.5" />
+                    <span>{w.name}</span>
+                  </button>
+                ))}
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Sang ví</Label>
-              <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
-                {wallets.map((w) => {
-                  const vis = getWalletVisual(w.color, w.type);
-                  return (
-                    <button
-                      key={w.id}
-                      type="button"
-                      onClick={() => setToId(w.id)}
-                      className={cn(
-                        "min-h-9 shrink-0 rounded-full border px-3 text-xs whitespace-nowrap transition-colors cursor-pointer",
-                        toId === w.id
-                          ? "border-emerald-600 bg-emerald-600 font-semibold text-white"
-                          : "border-slate-200/80 bg-white font-medium text-foreground dark:border-white/10 dark:bg-slate-800/60"
-                      )}
-                    >
-                      {vis.emoji} {w.name}
-                    </button>
-                  );
-                })}
+              <Label className="text-xs font-extrabold text-muted-foreground">Sang ví</Label>
+              <div className="flex gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                {wallets.map((w) => (
+                  <button
+                    key={w.id}
+                    type="button"
+                    onClick={() => setToId(w.id)}
+                    className={cn(
+                      "tactile-chip inline-flex min-h-9 shrink-0 items-center gap-1.5 px-3 text-xs font-extrabold whitespace-nowrap cursor-pointer",
+                      toId === w.id
+                        ? "border-[#047857] bg-[#10B981] text-white"
+                        : "border-slate-200 bg-card text-foreground dark:border-[#2A3E48]"
+                    )}
+                  >
+                    <WalletSourceIcon type={w.type} className="size-3.5" />
+                    <span>{w.name}</span>
+                  </button>
+                ))}
               </div>
             </div>
 

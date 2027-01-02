@@ -420,28 +420,28 @@ export function RewardShopDialog() {
             </div>
           </div>
 
-          {/* Thẻ số dư gradient xanh lục bảo đồng bộ TingVí 2.0 */}
-          <div className="relative overflow-hidden flex items-center justify-between gap-2 rounded-2xl bg-gradient-to-br from-emerald-950 via-emerald-800 to-teal-700 px-3.5 py-3 text-white shadow-[0_8px_20px_-8px_rgba(6,78,59,0.5)] ring-1 ring-inset ring-white/15">
+          {/* Thẻ số dư Tactile 3D xanh lục bảo */}
+          <div className="flex items-center justify-between gap-2 rounded-2xl border-2 border-[#047857] border-b-4 bg-[#10B981] px-3.5 py-2.5 text-white">
             <div className="flex min-w-0 items-center gap-2">
-              <TingCoinIcon size={20} />
-              <span className="truncate text-sm font-bold tracking-tight tabular-nums">
+              <TingCoinIcon size={22} />
+              <span className="truncate text-sm font-black tracking-tight tabular-nums">
                 {displayCoins.toLocaleString("vi-VN")}{" "}
-                <span className="font-medium text-emerald-100/85">Điểm Ting</span>
+                <span className="font-bold text-emerald-50">Điểm Ting</span>
               </span>
             </div>
-            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/12 px-2.5 py-1 text-[11px] font-medium text-white/95 ring-1 ring-inset ring-white/18 backdrop-blur-sm tabular-nums">
-              <Shield className="size-3.5 text-teal-200" strokeWidth={2} />
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border-2 border-white/25 bg-emerald-600/60 px-2.5 py-1 text-[11px] font-extrabold text-white tabular-nums">
+              <Shield className="size-3.5 text-[#1CB0F6]" strokeWidth={2.4} />
               <span>
                 Khiên:{" "}
-                <strong className="font-semibold text-white">{displayFreezes}</strong>
+                <strong className="font-black text-white">{displayFreezes}</strong>
               </span>
             </span>
           </div>
 
-          {/* 2 tab segmented sạch chuẩn TingVí 2.0 */}
+          {/* 2 tab segmented Tactile */}
           <div
             role="tablist"
-            className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80"
+            className="grid grid-cols-2 gap-1 rounded-2xl border-2 border-slate-200 bg-slate-100 p-1 dark:border-[#2A3E48] dark:bg-[#162329]"
           >
             <button
               type="button"
@@ -453,13 +453,13 @@ export function RewardShopDialog() {
                 setFeedback(null);
               }}
               className={cn(
-                "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg text-xs transition-all cursor-pointer",
+                "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl text-xs transition-all cursor-pointer",
                 tab === "wheel"
-                  ? "bg-white font-semibold text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white"
-                  : "font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                  ? "tactile-chip border-slate-200 bg-white font-black text-slate-900 dark:border-[#344C59] dark:bg-[#243640] dark:text-white"
+                  : "font-bold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
               )}
             >
-              <Disc3 className="size-3.5" strokeWidth={2} />
+              <Disc3 className="size-3.5" strokeWidth={2.2} />
               <span>Vòng quay</span>
             </button>
             <button
@@ -472,13 +472,13 @@ export function RewardShopDialog() {
                 setFeedback(null);
               }}
               className={cn(
-                "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg text-xs transition-all cursor-pointer",
+                "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl text-xs transition-all cursor-pointer",
                 tab === "pro"
-                  ? "bg-white font-semibold text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white"
-                  : "font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                  ? "tactile-chip border-slate-200 bg-white font-black text-slate-900 dark:border-[#344C59] dark:bg-[#243640] dark:text-white"
+                  : "font-bold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
               )}
             >
-              <Gift className="size-3.5" strokeWidth={2} />
+              <Gift className="size-3.5" strokeWidth={2.2} />
               <span>Đổi quà</span>
             </button>
           </div>
@@ -586,10 +586,10 @@ export function RewardShopDialog() {
                     <div
                       key={item.code}
                       className={cn(
-                        "rounded-2xl border p-3.5 transition-colors",
+                        "rounded-2xl border-2 border-b-4 p-3.5 transition-colors",
                         blockedCash
-                          ? "border-slate-200/60 bg-slate-50/70 dark:border-white/6 dark:bg-slate-800/30"
-                          : "border-slate-200/70 bg-white shadow-[0_2px_10px_-4px_rgba(15,23,42,0.06)] dark:border-white/8 dark:bg-[#131A26] dark:shadow-none"
+                          ? "border-slate-200 bg-slate-50/70 dark:border-[#2A3E48] dark:bg-[#162329]"
+                          : "border-slate-200 bg-card dark:border-[#2A3E48]"
                       )}
                     >
                       <div className="flex items-start justify-between gap-3">
@@ -623,31 +623,30 @@ export function RewardShopDialog() {
                               Tạm mở theo quỹ tháng
                             </span>
                           ) : enough ? (
-                            <Button
+                            <button
                               type="button"
-                              size="sm"
                               disabled={Boolean(redeemingCode)}
                               onClick={() => void handleRedeem(item)}
                               aria-label={`Đổi ${item.title} bằng ${item.points} Điểm Ting`}
-                              className="h-8 rounded-xl bg-emerald-600 px-3 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 tabular-nums"
+                              className="tactile-btn inline-flex h-9 items-center justify-center rounded-xl border-[#047857] bg-[#10B981] px-3 text-xs font-black text-white hover:bg-[#059669] disabled:opacity-60 cursor-pointer tabular-nums"
                             >
                               {busy ? (
                                 <Loader2 className="size-3.5 animate-spin" />
                               ) : (
                                 <span>Đổi · {formatPointsLabel(item.points)}</span>
                               )}
-                            </Button>
+                            </button>
                           ) : (
                             <>
                               <button
                                 type="button"
                                 disabled
                                 aria-label={`Cần thêm ${missing} Điểm Ting để đổi ${item.title}`}
-                                className="inline-flex h-8 items-center rounded-xl border border-border/80 bg-muted/75 px-3 text-xs font-bold text-muted-foreground cursor-not-allowed tabular-nums"
+                                className="inline-flex h-9 items-center rounded-xl border-2 border-slate-200 bg-slate-100 px-3 text-xs font-black text-slate-400 cursor-not-allowed tabular-nums dark:border-[#2A3E48] dark:bg-[#22333D] dark:text-slate-500"
                               >
                                 {formatPointsLabel(item.points)}
                               </button>
-                              <span className="text-[10.5px] font-medium text-muted-foreground tabular-nums">
+                              <span className="text-[10.5px] font-bold text-muted-foreground tabular-nums">
                                 Thiếu {formatPointsLabel(missing)}
                               </span>
                             </>

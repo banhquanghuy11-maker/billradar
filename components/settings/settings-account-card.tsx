@@ -80,7 +80,7 @@ export function SettingsAccountCard({
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-base font-black">
-            <span className="flex size-8 items-center justify-center rounded-2xl bg-[#FFE4EC] text-rose-500 dark:bg-rose-950/60 dark:text-rose-300">
+            <span className="flex size-8 items-center justify-center rounded-xl border-2 border-sky-200 bg-sky-50 text-[#1CB0F6] dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-300">
               <CalendarSync className="size-4" />
             </span>
             <span>Lịch &amp; Sao lưu</span>
@@ -118,10 +118,12 @@ export function SettingsAccountCard({
       </Card>
 
       {/* Hỗ trợ & Góp ý */}
-      <Card className="border-rose-200/80 bg-gradient-to-r from-[#FFE4EC]/60 via-card to-[#E8FBF3]/60 dark:border-rose-900/50 dark:from-[#351F30]/50 dark:via-card dark:to-[#13352B]/40">
+      <Card>
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-base font-black">
-            <MessageSquareHeart className="size-4.5 text-rose-500" />
+            <span className="flex size-8 items-center justify-center rounded-xl border-2 border-emerald-200 bg-emerald-50 text-[#10B981] dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
+              <MessageSquareHeart className="size-4" />
+            </span>
             <span>Hỗ trợ &amp; Góp ý</span>
           </CardTitle>
         </CardHeader>
@@ -184,10 +186,12 @@ export function SettingsAccountCard({
 
       {/* Lối vào Trang Quản trị — CHỈ hiển thị cho Admin */}
       {isAdmin && (
-        <Card className="border-rose-200 bg-gradient-to-r from-[#FFE4EC]/50 via-card to-[#E8FBF3]/40 dark:border-rose-900/60 dark:from-[#351F30]/50 dark:via-card">
+        <Card>
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-base font-black">
-              <ShieldCheck className="size-4.5 text-rose-500" />
+              <span className="flex size-8 items-center justify-center rounded-xl border-2 border-violet-200 bg-violet-50 text-[#8B5CF6] dark:border-violet-500/30 dark:bg-violet-500/15 dark:text-violet-300">
+                <ShieldCheck className="size-4" />
+              </span>
               <span>Quản trị hệ thống</span>
             </CardTitle>
           </CardHeader>

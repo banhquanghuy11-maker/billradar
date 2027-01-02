@@ -70,7 +70,7 @@ export function WalletSourcePicker({
 
   return (
     <div className="space-y-1.5">
-      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+      <p className="text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
         Nguồn tiền
       </p>
       <div
@@ -82,34 +82,39 @@ export function WalletSourcePicker({
       >
         {wallets.map((w) => {
           const active = walletId === w.id;
+          const iconTone =
+            w.type === "cash"
+              ? "bg-emerald-50 text-[#10B981] dark:bg-emerald-500/15"
+              : w.type === "bank"
+                ? "bg-sky-50 text-[#1CB0F6] dark:bg-sky-500/15"
+                : "bg-violet-50 text-[#8B5CF6] dark:bg-violet-500/15";
+
           return (
             <button
               key={w.id}
               type="button"
               onClick={() => onSelectWallet(w.id)}
               className={cn(
-                "relative flex min-h-11 items-center gap-2 rounded-2xl border px-2.5 py-2 text-left transition-all active:scale-[0.98] cursor-pointer",
-                !useThreeColGrid && "shrink-0 min-w-[112px]",
+                "tactile-chip relative flex min-h-11 items-center gap-2 px-2.5 py-2 text-left cursor-pointer",
+                !useThreeColGrid && "shrink-0 min-w-[114px]",
                 active
-                  ? "border-emerald-600 bg-emerald-50/80 text-emerald-950 ring-1 ring-emerald-600/20 dark:border-emerald-500 dark:bg-emerald-500/12 dark:text-emerald-100"
-                  : "border-slate-200/80 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50/70 dark:border-white/8 dark:bg-slate-800/50 dark:text-slate-300 dark:hover:bg-slate-800"
+                  ? "border-[#047857] bg-emerald-50 text-emerald-950 dark:border-[#10B981] dark:bg-emerald-500/15 dark:text-emerald-100"
+                  : "border-slate-200 bg-card text-foreground hover:bg-slate-50 dark:border-[#2A3E48] dark:hover:bg-[#22333D]"
               )}
             >
               <span
                 className={cn(
                   "flex size-7 shrink-0 items-center justify-center rounded-xl",
-                  active
-                    ? "bg-emerald-600/12 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300"
-                    : "bg-slate-100 text-slate-500 dark:bg-slate-700/70 dark:text-slate-300"
+                  iconTone
                 )}
               >
                 <WalletSourceIcon type={w.type} className="size-3.5" />
               </span>
-              <span className="min-w-0 flex-1 truncate text-xs font-semibold">
+              <span className="min-w-0 flex-1 truncate text-xs font-extrabold">
                 {w.name}
               </span>
               {active && (
-                <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white dark:bg-emerald-500">
+                <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-[#10B981] text-white">
                   <Check className="size-2.5 stroke-[3]" />
                 </span>
               )}
@@ -310,40 +315,40 @@ export function SmartInputPanel({
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <div className="flex-1 overflow-y-auto overscroll-y-contain space-y-3.5 px-4 pb-4 md:px-5">
-        {/* Ô nhập filled gọn đẹp tích hợp Micro ở góc phải */}
-        <div className="space-y-2">
+        {/* Ô nhập bo tròn dày border-2 + Micro Tactile tích hợp góc phải */}
+        <div className="space-y-2.5">
           <div
             className={cn(
-              "relative flex items-center rounded-2xl border bg-slate-100/80 transition-all dark:bg-slate-800/70",
+              "relative flex items-center rounded-2xl border-2 bg-white transition-colors dark:bg-[#162329]",
               voice.listening
-                ? "border-rose-500 bg-white ring-2 ring-rose-500/20 dark:bg-slate-800"
-                : "border-transparent focus-within:border-emerald-600 focus-within:bg-white focus-within:ring-2 focus-within:ring-emerald-500/15 dark:focus-within:border-emerald-500 dark:focus-within:bg-slate-800"
+                ? "border-[#FF4B4B] ring-2 ring-[#FF4B4B]/25"
+                : "border-slate-200 focus-within:border-[#10B981] focus-within:ring-2 focus-within:ring-emerald-500/20 dark:border-[#2A3E48] dark:focus-within:border-[#10B981]"
             )}
           >
-            <Sparkles className="pointer-events-none absolute left-3.5 size-4 text-emerald-600 dark:text-emerald-400" />
+            <Sparkles className="pointer-events-none absolute left-3.5 size-4 text-[#10B981]" />
             <input
               autoFocus
               autoComplete="off"
               value={rawText}
               onChange={(e) => handleRawChange(e.target.value)}
               placeholder="VD: cơm 35k, cà phê 25k, lương 5tr"
-              className="h-12 w-full bg-transparent pl-10 pr-12 text-sm font-medium text-slate-900 placeholder:text-slate-400 outline-none dark:text-slate-50 dark:placeholder:text-slate-400"
+              className="h-12 w-full bg-transparent pl-10 pr-12 text-sm font-bold text-foreground placeholder:font-semibold placeholder:text-slate-400 outline-none"
             />
             <button
               type="button"
               onClick={handleMicClick}
               aria-label={voice.listening ? "Dừng ghi âm" : "Nói nhiều khoản"}
               className={cn(
-                "absolute right-1.5 inline-flex size-9 shrink-0 items-center justify-center rounded-xl transition-all active:scale-95 cursor-pointer",
+                "tactile-chip absolute right-1.5 inline-flex size-9 shrink-0 items-center justify-center rounded-xl cursor-pointer",
                 voice.listening
-                  ? "bg-rose-500 text-white animate-pulse shadow-sm shadow-rose-500/35"
-                  : "bg-white text-slate-500 shadow-2xs hover:text-slate-900 dark:bg-slate-700/90 dark:text-slate-300 dark:hover:text-white"
+                  ? "border-[#DC2626] bg-[#FF4B4B] text-white animate-pulse"
+                  : "border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200/80 dark:border-[#344C59] dark:bg-[#243640] dark:text-slate-200"
               )}
             >
               {voice.listening ? (
                 <Square className="size-3.5 fill-current" />
               ) : (
-                <Mic className="size-4" strokeWidth={2} />
+                <Mic className="size-4" strokeWidth={2.2} />
               )}
             </button>
           </div>
@@ -352,16 +357,16 @@ export function SmartInputPanel({
             <div
               role="status"
               aria-live="polite"
-              className="flex items-center gap-2 rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 dark:bg-rose-500/15 dark:text-rose-200"
+              className="flex items-center gap-2 rounded-2xl border-2 border-[#FF4B4B]/40 bg-rose-50 px-3 py-2 text-xs font-extrabold text-rose-700 dark:bg-rose-500/15 dark:text-rose-200"
             >
               <span
                 aria-hidden="true"
                 className="flex h-3.5 items-end gap-0.5 shrink-0"
               >
-                <span className="w-0.5 h-2 rounded-full bg-rose-500 animate-pulse" />
-                <span className="w-0.5 h-3.5 rounded-full bg-rose-500 animate-pulse [animation-delay:120ms]" />
-                <span className="w-0.5 h-2.5 rounded-full bg-rose-500 animate-pulse [animation-delay:240ms]" />
-                <span className="w-0.5 h-3 rounded-full bg-rose-500 animate-pulse [animation-delay:360ms]" />
+                <span className="w-0.5 h-2 rounded-full bg-[#FF4B4B] animate-pulse" />
+                <span className="w-0.5 h-3.5 rounded-full bg-[#FF4B4B] animate-pulse [animation-delay:120ms]" />
+                <span className="w-0.5 h-2.5 rounded-full bg-[#FF4B4B] animate-pulse [animation-delay:240ms]" />
+                <span className="w-0.5 h-3 rounded-full bg-[#FF4B4B] animate-pulse [animation-delay:360ms]" />
               </span>
               <span className="truncate">
                 Đang nghe... (VD: cơm 35k, cà phê 25k)
@@ -370,35 +375,35 @@ export function SmartInputPanel({
           )}
 
           {voiceFallbackHint && (
-            <p className="px-1 text-xs font-medium text-amber-700 dark:text-amber-300">
+            <p className="px-1 text-xs font-bold text-amber-700 dark:text-amber-300">
               {VOICE_UNSUPPORTED_MESSAGE}
             </p>
           )}
 
           {voice.error && !voice.listening && (
-            <p className="px-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+            <p className="px-1 text-xs font-bold text-[#FF4B4B]">
               {voice.error}
             </p>
           )}
 
           {voiceNoAmountHint && !voice.listening && !voice.error && (
-            <p className="px-1 text-xs font-medium text-amber-700 dark:text-amber-300">
+            <p className="px-1 text-xs font-bold text-amber-700 dark:text-amber-300">
               Chưa thấy số tiền trong câu vừa nói — bạn thêm số tiền (VD: 35k) hoặc bấm Mic nói lại nhé.
             </p>
           )}
 
-          {/* Hàng chip thử nhanh siêu gọn ngay sát dưới ô nhập (ẩn ngay khi đã tách khoản) */}
+          {/* Hàng chip thử nhanh bấm điền ngay */}
           {items.length === 0 && (
             <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                VD thử nhanh:
+              <span className="text-[11px] font-extrabold text-muted-foreground">
+                Thử nhanh:
               </span>
               {QUICK_TRY_SAMPLES.map((sample) => (
                 <button
                   key={sample}
                   type="button"
                   onClick={() => handleRawChange(sample)}
-                  className="inline-flex h-7 items-center rounded-full bg-slate-100 px-2.5 text-[11px] font-medium text-slate-700 transition-colors hover:bg-emerald-50 hover:text-emerald-700 active:scale-95 cursor-pointer dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-emerald-500/15 dark:hover:text-emerald-300"
+                  className="tactile-chip inline-flex h-7.5 items-center rounded-xl border-slate-200 bg-card px-2.5 text-[11px] font-extrabold text-foreground hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-700 cursor-pointer dark:border-[#2A3E48] dark:hover:border-emerald-500/70 dark:hover:bg-emerald-500/15 dark:hover:text-emerald-300"
                 >
                   {sample}
                 </button>
@@ -407,7 +412,7 @@ export function SmartInputPanel({
           )}
         </div>
 
-        {/* 3 thẻ chọn nguồn tiền đều nhau */}
+        {/* 3 thẻ nguồn tiền Tactile đều nhau */}
         <WalletSourcePicker
           wallets={wallets}
           walletId={walletId}
@@ -417,7 +422,7 @@ export function SmartInputPanel({
         {/* Danh sách preview các khoản đã tách sắc nét */}
         {items.length > 0 && (
           <div className="space-y-2">
-            <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+            <p className="text-[11px] font-black text-muted-foreground">
               Đã tách {items.length} khoản — chạm để chỉnh nhanh trước khi lưu
             </p>
             {items.map((item) => {
@@ -427,7 +432,7 @@ export function SmartInputPanel({
               return (
                 <div
                   key={item.id}
-                  className="rounded-2xl border border-slate-200/80 bg-white p-3 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.06)] space-y-2.5 dark:border-white/8 dark:bg-slate-800/50 dark:shadow-none"
+                  className="tactile-card rounded-2xl p-3 space-y-2.5"
                 >
                   <div className="flex items-center gap-2">
                     <button
@@ -440,10 +445,10 @@ export function SmartInputPanel({
                         updateItem(item.id, { type: nextType, category: nextCat });
                       }}
                       className={cn(
-                        "h-8 shrink-0 rounded-xl px-2.5 text-[11px] font-semibold transition-colors cursor-pointer",
+                        "tactile-chip h-8 shrink-0 rounded-xl px-2.5 text-[11px] font-black text-white cursor-pointer",
                         item.type === "income"
-                          ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
-                          : "bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300"
+                          ? "border-[#047857] bg-[#10B981]"
+                          : "border-[#DC2626] bg-[#FF4B4B]"
                       )}
                     >
                       {item.type === "income" ? "Thu" : "Chi"}
@@ -454,7 +459,7 @@ export function SmartInputPanel({
                       onChange={(e) =>
                         updateItem(item.id, { title: e.target.value })
                       }
-                      className="h-8 flex-1 rounded-xl px-2.5 text-xs font-semibold"
+                      className="h-8 flex-1 rounded-xl px-2.5 text-xs font-extrabold"
                     />
 
                     <MoneyInput
@@ -464,14 +469,14 @@ export function SmartInputPanel({
                           amount: Math.max(0, Math.round(Number(v) || 0)),
                         })
                       }
-                      className="h-8 w-24 rounded-xl px-2.5 text-right text-xs font-bold tabular-nums"
+                      className="h-8 w-24 rounded-xl px-2.5 text-right text-xs font-black tabular-nums"
                     />
 
                     <button
                       type="button"
                       onClick={() => removeItem(item.id)}
                       aria-label="Bỏ khoản này"
-                      className="flex size-7 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/15 cursor-pointer"
+                      className="flex size-7 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-[#FF4B4B] dark:hover:bg-rose-500/15 cursor-pointer"
                     >
                       <X className="size-3.5" />
                     </button>
@@ -484,10 +489,10 @@ export function SmartInputPanel({
                         type="button"
                         onClick={() => updateItem(item.id, { category: c.id })}
                         className={cn(
-                          "inline-flex h-7 shrink-0 items-center rounded-full px-2.5 text-[11px] font-medium transition-colors cursor-pointer",
+                          "inline-flex h-7 shrink-0 items-center rounded-xl border-2 px-2.5 text-[11px] font-extrabold transition-colors cursor-pointer",
                           item.category === c.id
-                            ? "bg-emerald-600 text-white font-semibold"
-                            : "bg-slate-100 text-slate-600 hover:bg-slate-200/70 dark:bg-slate-700/60 dark:text-slate-300"
+                            ? "border-[#047857] bg-[#10B981] text-white"
+                            : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-[#2A3E48] dark:bg-[#22333D] dark:text-slate-300"
                         )}
                       >
                         <span>{c.label}</span>
@@ -502,17 +507,17 @@ export function SmartInputPanel({
         )}
       </div>
 
-      {/* Nút CTA cao h-12 cố định dưới đáy */}
-      <div className="sticky bottom-0 z-10 border-t border-slate-200/70 bg-popover/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-sm md:px-5 dark:border-white/8">
+      {/* Nút CTA Tactile 3D xanh lá cố định dưới đáy */}
+      <div className="sticky bottom-0 z-10 border-t-2 border-slate-200 bg-popover/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-sm md:px-5 dark:border-[#2A3E48]">
         <button
           type="button"
           disabled={saving || validItems.length === 0}
           onClick={() => void handleSaveBatch()}
           className={cn(
-            "inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl px-4 text-sm font-semibold transition-all tabular-nums",
+            "inline-flex h-12 w-full items-center justify-center gap-2 px-4 text-sm font-black tabular-nums",
             validItems.length > 0
-              ? "bg-emerald-600 text-white shadow-[0_8px_20px_-6px_rgba(5,150,105,0.5)] hover:bg-emerald-700 active:scale-[0.99] cursor-pointer disabled:opacity-70 dark:bg-emerald-600 dark:hover:bg-emerald-500"
-              : "bg-slate-100 text-slate-400 cursor-not-allowed dark:bg-slate-800 dark:text-slate-500"
+              ? "tactile-btn border-[#047857] bg-[#10B981] text-white hover:bg-[#059669] cursor-pointer disabled:opacity-70"
+              : "rounded-2xl border-2 border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed dark:border-[#2A3E48] dark:bg-[#22333D] dark:text-slate-500"
           )}
         >
           {saving && <Loader2 className="size-4 animate-spin" />}

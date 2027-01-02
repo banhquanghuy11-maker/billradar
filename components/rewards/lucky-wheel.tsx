@@ -73,7 +73,7 @@ function getSliceTheme(slice: WheelSliceItem): {
 } {
   if (slice.prize_type === "miss") {
     return {
-      fill: slice.code === "miss_2" ? "#E2E8F0" : "#F1F5F9",
+      fill: slice.code === "miss_2" ? "#F1F5F9" : "#FFFDF7",
       textColor: "#334155",
       iconColor: "#64748B",
       isCash: false,
@@ -82,29 +82,29 @@ function getSliceTheme(slice: WheelSliceItem): {
   if (slice.prize_type === "cash_bank" || slice.prize_type === "phone_card") {
     return {
       fill: "url(#tingvi-rebuild-gold)",
-      textColor: "#FFFFFF",
-      iconColor: "#FEF3C7",
+      textColor: "#78350F",
+      iconColor: "#92400E",
       isCash: true,
     };
   }
   if (slice.prize_type === "pro_days") {
     return {
-      fill: slice.code === "pro_30d" ? "#1E293B" : "#3730A3",
-      textColor: "#F8FAFC",
-      iconColor: slice.code === "pro_30d" ? "#E2E8F0" : "#E0E7FF",
+      fill: slice.code === "pro_30d" ? "#7C3AED" : "#8B5CF6",
+      textColor: "#FFFFFF",
+      iconColor: "#EDE9FE",
       isCash: false,
     };
   }
   if (slice.prize_type === "shield") {
     return {
-      fill: "#0D9488",
+      fill: "#1CB0F6",
       textColor: "#FFFFFF",
-      iconColor: "#CCFBF1",
+      iconColor: "#E0F2FE",
       isCash: false,
     };
   }
   return {
-    fill: slice.code === "points_30" ? "#047857" : "#10B981",
+    fill: slice.code === "points_30" ? "#059669" : "#10B981",
     textColor: "#FFFFFF",
     iconColor: "#ECFDF5",
     isCash: false,
@@ -368,25 +368,25 @@ export function LuckyWheel({
       {/* Đĩa Vòng quay SVG 8 ô sắc nét */}
       <div className="space-y-3">
         <div className="relative mx-auto flex w-full flex-col items-center pt-0.5">
-          {/* Kim chỉ cố định ở đỉnh 12 giờ */}
+          {/* Kim chỉ đỏ/cam nổi bật ở đỉnh 12 giờ */}
           <div
             aria-hidden="true"
-            className="relative z-20 -mb-3 drop-shadow-[0_2px_4px_rgba(0,0,0,0.22)]"
+            className="relative z-20 -mb-3.5 drop-shadow-[0_3px_6px_rgba(220,38,38,0.35)]"
           >
-            <svg width="26" height="28" viewBox="0 0 30 32" fill="none">
+            <svg width="30" height="32" viewBox="0 0 30 32" fill="none">
               <path
                 d="M15 30L3.5 9.5C1.5 5.8 4.2 1.5 8.4 1.5H21.6C25.8 1.5 28.5 5.8 26.5 9.5L15 30Z"
-                fill="#D97706"
+                fill="#FF4B4B"
                 stroke="#FFFFFF"
                 strokeWidth="3"
                 strokeLinejoin="round"
               />
-              <circle cx="15" cy="10" r="3" fill="#FEF3C7" />
+              <circle cx="15" cy="10" r="3.4" fill="#FFC800" />
             </svg>
           </div>
 
-          {/* Vành ngoài nổi bóng mềm tạo chiều sâu */}
-          <div className="relative rounded-full border-[3px] border-emerald-600/25 bg-gradient-to-b from-white to-slate-100 p-2 shadow-[0_14px_34px_-10px_rgba(15,23,42,0.22)] ring-1 ring-slate-200/70 dark:border-emerald-400/25 dark:from-slate-800 dark:to-slate-950 dark:ring-white/10">
+          {/* Vành ngoài nổi dày kiểu vòng quay trò chơi Tactile 3D */}
+          <div className="relative rounded-full border-4 border-[#047857] border-b-[6px] bg-gradient-to-b from-white to-slate-200 p-2 shadow-[0_14px_30px_-10px_rgba(15,23,42,0.28)] dark:border-[#10B981]/60 dark:from-[#243640] dark:to-[#131F24]">
             <div className="relative">
               <div
                 style={{
@@ -411,9 +411,9 @@ export function LuckyWheel({
                       x2="100%"
                       y2="100%"
                     >
-                      <stop offset="0%" stopColor="#F59E0B" />
-                      <stop offset="52%" stopColor="#D97706" />
-                      <stop offset="100%" stopColor="#B45309" />
+                      <stop offset="0%" stopColor="#FFE066" />
+                      <stop offset="52%" stopColor="#FFC800" />
+                      <stop offset="100%" stopColor="#F59E0B" />
                     </linearGradient>
                   </defs>
 
@@ -502,7 +502,7 @@ export function LuckyWheel({
                 </svg>
               </div>
 
-              {/* Trục giữa QUAY */}
+              {/* Trục giữa QUAY nổi 3D */}
               <button
                 type="button"
                 onClick={() => void handleSpin()}
@@ -513,9 +513,9 @@ export function LuckyWheel({
                     : "Quay ngay miễn phí"
                 }
                 className={cn(
-                  "absolute left-1/2 top-1/2 z-10 flex size-[64px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-[3px] border-emerald-500/85 bg-white text-xs font-extrabold tracking-wider text-emerald-700 shadow-[0_4px_14px_rgba(15,23,42,0.16)] transition-all dark:border-emerald-400/80 dark:bg-slate-950 dark:text-emerald-300",
+                  "absolute left-1/2 top-1/2 z-10 flex size-[66px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-[3px] border-[#047857] border-b-[5px] bg-white text-xs font-black tracking-wider text-[#047857] shadow-md transition-all dark:border-[#10B981] dark:bg-[#1C2B33] dark:text-emerald-300",
                   canSpin
-                    ? "cursor-pointer hover:bg-emerald-50 active:scale-95 dark:hover:bg-slate-900"
+                    ? "cursor-pointer hover:bg-emerald-50 active:translate-y-[calc(-50%+2px)] active:border-b-[3px] dark:hover:bg-[#243640]"
                     : "cursor-not-allowed opacity-65"
                 )}
               >
@@ -525,17 +525,17 @@ export function LuckyWheel({
           </div>
         </div>
 
-        {/* Nút CTA chính nổi bật dễ bấm ngay dưới đĩa quay */}
+        {/* Nút CTA chính Tactile 3D vàng nắng cực đã tay */}
         <div className="space-y-1.5">
           <button
             type="button"
             disabled={!canSpin}
             onClick={() => void handleSpin()}
             className={cn(
-              "inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl px-4 text-sm font-semibold transition-all tabular-nums",
+              "inline-flex h-12 w-full items-center justify-center gap-2 px-4 text-sm font-black tabular-nums",
               canSpin || spinning
-                ? "bg-emerald-600 text-white shadow-[0_8px_20px_-6px_rgba(5,150,105,0.55)] hover:bg-emerald-700 active:scale-[0.99] cursor-pointer disabled:opacity-80 dark:bg-emerald-600 dark:hover:bg-emerald-500"
-                : "bg-slate-100 text-slate-400 cursor-not-allowed dark:bg-slate-800 dark:text-slate-500"
+                ? "tactile-btn border-[#D99B00] bg-[#FFC800] text-amber-950 hover:brightness-105 cursor-pointer disabled:opacity-80"
+                : "rounded-2xl border-2 border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed dark:border-[#2A3E48] dark:bg-[#22333D] dark:text-slate-500"
             )}
           >
             {spinning ? (
@@ -732,47 +732,59 @@ export function LuckyWheel({
         <DialogContent className="rounded-3xl p-5 sm:max-w-xs">
           {resultModal && (
             <div className="space-y-4 text-center">
-              <div className="mx-auto flex size-14 items-center justify-center rounded-2xl border border-border/80 bg-muted/40">
+              <div
+                className={cn(
+                  "mx-auto flex size-16 items-center justify-center rounded-2xl border-2 border-b-4",
+                  resultModal.is_miss
+                    ? "border-slate-200 bg-slate-100 dark:border-[#2A3E48] dark:bg-[#243640]"
+                    : resultModal.requires_payout
+                      ? "border-[#D99B00] bg-[#FFC800]"
+                      : resultModal.prize_type === "pro_days"
+                        ? "border-[#6D28D9] bg-[#8B5CF6]"
+                        : resultModal.prize_type === "shield"
+                          ? "border-[#0284C7] bg-[#1CB0F6]"
+                          : "border-[#047857] bg-[#10B981]"
+                )}
+              >
                 {resultModal.is_miss ? (
                   <Sparkles
-                    className="size-6 text-slate-500 dark:text-slate-300"
-                    strokeWidth={1.9}
+                    className="size-7 text-slate-500 dark:text-slate-300"
+                    strokeWidth={2.2}
                   />
                 ) : resultModal.requires_payout ? (
                   <Banknote
-                    className="size-6 text-amber-600 dark:text-amber-400"
-                    strokeWidth={1.9}
+                    className="size-7 text-amber-950"
+                    strokeWidth={2.2}
                   />
                 ) : resultModal.prize_type === "pro_days" ? (
                   <Crown
-                    className="size-6 text-indigo-600 dark:text-indigo-300"
-                    strokeWidth={1.9}
+                    className="size-7 text-white"
+                    strokeWidth={2.2}
                   />
                 ) : resultModal.prize_type === "shield" ? (
                   <Shield
-                    className="size-6 text-teal-600 dark:text-teal-300"
-                    strokeWidth={1.9}
+                    className="size-7 text-white"
+                    strokeWidth={2.2}
                   />
                 ) : (
-                  <TingCoinIcon size={32} />
+                  <TingCoinIcon size={34} />
                 )}
               </div>
 
               <DialogHeader className="space-y-1 text-center">
-                <DialogTitle className="text-base font-extrabold text-foreground">
+                <DialogTitle className="text-lg font-black text-foreground">
                   {resultModal.is_miss
                     ? resultModal.prize_label
-                    : `Trúng ${resultModal.prize_label}`}
+                    : `Chúc mừng! ${resultModal.prize_label}`}
                 </DialogTitle>
-                <DialogDescription className="text-xs leading-relaxed text-muted-foreground">
+                <DialogDescription className="text-xs font-semibold leading-relaxed text-muted-foreground">
                   {resultModal.message}
                 </DialogDescription>
               </DialogHeader>
 
               {resultModal.requires_payout && resultModal.spin_id ? (
-                <Button
+                <button
                   type="button"
-                  size="lg"
                   onClick={() => {
                     const target: PayoutClaimTarget = {
                       source: "spin",
@@ -783,20 +795,19 @@ export function LuckyWheel({
                     setResultModal(null);
                     onOpenPayoutClaim(target);
                   }}
-                  className="h-11 w-full rounded-xl bg-emerald-600 font-bold text-white hover:bg-emerald-700"
+                  className="tactile-btn inline-flex h-12 w-full items-center justify-center gap-2 border-[#D99B00] bg-[#FFC800] px-4 text-sm font-black text-amber-950 hover:brightness-105 cursor-pointer"
                 >
-                  <Landmark className="size-4" strokeWidth={1.9} />
+                  <Landmark className="size-4" strokeWidth={2.3} />
                   <span>Nhập tài khoản nhận VietQR</span>
-                </Button>
+                </button>
               ) : (
-                <Button
+                <button
                   type="button"
-                  size="lg"
                   onClick={() => setResultModal(null)}
-                  className="h-11 w-full rounded-xl bg-emerald-600 font-bold text-white hover:bg-emerald-700"
+                  className="tactile-btn inline-flex h-12 w-full items-center justify-center border-[#047857] bg-[#10B981] px-4 text-sm font-black text-white hover:bg-[#059669] cursor-pointer"
                 >
-                  {resultModal.is_miss ? "Đóng" : "Tuyệt vời"}
-                </Button>
+                  {resultModal.is_miss ? "Thử lại lần sau" : "Tuyệt vời!"}
+                </button>
               )}
             </div>
           )}

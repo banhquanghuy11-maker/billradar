@@ -609,13 +609,13 @@ export function RadarDashboard() {
       {/* Khối 2: Hàng Ghim nhanh 1 chạm theo đối tượng */}
       <QuickPinsBar />
 
-      {/* Khối 3: Danh sách giao dịch (Hôm nay | Tất cả | Định kỳ) + tìm kiếm */}
+      {/* Khối 3: Giao dịch gần đây (Hôm nay | Tất cả | Định kỳ) + tìm kiếm Tactile */}
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div
             role="tablist"
             aria-label="Chế độ xem danh sách"
-            className="inline-flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80"
+            className="inline-flex items-center gap-1 rounded-2xl border-2 border-slate-200 bg-slate-100 p-1 dark:border-[#2A3E48] dark:bg-[#162329]"
           >
             <button
               type="button"
@@ -623,10 +623,10 @@ export function RadarDashboard() {
               aria-selected={mainTab === "today"}
               onClick={() => setMainTab("today")}
               className={cn(
-                "min-h-8 rounded-lg px-3 text-xs whitespace-nowrap transition-all cursor-pointer",
+                "min-h-8 rounded-xl px-3 text-xs whitespace-nowrap transition-all cursor-pointer",
                 mainTab === "today"
-                  ? "bg-white font-semibold text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white"
-                  : "font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                  ? "tactile-chip border-slate-200 bg-white font-black text-slate-900 dark:border-[#344C59] dark:bg-[#243640] dark:text-white"
+                  : "font-bold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
               )}
             >
               Hôm nay
@@ -637,10 +637,10 @@ export function RadarDashboard() {
               aria-selected={mainTab === "all"}
               onClick={() => setMainTab("all")}
               className={cn(
-                "min-h-8 rounded-lg px-3 text-xs whitespace-nowrap transition-all cursor-pointer",
+                "min-h-8 rounded-xl px-3 text-xs whitespace-nowrap transition-all cursor-pointer",
                 mainTab === "all"
-                  ? "bg-white font-semibold text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white"
-                  : "font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                  ? "tactile-chip border-slate-200 bg-white font-black text-slate-900 dark:border-[#344C59] dark:bg-[#243640] dark:text-white"
+                  : "font-bold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
               )}
             >
               Tất cả
@@ -651,15 +651,22 @@ export function RadarDashboard() {
               aria-selected={mainTab === "bills"}
               onClick={() => setMainTab("bills")}
               className={cn(
-                "inline-flex min-h-8 items-center gap-1.5 rounded-lg px-3 text-xs whitespace-nowrap transition-all cursor-pointer",
+                "inline-flex min-h-8 items-center gap-1.5 rounded-xl px-3 text-xs whitespace-nowrap transition-all cursor-pointer",
                 mainTab === "bills"
-                  ? "bg-white font-semibold text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white"
-                  : "font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                  ? "tactile-chip border-[#6D28D9] bg-[#8B5CF6] font-black text-white"
+                  : "font-bold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
               )}
             >
               <span>Định kỳ</span>
               {items.length > 0 && (
-                <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 tabular-nums dark:bg-emerald-400/15 dark:text-emerald-300">
+                <span
+                  className={cn(
+                    "rounded-full px-1.5 py-0.5 text-[10px] font-black tabular-nums",
+                    mainTab === "bills"
+                      ? "bg-white/25 text-white"
+                      : "bg-violet-100 text-violet-700 dark:bg-violet-500/20 dark:text-violet-300"
+                  )}
+                >
                   {items.length}
                 </span>
               )}
@@ -671,10 +678,10 @@ export function RadarDashboard() {
             onClick={() => setSearchOpen((prev) => !prev)}
             aria-label="Tìm kiếm"
             className={cn(
-              "flex size-9 shrink-0 items-center justify-center rounded-xl border transition-all active:scale-95 cursor-pointer",
+              "tactile-chip flex size-9 shrink-0 items-center justify-center cursor-pointer",
               searchOpen
-                ? "border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
-                : "border-slate-200/80 bg-white text-slate-500 shadow-2xs hover:text-slate-900 dark:border-white/10 dark:bg-[#131A26] dark:text-slate-400 dark:hover:text-slate-100"
+                ? "border-[#047857] bg-[#10B981] text-white"
+                : "border-slate-200 bg-card text-slate-500 hover:text-slate-900 dark:border-[#2A3E48] dark:text-slate-400 dark:hover:text-slate-100"
             )}
           >
             <Search className="size-4" />

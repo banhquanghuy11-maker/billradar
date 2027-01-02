@@ -168,19 +168,20 @@ export function ProfileView() {
 
   return (
     <div className="max-w-2xl space-y-4">
-      {/* 1. THẺ HỒ SƠ GỌN SANG */}
-      <section className="rounded-2xl border border-slate-200/70 bg-white p-4 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] dark:border-white/8 dark:bg-[#131A26] dark:shadow-none">
+      {/* 1. THẺ HỒ SƠ TACTILE 3D */}
+      <section className="tactile-card p-4">
         <div className="flex items-center gap-3.5">
           <UserAvatar
             name={displayName}
             avatarUrl={profile.avatar_url}
             fallbackUrl={google_avatar_url}
             size="lg"
+            className="border-2 border-[#10B981] ring-4 ring-emerald-100 dark:ring-emerald-500/20"
           />
 
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
-              <h1 className="truncate text-[17px] font-bold tracking-tight text-foreground">
+              <h1 className="truncate text-[17px] font-black tracking-tight text-foreground">
                 {displayName}
               </h1>
 
@@ -188,9 +189,9 @@ export function ProfileView() {
                 <Link
                   href="/pro"
                   aria-label="Gói TingVí Pro"
-                  className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-400/45 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-amber-700 transition-colors hover:bg-amber-100/80 dark:border-amber-400/30 dark:bg-amber-500/15 dark:text-amber-300"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full border-2 border-[#6D28D9] bg-[#8B5CF6] px-2 py-0.5 text-[10px] font-black tracking-wide text-white transition-all hover:brightness-105"
                 >
-                  <Crown className="size-2.5" strokeWidth={2.2} />
+                  <Crown className="size-2.5 text-[#FFC800]" strokeWidth={2.4} />
                   <span>PRO</span>
                 </Link>
               )}
@@ -199,28 +200,28 @@ export function ProfileView() {
                 type="button"
                 onClick={() => setEditMode("profile")}
                 aria-label="Sửa tên hiển thị"
-                className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 active:scale-95 dark:hover:bg-white/10 dark:hover:text-slate-200 cursor-pointer"
+                className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 active:scale-95 dark:hover:bg-[#243640] dark:hover:text-slate-200 cursor-pointer"
               >
-                <Pencil className="size-3.5" strokeWidth={1.9} />
+                <Pencil className="size-3.5" strokeWidth={2.1} />
               </button>
             </div>
 
             {!effectiveIsPro && (
               <Link
                 href="/pro"
-                className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-emerald-600 hover:underline dark:text-emerald-400"
+                className="mt-0.5 inline-flex items-center gap-1 text-xs font-extrabold text-[#8B5CF6] hover:underline dark:text-violet-300"
               >
                 <span>Nâng cấp Pro từ {getLowestProPriceShortLabel()}</span>
-                <ChevronRight className="size-3" strokeWidth={2} />
+                <ChevronRight className="size-3" strokeWidth={2.4} />
               </Link>
             )}
           </div>
         </div>
 
         {/* Dòng mục tiêu mảnh bên dưới + nút chữ Đổi */}
-        <div className="mt-3.5 flex items-center justify-between gap-3 border-t border-slate-100 pt-3 dark:border-white/8">
-          <p className="min-w-0 truncate text-xs text-muted-foreground">
-            <span className="font-semibold text-foreground/90">
+        <div className="mt-3.5 flex items-center justify-between gap-3 border-t-2 border-slate-100 pt-3 dark:border-[#243640]">
+          <p className="min-w-0 truncate text-xs font-bold text-muted-foreground">
+            <span className="font-extrabold text-foreground">
               {personaCfg.shortLabel}
             </span>
             <span className="mx-1.5 text-slate-300 dark:text-slate-600">·</span>
@@ -229,49 +230,57 @@ export function ProfileView() {
           <button
             type="button"
             onClick={() => setEditMode("persona")}
-            className="shrink-0 text-xs font-semibold text-emerald-600 transition-colors hover:text-emerald-700 active:opacity-75 dark:text-emerald-400 dark:hover:text-emerald-300 cursor-pointer"
+            className="shrink-0 text-xs font-black text-[#10B981] transition-colors hover:text-[#059669] active:opacity-75 cursor-pointer"
           >
             Đổi
           </button>
         </div>
       </section>
 
-      {/* 2. THẺ THÀNH VIÊN ĐIỂM TING CAO CẤP (GRADIENT ĐỒNG BỘ THẺ SỐ DƯ) */}
+      {/* 2. THẺ THÀNH VIÊN ĐIỂM TING TACTILE 3D */}
       <section
         data-tour-id="pro-profile-streak"
-        className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-950 via-emerald-800 to-teal-700 p-5 text-white shadow-[0_14px_32px_-12px_rgba(6,78,59,0.5)] ring-1 ring-inset ring-white/15"
+        className="tactile-card relative overflow-hidden border-[#047857] bg-[#10B981] p-5 text-white dark:border-[#047857]"
       >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-10 -top-10 size-40 rounded-full bg-teal-300/20 blur-3xl"
+          className="pointer-events-none absolute -right-10 -top-10 size-36 rounded-full bg-white/12"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute right-14 -top-6 size-16 rounded-full bg-white/10"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-12 -left-10 size-32 rounded-full bg-emerald-900/15"
         />
         <div className="relative space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-1">
-              <p className="text-xs font-medium text-emerald-100/80">
-                Thẻ thành viên TingVí
+              <p className="text-xs font-extrabold uppercase tracking-wider text-emerald-50/90">
+                Điểm Ting của bạn
               </p>
               <div className="flex items-center gap-2">
-                <TingCoinIcon size={24} />
+                <TingCoinIcon size={28} />
                 <div className="flex items-baseline gap-1.5">
-                  <span className="text-2xl sm:text-3xl font-bold tracking-tight text-white tabular-nums">
+                  <span className="text-3xl font-black tracking-tight text-white tabular-nums">
                     {tingCoins.toLocaleString("vi-VN")}
                   </span>
-                  <span className="text-xs font-medium text-emerald-100/85">
+                  <span className="text-xs font-extrabold text-emerald-50/90">
                     Điểm Ting
                   </span>
                 </div>
               </div>
             </div>
 
-            <div className="inline-flex items-center gap-2.5 rounded-full bg-white/12 px-3 py-1.5 text-xs font-medium text-white/95 ring-1 ring-inset ring-white/15 backdrop-blur-sm tabular-nums">
+            <div className="inline-flex items-center gap-2.5 rounded-2xl border-2 border-white/25 bg-emerald-600/60 px-3 py-1.5 text-xs font-extrabold text-white tabular-nums">
               <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                <Flame className="size-3.5 text-amber-300" strokeWidth={2} />
-                <span>{gamification.currentStreak} ngày</span>
+                <Flame className="size-3.5 text-[#FFC800]" strokeWidth={2.4} />
+                <span>Chuỗi {gamification.currentStreak} ngày</span>
               </span>
-              <span aria-hidden="true" className="h-3 w-px bg-white/25" />
+              <span aria-hidden="true" className="h-3.5 w-px bg-white/30" />
               <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                <Shield className="size-3.5 text-teal-200" strokeWidth={2} />
+                <Shield className="size-3.5 text-[#1CB0F6]" strokeWidth={2.4} />
                 <span>{streakFreezes} khiên</span>
               </span>
             </div>
@@ -280,18 +289,18 @@ export function ProfileView() {
           <button
             type="button"
             onClick={openLuckyWheel}
-            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-emerald-950 shadow-sm transition-all hover:bg-emerald-50 active:scale-[0.98] cursor-pointer"
+            className="tactile-btn inline-flex h-12 w-full items-center justify-center gap-2 border-[#D99B00] bg-[#FFC800] px-4 text-sm font-black text-amber-950 hover:brightness-105 cursor-pointer"
           >
-            <Gift className="size-4 text-emerald-700" strokeWidth={2} />
+            <Gift className="size-4.5 text-amber-950" strokeWidth={2.4} />
             <span>Mở Vòng quay &amp; Đổi quà</span>
           </button>
         </div>
       </section>
 
-      {/* 3. DANH SÁCH TIỆN ÍCH KIỂU iOS SETTINGS */}
+      {/* 3. DANH SÁCH TIỆN ÍCH TACTILE */}
       <nav
         aria-label="Tiện ích và cài đặt cá nhân"
-        className="overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] divide-y divide-slate-100 dark:border-white/8 dark:bg-[#131A26] dark:divide-white/6 dark:shadow-none"
+        className="tactile-card overflow-hidden divide-y-2 divide-slate-100 dark:divide-[#243640]"
       >
         <button
           type="button"
@@ -303,11 +312,11 @@ export function ProfileView() {
               <UserPlus className="size-4.5" strokeWidth={1.9} />
             </span>
             <span className="min-w-0">
-              <span className="block truncate text-sm font-semibold text-foreground">
-                Mời bạn bè
+              <span className="block truncate text-sm font-extrabold text-foreground">
+                Mời bạn bè nhận Điểm Ting
               </span>
-              <span className="block truncate text-xs text-muted-foreground">
-                Nhận Điểm Ting khi bạn mới tham gia
+              <span className="block truncate text-xs font-semibold text-muted-foreground">
+                Nhận thưởng điểm khi bạn mới tham gia
               </span>
             </span>
           </span>
@@ -462,8 +471,8 @@ export function ProfileView() {
         )}
       </nav>
 
-      {/* Đăng xuất tách gọn thành 1 thẻ độc lập */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] dark:border-white/8 dark:bg-[#131A26] dark:shadow-none">
+      {/* Đăng xuất tách gọn thành 1 thẻ Tactile độc lập */}
+      <div className="tactile-card overflow-hidden">
         <button
           type="button"
           disabled={signingOut}

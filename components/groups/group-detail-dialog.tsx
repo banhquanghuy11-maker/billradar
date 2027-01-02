@@ -266,10 +266,10 @@ export function GroupDetailDialog({
               )}
             </div>
 
-            {/* 3 Tab segmented chuẩn TingVí 2.0 */}
+            {/* 3 Tab segmented Tactile */}
             <div
               role="tablist"
-              className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80"
+              className="grid grid-cols-3 gap-1 rounded-2xl border-2 border-slate-200 bg-slate-100 p-1 dark:border-[#2A3E48] dark:bg-[#162329]"
             >
               {(
                 [
@@ -288,10 +288,10 @@ export function GroupDetailDialog({
                   aria-selected={tab === t.id}
                   onClick={() => setTab(t.id)}
                   className={cn(
-                    "relative min-h-8.5 rounded-lg px-2 py-1 text-xs leading-tight whitespace-nowrap transition-all cursor-pointer",
+                    "relative min-h-8.5 rounded-xl px-2 py-1 text-xs leading-tight whitespace-nowrap transition-all cursor-pointer",
                     tab === t.id
-                      ? "bg-white font-semibold text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white"
-                      : "font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                      ? "tactile-chip border-slate-200 bg-white font-black text-slate-900 dark:border-[#344C59] dark:bg-[#243640] dark:text-white"
+                      : "font-bold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
                   )}
                 >
                   {t.label}

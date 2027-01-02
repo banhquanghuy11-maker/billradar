@@ -59,13 +59,13 @@ function DialogContent({
           mobileSheet
             ? [
                 // Mobile (< md): Bottom Sheet trượt từ dưới lên, hỗ trợ safe-area
-                "inset-x-0 bottom-0 top-auto max-h-[90dvh] w-full max-w-none rounded-t-3xl rounded-b-none border-t border-slate-200/80 border-x-0 border-b-0 p-4 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] dark:border-white/10",
+                "inset-x-0 bottom-0 top-auto max-h-[90dvh] w-full max-w-none rounded-t-3xl rounded-b-none border-t-2 border-slate-200 border-x-0 border-b-0 p-4 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] dark:border-[#2A3E48]",
                 "data-open:animate-in data-open:fade-in-0 data-open:slide-in-from-bottom-6 data-closed:animate-out data-closed:fade-out-0 data-closed:slide-out-to-bottom-6",
-                // Desktop (>= md): Hộp thoại căn giữa
-                "md:inset-auto md:top-1/2 md:left-1/2 md:w-full md:max-w-lg md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-3xl md:border md:border-slate-200/80 md:p-5 md:pb-5 md:dark:border-white/10 md:data-open:slide-in-from-bottom-0 md:data-open:zoom-in-95 md:data-closed:slide-out-to-bottom-0 md:data-closed:zoom-out-95",
+                // Desktop (>= md): Hộp thoại căn giữa nổi 3D
+                "md:inset-auto md:top-1/2 md:left-1/2 md:w-full md:max-w-lg md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-3xl md:border-2 md:border-b-4 md:border-slate-200 md:p-5 md:pb-5 md:dark:border-[#2A3E48] md:data-open:slide-in-from-bottom-0 md:data-open:zoom-in-95 md:data-closed:slide-out-to-bottom-0 md:data-closed:zoom-out-95",
               ]
             : [
-                "top-1/2 left-1/2 w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-3xl border border-slate-200/80 p-4 sm:max-w-md dark:border-white/10",
+                "top-1/2 left-1/2 w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-3xl border-2 border-b-4 border-slate-200 p-4 sm:max-w-md dark:border-[#2A3E48]",
                 "data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
               ],
           className
@@ -141,7 +141,7 @@ function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
     <DialogPrimitive.Title
       data-slot="dialog-title"
       className={cn(
-        "font-heading text-base leading-snug font-semibold tracking-tight",
+        "font-heading text-base leading-snug font-black tracking-tight",
         className
       )}
       {...props}

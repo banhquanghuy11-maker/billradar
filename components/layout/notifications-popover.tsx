@@ -134,10 +134,10 @@ export function NotificationsPopover() {
         aria-label="Thông báo"
         title="Thông báo"
         className={cn(
-          "relative flex size-9 items-center justify-center rounded-full border bg-white text-foreground shadow-2xs transition-colors hover:bg-slate-50 active:scale-95 cursor-pointer dark:bg-[#131A26] dark:hover:bg-slate-800",
+          "tactile-chip relative flex size-9 items-center justify-center bg-card text-foreground hover:bg-slate-50 cursor-pointer dark:hover:bg-[#22333D]",
           unreadCount > 0
-            ? "border-amber-300/80 bg-amber-50/90 dark:border-amber-500/40 dark:bg-amber-500/15"
-            : "border-slate-200/80 dark:border-white/10"
+            ? "border-[#D99B00] bg-amber-50 dark:border-[#D99B00]/80 dark:bg-amber-500/15"
+            : "border-slate-200 dark:border-[#2A3E48]"
         )}
       >
         <Bell

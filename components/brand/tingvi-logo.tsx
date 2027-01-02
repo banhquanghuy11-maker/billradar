@@ -11,9 +11,9 @@ export interface TingViLogoProps {
 }
 
 const MARK_SIZE: Record<NonNullable<TingViLogoProps["size"]>, string> = {
-  xs: "size-8 rounded-[10px]",
+  xs: "size-8 rounded-xl",
   sm: "size-9 rounded-xl",
-  md: "size-10 rounded-xl",
+  md: "size-10 rounded-2xl",
   lg: "size-12 rounded-2xl",
 };
 
@@ -25,15 +25,15 @@ const ICON_SIZE: Record<NonNullable<TingViLogoProps["size"]>, string> = {
 };
 
 const TEXT_SIZE: Record<NonNullable<TingViLogoProps["size"]>, string> = {
-  xs: "text-[16px]",
+  xs: "text-[17px]",
   sm: "text-lg",
   md: "text-xl",
   lg: "text-2xl",
 };
 
 /**
- * Logo hình học tối giản của TingVí — ô vuông bo tròn gradient xanh lục bảo
- * với ký hiệu ví cách điệu sắc nét và wordmark hiện đại.
+ * Logo Tactile 3D Cute của TingVí — khối vuông bo tròn 3D xanh lục bảo có gờ đáy đậm,
+ * ánh sáng highlight tròn trịa dễ thương dùng chung cho Header Mobile & Sidebar Desktop.
  */
 export function TingViLogo({
   size = "md",
@@ -46,37 +46,35 @@ export function TingViLogo({
       <span
         aria-hidden="true"
         className={cn(
-          "relative flex shrink-0 items-center justify-center bg-gradient-to-br from-emerald-950 via-emerald-700 to-teal-500 text-white shadow-[0_4px_12px_-2px_rgba(5,150,105,0.42)] ring-1 ring-inset ring-white/20",
+          "relative flex shrink-0 items-center justify-center border-2 border-[#047857] border-b-4 bg-[#10B981] text-white shadow-xs",
           MARK_SIZE[size]
         )}
       >
+        {/* Vệt sáng bóng nhẹ phía trên tạo chất 3D dễ thương */}
+        <span className="pointer-events-none absolute top-0.5 inset-x-1.5 h-1 rounded-full bg-white/30" />
         <svg
           viewBox="0 0 24 24"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
           className={ICON_SIZE[size]}
         >
-          {/* Khung ví hình học tối giản */}
           <path
-            d="M4.5 8.2C4.5 6.98 5.48 6 6.7 6H16.6C17.82 6 18.8 6.98 18.8 8.2V9.5H15.4C13.96 9.5 12.8 10.66 12.8 12.1C12.8 13.54 13.96 14.7 15.4 14.7H18.8V16C18.8 17.22 17.82 18.2 16.6 18.2H6.7C5.48 18.2 4.5 17.22 4.5 16V8.2Z"
+            d="M4.2 8.4C4.2 7.07 5.27 6 6.6 6H16.6C17.93 6 19 7.07 19 8.4V9.6H15.5C14.01 9.6 12.8 10.81 12.8 12.3C12.8 13.79 14.01 15 15.5 15H19V16.2C19 17.53 17.93 18.6 16.6 18.6H6.6C5.27 18.6 4.2 17.53 4.2 16.2V8.4Z"
             fill="currentColor"
-            fillOpacity="0.96"
           />
-          {/* Nắp khóa ví & điểm nhấn hình học */}
           <rect
             x="14.2"
-            y="10.7"
-            width="5.6"
-            height="2.8"
-            rx="1.4"
-            fill="#A7F3D0"
+            y="10.8"
+            width="5.8"
+            height="3"
+            rx="1.5"
+            fill="#FFC800"
           />
-          <circle cx="15.8" cy="12.1" r="0.85" fill="#065F46" />
-          {/* Đường gập tinh tế phía trên */}
+          <circle cx="15.8" cy="12.3" r="0.9" fill="#92400E" />
           <path
-            d="M6.8 6L13.5 3.8C14.3 3.54 15.15 4.02 15.35 4.84L15.65 6"
-            stroke="#A7F3D0"
-            strokeWidth="1.6"
+            d="M7 6L13.4 3.8C14.25 3.52 15.14 4.02 15.36 4.88L15.65 6"
+            stroke="#D1FAE5"
+            strokeWidth="1.8"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
@@ -87,14 +85,14 @@ export function TingViLogo({
         <div className="leading-tight">
           <p
             className={cn(
-              "font-bold tracking-tight text-slate-900 dark:text-white",
+              "font-black tracking-tight text-foreground",
               TEXT_SIZE[size]
             )}
           >
-            Ting<span className="text-emerald-600 dark:text-emerald-400">Ví</span>
+            Ting<span className="text-[#10B981]">Ví</span>
           </p>
           {showTagline && (
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            <p className="text-[11px] font-bold text-muted-foreground">
               Biết hôm nay được tiêu bao nhiêu
             </p>
           )}

@@ -518,11 +518,11 @@ export function QuickAddSheet({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="p-0 pb-0 md:p-0 md:max-w-md max-h-[90dvh] flex flex-col overflow-hidden">
-        {/* Header + Segmented Control 3 tab LUÔN CỐ ĐỊNH trên cùng */}
+        {/* Header + Segmented Control 3 tab Tactile LUÔN CỐ ĐỊNH trên cùng */}
         <div className="shrink-0 space-y-3 px-4 pt-2 pb-3 md:px-5 md:pt-5">
           <DialogHeader className="pr-10">
-            <DialogTitle className="flex items-center gap-2.5 text-base font-bold tracking-tight text-foreground">
-              <span className="flex size-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
+            <DialogTitle className="flex items-center gap-2.5 text-base font-black tracking-tight text-foreground">
+              <span className="flex size-8 items-center justify-center rounded-xl border-2 border-[#047857] border-b-[3px] bg-[#10B981] text-white">
                 <Zap className="size-4" />
               </span>
               <span>{editingTx ? "Sửa giao dịch" : "Ghi nhanh 3 giây"}</span>
@@ -533,7 +533,7 @@ export function QuickAddSheet({
             <div
               role="tablist"
               aria-label="Chế độ ghi giao dịch"
-              className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80"
+              className="grid grid-cols-3 gap-1 rounded-2xl border-2 border-slate-200 bg-slate-100 p-1 dark:border-[#2A3E48] dark:bg-[#162329]"
             >
               {(
                 [
@@ -555,10 +555,12 @@ export function QuickAddSheet({
                       setActiveTab(id);
                     }}
                     className={cn(
-                      "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-1.5 text-xs whitespace-nowrap transition-all cursor-pointer",
+                      "inline-flex min-h-9 items-center justify-center gap-1 rounded-xl px-1.5 text-xs whitespace-nowrap transition-all cursor-pointer",
                       active
-                        ? "bg-white font-semibold text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white"
-                        : "font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                        ? id === "recurring"
+                          ? "tactile-chip border-[#6D28D9] bg-[#8B5CF6] font-black text-white"
+                          : "tactile-chip border-slate-200 bg-white font-black text-slate-900 dark:border-[#344C59] dark:bg-[#243640] dark:text-white"
+                        : "font-bold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
                     )}
                   >
                     <Icon className="size-3.5 shrink-0" />
@@ -603,23 +605,23 @@ export function QuickAddSheet({
               </Alert>
             )}
 
-            {/* Ô nhập nhanh 1 dòng filled + Micro tích hợp bên trong góc phải */}
+            {/* Ô nhập nhanh 1 dòng bo dày + Micro Tactile tích hợp góc phải */}
             {!editingTx && (
               <div className="space-y-1.5">
                 <div
                   className={cn(
-                    "relative flex items-center rounded-2xl border bg-slate-100/80 transition-all dark:bg-slate-800/70",
+                    "relative flex items-center rounded-2xl border-2 bg-white transition-colors dark:bg-[#162329]",
                     voice.listening
-                      ? "border-rose-500 bg-white ring-2 ring-rose-500/20 dark:bg-slate-800"
-                      : "border-transparent focus-within:border-emerald-600 focus-within:bg-white focus-within:ring-2 focus-within:ring-emerald-500/15 dark:focus-within:border-emerald-500 dark:focus-within:bg-slate-800"
+                      ? "border-[#FF4B4B] ring-2 ring-[#FF4B4B]/25"
+                      : "border-slate-200 focus-within:border-[#10B981] focus-within:ring-2 focus-within:ring-emerald-500/20 dark:border-[#2A3E48] dark:focus-within:border-[#10B981]"
                   )}
                 >
-                  <Sparkles className="pointer-events-none absolute left-3.5 size-4 text-emerald-600 dark:text-emerald-400" />
+                  <Sparkles className="pointer-events-none absolute left-3.5 size-4 text-[#10B981]" />
                   <input
                     value={quickInput}
                     onChange={(e) => handleQuickInputChange(e.target.value)}
                     placeholder="VD: cơm 35k, cà phê 25k, lương 5tr"
-                    className="h-12 w-full bg-transparent pl-10 pr-12 text-sm font-medium text-slate-900 placeholder:text-slate-400 outline-none dark:text-slate-50 dark:placeholder:text-slate-400"
+                    className="h-12 w-full bg-transparent pl-10 pr-12 text-sm font-bold text-foreground placeholder:font-semibold placeholder:text-slate-400 outline-none"
                   />
 
                   <button
@@ -639,16 +641,16 @@ export function QuickAddSheet({
                     }
                     title="Nói là ghi"
                     className={cn(
-                      "absolute right-1.5 inline-flex size-9 shrink-0 items-center justify-center rounded-xl transition-all active:scale-95 cursor-pointer",
+                      "tactile-chip absolute right-1.5 inline-flex size-9 shrink-0 items-center justify-center rounded-xl cursor-pointer",
                       voice.listening
-                        ? "bg-rose-500 text-white animate-pulse shadow-sm shadow-rose-500/35"
-                        : "bg-white text-slate-500 shadow-2xs hover:text-slate-900 dark:bg-slate-700/90 dark:text-slate-300 dark:hover:text-white"
+                        ? "border-[#DC2626] bg-[#FF4B4B] text-white animate-pulse"
+                        : "border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200/80 dark:border-[#344C59] dark:bg-[#243640] dark:text-slate-200"
                     )}
                   >
                     {voice.listening ? (
                       <Square className="size-3.5 fill-current" />
                     ) : (
-                      <Mic className="size-4" strokeWidth={2} />
+                      <Mic className="size-4" strokeWidth={2.2} />
                     )}
                   </button>
                 </div>
@@ -688,15 +690,15 @@ export function QuickAddSheet({
 
             {/* Gạt Chi tiêu / Thu nhập + Ô số tiền nổi bật */}
             <div className="grid grid-cols-[auto_1fr] items-center gap-2">
-              <div className="flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">
+              <div className="flex gap-1 rounded-2xl border-2 border-slate-200 bg-slate-100 p-1 dark:border-[#2A3E48] dark:bg-[#162329]">
                 <button
                   type="button"
                   onClick={() => handleSwitchType("expense")}
                   className={cn(
-                    "min-h-9 rounded-lg px-3 text-xs transition-all cursor-pointer",
+                    "min-h-9 rounded-xl px-3 text-xs transition-all cursor-pointer",
                     txType === "expense"
-                      ? "bg-white font-semibold text-rose-600 shadow-sm dark:bg-slate-700 dark:text-rose-400"
-                      : "font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400"
+                      ? "tactile-chip border-[#DC2626] bg-[#FF4B4B] font-black text-white"
+                      : "font-bold text-slate-500 hover:text-slate-900 dark:text-slate-400"
                   )}
                 >
                   Chi
@@ -705,10 +707,10 @@ export function QuickAddSheet({
                   type="button"
                   onClick={() => handleSwitchType("income")}
                   className={cn(
-                    "min-h-9 rounded-lg px-3 text-xs transition-all cursor-pointer",
+                    "min-h-9 rounded-xl px-3 text-xs transition-all cursor-pointer",
                     txType === "income"
-                      ? "bg-white font-semibold text-emerald-600 shadow-sm dark:bg-slate-700 dark:text-emerald-400"
-                      : "font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400"
+                      ? "tactile-chip border-[#047857] bg-[#10B981] font-black text-white"
+                      : "font-bold text-slate-500 hover:text-slate-900 dark:text-slate-400"
                   )}
                 >
                   Thu
@@ -721,20 +723,20 @@ export function QuickAddSheet({
                   value={amountInput}
                   onValueChange={setAmountInput}
                   className={cn(
-                    "h-11 rounded-2xl pr-8 text-right text-lg font-bold tabular-nums",
+                    "h-11 rounded-2xl pr-8 text-right text-lg font-black tabular-nums",
                     txType === "income"
-                      ? "text-emerald-600 dark:text-emerald-400"
-                      : "text-slate-900 dark:text-white"
+                      ? "text-[#10B981]"
+                      : "text-foreground"
                   )}
                   required
                 />
-                <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">
+                <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-extrabold text-slate-400">
                   đ
                 </span>
               </div>
             </div>
 
-            {/* 4 nút chọn nhanh số tiền gợi ý */}
+            {/* 4 nút chọn nhanh số tiền gợi ý Tactile */}
             <div className="grid grid-cols-4 gap-1.5">
               {QUICK_AMOUNT_PICKS.map((pick) => {
                 const selected = Number(amountInput) === pick.value;
@@ -744,10 +746,10 @@ export function QuickAddSheet({
                     type="button"
                     onClick={() => setAmountInput(String(pick.value))}
                     className={cn(
-                      "min-h-9 rounded-xl border px-2 py-1 text-xs font-semibold tabular-nums transition-all active:scale-95 cursor-pointer",
+                      "tactile-chip min-h-9 px-2 py-1 text-xs font-black tabular-nums cursor-pointer",
                       selected
-                        ? "border-emerald-600 bg-emerald-600 text-white shadow-2xs"
-                        : "border-slate-200/80 bg-white text-slate-700 hover:bg-slate-50 dark:border-white/8 dark:bg-slate-800/60 dark:text-slate-200 dark:hover:bg-slate-800"
+                        ? "border-[#047857] bg-[#10B981] text-white"
+                        : "border-slate-200 bg-card text-foreground hover:bg-slate-50 dark:border-[#2A3E48] dark:hover:bg-[#22333D]"
                     )}
                   >
                     {pick.label}
@@ -876,8 +878,8 @@ export function QuickAddSheet({
             </div>
           </div>
 
-          {/* Nút CTA cao h-12 cố định dưới đáy */}
-          <div className="sticky bottom-0 z-10 space-y-2 border-t border-slate-200/70 bg-popover/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-sm md:px-5 dark:border-white/8">
+          {/* Nút CTA Tactile 3D cố định dưới đáy */}
+          <div className="sticky bottom-0 z-10 space-y-2 border-t-2 border-slate-200 bg-popover/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-sm md:px-5 dark:border-[#2A3E48]">
             {editingTx && (
               <div className="grid grid-cols-2 gap-2">
                 <Button
@@ -906,10 +908,10 @@ export function QuickAddSheet({
               type="submit"
               disabled={saving || !hasValidAmount}
               className={cn(
-                "inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl px-4 text-sm font-semibold transition-all tabular-nums",
+                "inline-flex h-12 w-full items-center justify-center gap-2 px-4 text-sm font-black tabular-nums",
                 hasValidAmount
-                  ? "bg-emerald-600 text-white shadow-[0_8px_20px_-6px_rgba(5,150,105,0.5)] hover:bg-emerald-700 active:scale-[0.99] cursor-pointer disabled:opacity-70 dark:bg-emerald-600 dark:hover:bg-emerald-500"
-                  : "bg-slate-100 text-slate-400 cursor-not-allowed dark:bg-slate-800 dark:text-slate-500"
+                  ? "tactile-btn border-[#047857] bg-[#10B981] text-white hover:bg-[#059669] cursor-pointer disabled:opacity-70"
+                  : "rounded-2xl border-2 border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed dark:border-[#2A3E48] dark:bg-[#22333D] dark:text-slate-500"
               )}
             >
               {saving && <Loader2 className="size-4 animate-spin" />}

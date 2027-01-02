@@ -225,19 +225,19 @@ export function HomeJournalList({
       )}
 
       {grouped.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200/70 bg-white px-5 py-8 text-center shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] space-y-3.5 dark:border-white/8 dark:bg-[#131A26] dark:shadow-none">
-          <div className="mx-auto flex size-11 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
-            <Wallet className="size-5" strokeWidth={1.8} />
+        <div className="tactile-card px-5 py-8 text-center space-y-3.5">
+          <div className="mx-auto flex size-12 items-center justify-center rounded-2xl border-2 border-emerald-200 bg-emerald-50 text-[#10B981] dark:border-emerald-500/30 dark:bg-emerald-500/15">
+            <Wallet className="size-6" strokeWidth={2.1} />
           </div>
           <div className="space-y-1">
-            <p className="text-sm font-semibold text-foreground">
+            <p className="text-sm font-black text-foreground">
               {query.trim()
                 ? "Không tìm thấy giao dịch khớp"
                 : emptyMode === "today"
                   ? "Hôm nay chưa có giao dịch"
                   : "Chưa có giao dịch"}
             </p>
-            <p className="mx-auto max-w-xs text-xs leading-relaxed text-muted-foreground">
+            <p className="mx-auto max-w-xs text-xs font-semibold leading-relaxed text-muted-foreground">
               {query.trim()
                 ? "Thử nhập từ khóa khác hoặc xóa bộ lọc tìm kiếm."
                 : emptyMode === "today" && totalAllCount > 0
@@ -252,9 +252,9 @@ export function HomeJournalList({
                 onClick={() =>
                   window.dispatchEvent(new CustomEvent("tingvi:open-quick-add"))
                 }
-                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white shadow-sm shadow-emerald-600/20 transition-all hover:bg-emerald-700 active:scale-[0.98] cursor-pointer dark:bg-emerald-600 dark:hover:bg-emerald-500"
+                className="tactile-btn inline-flex h-10 items-center justify-center gap-1.5 border-[#047857] bg-[#10B981] px-4 text-xs font-black text-white hover:bg-[#059669] cursor-pointer"
               >
-                <Plus className="size-4" />
+                <Plus className="size-4 stroke-[2.5]" />
                 <span>
                   {emptyMode === "today" && totalAllCount > 0
                     ? "Ghi khoản mới"
@@ -265,7 +265,7 @@ export function HomeJournalList({
                 <button
                   type="button"
                   onClick={onSwitchToAll}
-                  className="inline-flex h-10 items-center justify-center rounded-xl bg-slate-100 px-3.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-200/80 active:scale-[0.98] cursor-pointer dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                  className="tactile-chip inline-flex h-10 items-center justify-center border-slate-200 bg-card px-3.5 text-xs font-extrabold text-foreground hover:bg-slate-50 cursor-pointer dark:border-[#2A3E48] dark:hover:bg-[#22333D]"
                 >
                   Xem tất cả ({totalAllCount})
                 </button>
@@ -285,26 +285,26 @@ export function HomeJournalList({
               .reduce((s, r) => s + r.amount, 0);
 
             return (
-              <div key={dateKey} className="space-y-1.5">
+              <div key={dateKey} className="space-y-2">
                 <div className="flex items-center justify-between px-1">
-                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  <span className="text-xs font-extrabold text-slate-500 dark:text-slate-400">
                     {formatDayHeader(dateKey, todayKey)}
                   </span>
                   {dayExpense > 0 && (
-                    <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
+                    <span className="text-xs font-extrabold text-slate-500 dark:text-slate-400 tabular-nums">
                       {hideAmounts ? "••••" : `-${formatVND(dayExpense)}`}
                     </span>
                   )}
                 </div>
 
-                <div className="overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] divide-y divide-slate-100 dark:border-white/8 dark:bg-[#131A26] dark:divide-white/6 dark:shadow-none">
+                <div className="tactile-card overflow-hidden divide-y-2 divide-slate-100 dark:divide-[#243640]">
                   {rows.map((tx) => {
                     const meta = getTxCategoryMeta(tx.category, tx.type);
                     const isIncome = tx.type === "income";
                     return (
                       <div
                         key={tx.id}
-                        className="flex items-center justify-between gap-2.5 px-3.5 py-3 transition-colors hover:bg-slate-50/70 dark:hover:bg-white/[0.025]"
+                        className="flex items-center justify-between gap-2.5 px-3.5 py-3 transition-colors hover:bg-slate-50/80 dark:hover:bg-[#22333D]/60"
                       >
                         <button
                           type="button"
@@ -322,12 +322,12 @@ export function HomeJournalList({
                             type={tx.type}
                           />
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                            <span className="block truncate text-sm font-extrabold text-foreground">
                               {tx.note === "Sửa tiền thật"
                                 ? "Điều chỉnh số dư"
                                 : tx.note || meta.label}
                             </span>
-                            <span className="mt-0.5 block truncate text-xs font-normal text-slate-500 dark:text-slate-400">
+                            <span className="mt-0.5 block truncate text-xs font-semibold text-muted-foreground">
                               {meta.label}
                               {tx.wallet_name ? ` · ${tx.wallet_name}` : ""}
                               {` · ${formatTimeOnly(tx.occurred_at)}`}
@@ -338,10 +338,10 @@ export function HomeJournalList({
                         <div className="flex shrink-0 items-center gap-1">
                           <span
                             className={cn(
-                              "text-sm font-semibold tabular-nums whitespace-nowrap",
+                              "text-sm font-black tabular-nums whitespace-nowrap",
                               isIncome
-                                ? "text-emerald-600 dark:text-emerald-400"
-                                : "text-rose-700 dark:text-rose-400"
+                                ? "text-[#10B981]"
+                                : "text-[#FF4B4B] dark:text-[#FF6B6B]"
                             )}
                           >
                             {hideAmounts

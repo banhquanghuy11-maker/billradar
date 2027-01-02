@@ -158,12 +158,12 @@ export function ReferralCard() {
   }
 
   return (
-    <Card className="border-amber-200 bg-gradient-to-br from-[#FEF3C7]/75 via-card to-[#FFE4EC]/55 dark:border-amber-900/70 dark:from-amber-950/35 dark:via-card dark:to-rose-950/25">
+    <Card className="tactile-card border-emerald-200 dark:border-emerald-800/70">
       <CardContent className="p-4 space-y-3.5">
         {/* Tiêu đề & Mã 6 ký tự */}
         <div className="flex items-start justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-[#FFE4EC] text-rose-500 shadow-xs dark:bg-rose-950/70 dark:text-rose-300">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl border-2 border-[#D99B00] bg-[#FFC800] text-[#78350F] shadow-xs">
               <Gift className="size-5" />
             </span>
             <div className="min-w-0">
@@ -180,31 +180,31 @@ export function ReferralCard() {
             type="button"
             onClick={() => void copyText(info.referral_code, "code")}
             title="Chạm để sao chép mã"
-            className="inline-flex shrink-0 items-center gap-1 rounded-2xl border-2 border-amber-300 bg-card px-2.5 py-1.5 text-xs font-black tracking-wider text-amber-900 active:scale-95 cursor-pointer dark:border-amber-700 dark:text-amber-200"
+            className="tactile-chip inline-flex shrink-0 items-center gap-1 border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-black tracking-wider text-amber-900 cursor-pointer dark:border-amber-600/60 dark:bg-amber-500/15 dark:text-amber-200"
           >
             <span>{info.referral_code}</span>
             {copiedType === "code" ? (
               <Check className="size-3.5 text-emerald-500" />
             ) : (
-              <Copy className="size-3 text-muted-foreground" />
+              <Copy className="size-3 text-amber-700 dark:text-amber-300" />
             )}
           </button>
         </div>
 
         {/* Thống kê thành tích mời bạn */}
-        <div className="flex items-center justify-between gap-2 rounded-2xl border-2 border-amber-200/80 bg-card/85 px-3 py-2.5 dark:border-amber-900/60 dark:bg-card/70">
+        <div className="flex items-center justify-between gap-2 rounded-2xl border-2 border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-[#2A3E48] dark:bg-[#131F24]">
           <div className="text-xs font-extrabold text-foreground">
             Đã mời{" "}
-            <strong className="text-rose-600 dark:text-rose-400 tabular-nums">
+            <strong className="text-emerald-600 dark:text-emerald-400 tabular-nums">
               {info.total_referred}
             </strong>{" "}
             người · Kiếm được{" "}
-            <strong className="text-amber-700 dark:text-amber-300 tabular-nums">
+            <strong className="text-amber-600 dark:text-amber-400 tabular-nums">
               {info.total_earned_points}
             </strong>{" "}
             Điểm Ting
           </div>
-          <Sparkles className="size-4 shrink-0 text-amber-500" />
+          <Sparkles className="size-4 shrink-0 text-[#FFC800]" />
         </div>
 
         {/* Nút Chia sẻ 1 chạm (+10 Điểm/tuần) & Copy link */}

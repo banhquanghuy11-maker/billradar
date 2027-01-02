@@ -261,7 +261,7 @@ export function InstallmentsSection({
     return (
       <article
         key={item.id}
-        className="space-y-3 rounded-2xl border border-slate-200/70 bg-white p-4 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] dark:border-white/8 dark:bg-[#131A26] dark:shadow-none"
+        className="tactile-card space-y-3 p-4"
       >
         <button
           type="button"
@@ -292,7 +292,7 @@ export function InstallmentsSection({
             </span>
           </div>
           <div
-            className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
+            className="mt-2 h-3 overflow-hidden rounded-full bg-slate-200/80 p-0.5 dark:bg-[#243640]"
             role="progressbar"
             aria-label={`Đã đóng ${item.paid_periods} trên ${item.total_periods} kỳ`}
             aria-valuemin={0}
@@ -300,8 +300,8 @@ export function InstallmentsSection({
             aria-valuenow={item.paid_periods}
           >
             <div
-              className="h-full rounded-full bg-emerald-500 transition-all duration-300"
-              style={{ width: `${item.overview.progressPercent}%` }}
+              className="h-full rounded-full bg-[#10B981] transition-all duration-300"
+              style={{ width: `${Math.max(item.overview.progressPercent, item.paid_periods > 0 ? 6 : 0)}%` }}
             />
           </div>
           <p className="mt-2 text-xs text-muted-foreground">{dueText}</p>
