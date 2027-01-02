@@ -2,6 +2,8 @@
 
 import * as React from "react";
 import {
+  ArrowDownLeft,
+  ArrowUpRight,
   Camera,
   ChevronLeft,
   ChevronRight,
@@ -168,23 +170,23 @@ export function WalletStatsTab({
     <div className="space-y-4">
       {/* Thanh chọn tháng + Xuất Excel + Tạo ảnh khoe */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex items-center gap-1 rounded-2xl border-2 border-border bg-card p-1">
+        <div className="inline-flex items-center gap-1 rounded-xl border border-slate-200/80 bg-white p-1 shadow-2xs dark:border-white/10 dark:bg-[#131A26]">
           <button
             type="button"
             onClick={() => onChangeMonth(-1)}
             aria-label="Tháng trước"
-            className="flex size-8 items-center justify-center rounded-xl hover:bg-muted cursor-pointer"
+            className="flex size-8 items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-white/8 cursor-pointer"
           >
             <ChevronLeft className="size-4" />
           </button>
-          <span className="min-w-[92px] text-center text-xs font-black tabular-nums">
+          <span className="min-w-[92px] text-center text-xs font-semibold tabular-nums">
             {loadingMonth ? "..." : formatMonthTitle(monthKey)}
           </span>
           <button
             type="button"
             onClick={() => onChangeMonth(1)}
             aria-label="Tháng sau"
-            className="flex size-8 items-center justify-center rounded-xl hover:bg-muted cursor-pointer"
+            className="flex size-8 items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-white/8 cursor-pointer"
           >
             <ChevronRight className="size-4" />
           </button>
@@ -198,7 +200,7 @@ export function WalletStatsTab({
               variant="outline"
               onClick={onOpenWeekly}
             >
-              <Sparkles className="size-3.5 text-emerald-500" />
+              <Sparkles className="size-3.5 text-emerald-600 dark:text-emerald-400" />
               Bản tin tuần
             </Button>
           )}
@@ -208,7 +210,7 @@ export function WalletStatsTab({
             variant="outline"
             onClick={onOpenStory}
           >
-            <Camera className="size-3.5 text-rose-500" />
+            <Camera className="size-3.5 text-slate-600 dark:text-slate-300" />
             Ảnh khoe
           </Button>
 
@@ -241,19 +243,29 @@ export function WalletStatsTab({
 
       {/* Tóm tắt Thu / Chi tháng */}
       <div className="grid grid-cols-2 gap-2.5">
-        <div className="rounded-2xl border-2 border-rose-200/80 bg-[#FFE4EC]/40 p-3 dark:border-rose-900/60 dark:bg-rose-950/25">
-          <p className="text-[11px] font-extrabold text-muted-foreground">
-            Đã chi tháng này
-          </p>
-          <p className="mt-0.5 text-lg font-black text-rose-600 dark:text-rose-400 tabular-nums">
+        <div className="rounded-2xl border border-slate-200/70 bg-white p-3.5 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] dark:border-white/8 dark:bg-[#131A26] dark:shadow-none">
+          <div className="flex items-center justify-between gap-1">
+            <p className="text-[11px] font-medium text-muted-foreground">
+              Đã chi tháng này
+            </p>
+            <span className="flex size-6 items-center justify-center rounded-lg bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400">
+              <ArrowUpRight className="size-3.5" />
+            </span>
+          </div>
+          <p className="mt-1.5 text-lg font-bold text-rose-600 dark:text-rose-400 tabular-nums">
             {hideNumbers ? "••••••" : formatVND(totalExpense)}
           </p>
         </div>
-        <div className="rounded-2xl border-2 border-emerald-200/80 bg-[#E8FBF3]/45 p-3 dark:border-emerald-900/60 dark:bg-emerald-950/25">
-          <p className="text-[11px] font-extrabold text-muted-foreground">
-            Đã thu tháng này
-          </p>
-          <p className="mt-0.5 text-lg font-black text-emerald-600 dark:text-emerald-400 tabular-nums">
+        <div className="rounded-2xl border border-slate-200/70 bg-white p-3.5 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] dark:border-white/8 dark:bg-[#131A26] dark:shadow-none">
+          <div className="flex items-center justify-between gap-1">
+            <p className="text-[11px] font-medium text-muted-foreground">
+              Đã thu tháng này
+            </p>
+            <span className="flex size-6 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
+              <ArrowDownLeft className="size-3.5" />
+            </span>
+          </div>
+          <p className="mt-1.5 text-lg font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
             {hideNumbers ? "••••••" : formatVND(totalIncome)}
           </p>
         </div>
@@ -261,8 +273,8 @@ export function WalletStatsTab({
 
       {/* Biểu đồ tròn danh mục */}
       <Card>
-        <CardContent className="p-4 space-y-3">
-          <p className="text-sm font-black text-foreground">
+        <CardContent className="p-4 sm:p-5 space-y-3">
+          <p className="text-sm font-semibold text-foreground">
             Cơ cấu chi tiêu theo danh mục
           </p>
           <SpendingDonutSvg
@@ -274,7 +286,7 @@ export function WalletStatsTab({
           />
           {!loadingMonth && slices.length === 0 && (
             <div className="space-y-2.5 pt-1 text-center">
-              <p className="mx-auto max-w-xs text-xs font-medium leading-relaxed text-muted-foreground">
+              <p className="mx-auto max-w-xs text-xs leading-relaxed text-muted-foreground">
                 Ghi thử vài khoản chi tiêu để xem tiền tháng này đang đi về đâu theo từng danh mục.
               </p>
               <Button
@@ -283,10 +295,10 @@ export function WalletStatsTab({
                 onClick={() =>
                   window.dispatchEvent(new CustomEvent("tingvi:open-quick-add"))
                 }
-                className="rounded-xl font-bold"
+                className="rounded-xl font-semibold"
               >
                 <Plus className="size-4" />
-                <span>Ghi thử khoản đầu tiên</span>
+                <span>Ghi khoản đầu tiên</span>
               </Button>
             </div>
           )}
@@ -301,12 +313,16 @@ export function WalletStatsTab({
                       prev === s.category ? null : s.category
                     )
                   }
-                  className="flex items-center justify-between gap-1.5 rounded-xl border border-border bg-muted/30 px-2.5 py-1.5 text-xs font-bold cursor-pointer"
+                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/70 bg-slate-50/70 px-3 py-2 text-xs transition-colors hover:bg-slate-100/80 cursor-pointer dark:border-white/8 dark:bg-slate-800/40 dark:hover:bg-slate-800"
                 >
-                  <span className="truncate">
-                    {s.emoji} {s.label}
+                  <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-foreground">
+                    <span
+                      className="size-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: s.colorHex }}
+                    />
+                    <span className="truncate">{s.label}</span>
                   </span>
-                  <span className="shrink-0 font-black tabular-nums">
+                  <span className="shrink-0 font-semibold text-foreground tabular-nums">
                     {hideNumbers ? "•••" : formatShortCompactVnd(s.amount)}
                   </span>
                 </button>

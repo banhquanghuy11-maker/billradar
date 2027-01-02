@@ -335,9 +335,9 @@ export function LuckyWheel({
 
   return (
     <div className="space-y-3">
-      {/* Thanh trạng thái 1 dòng: Trái = giá quay, Phải = lượt còn lại hôm nay (KHÔNG hiện tồn kho suất) */}
-      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-xl border border-border/80 bg-muted/35 px-3 py-2 text-[11.5px]">
-        <span className="inline-flex items-center gap-1.5 font-bold text-foreground tabular-nums">
+      {/* Thanh trạng thái 1 dòng: Trái = giá quay, Phải = lượt còn lại hôm nay */}
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-xl bg-slate-100/80 px-3.5 py-2 text-xs dark:bg-slate-800/70">
+        <span className="inline-flex items-center gap-1.5 font-semibold text-foreground tabular-nums">
           <TingCoinIcon size={15} />
           <span>{spinCostText}</span>
         </span>
@@ -345,7 +345,7 @@ export function LuckyWheel({
           className={cn(
             "font-semibold tabular-nums",
             hasSpinsLeft
-              ? "text-emerald-700 dark:text-emerald-400"
+              ? "text-emerald-600 dark:text-emerald-400"
               : "text-muted-foreground"
           )}
         >
@@ -385,8 +385,8 @@ export function LuckyWheel({
             </svg>
           </div>
 
-          {/* Vành ngoài tinh gọn */}
-          <div className="relative rounded-full border-[3px] border-emerald-500/35 bg-gradient-to-b from-[#FCFBF7] to-[#EFECE3] p-1.5 shadow-[0_8px_24px_rgba(15,23,42,0.10)] dark:border-emerald-400/30 dark:from-slate-900 dark:to-slate-950">
+          {/* Vành ngoài nổi bóng mềm tạo chiều sâu */}
+          <div className="relative rounded-full border-[3px] border-emerald-600/25 bg-gradient-to-b from-white to-slate-100 p-2 shadow-[0_14px_34px_-10px_rgba(15,23,42,0.22)] ring-1 ring-slate-200/70 dark:border-emerald-400/25 dark:from-slate-800 dark:to-slate-950 dark:ring-white/10">
             <div className="relative">
               <div
                 style={{
@@ -525,18 +525,17 @@ export function LuckyWheel({
           </div>
         </div>
 
-        {/* Nút CTA chính rõ ràng ngay dưới đĩa quay */}
+        {/* Nút CTA chính nổi bật dễ bấm ngay dưới đĩa quay */}
         <div className="space-y-1.5">
-          <Button
+          <button
             type="button"
-            size="lg"
             disabled={!canSpin}
             onClick={() => void handleSpin()}
             className={cn(
-              "h-11 w-full rounded-xl text-sm font-bold transition-all",
+              "inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl px-4 text-sm font-semibold transition-all tabular-nums",
               canSpin || spinning
-                ? "bg-emerald-600 text-white shadow-xs hover:bg-emerald-700"
-                : "border border-border/80 bg-muted text-muted-foreground shadow-none hover:bg-muted disabled:opacity-100"
+                ? "bg-emerald-600 text-white shadow-[0_8px_20px_-6px_rgba(5,150,105,0.55)] hover:bg-emerald-700 active:scale-[0.99] cursor-pointer disabled:opacity-80 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+                : "bg-slate-100 text-slate-400 cursor-not-allowed dark:bg-slate-800 dark:text-slate-500"
             )}
           >
             {spinning ? (
@@ -557,7 +556,7 @@ export function LuckyWheel({
                   : "Quay ngay · Miễn phí"}
               </span>
             )}
-          </Button>
+          </button>
 
           {hasSpinsLeft && missingPoints > 0 && !spinning && (
             <p className="text-center text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
@@ -619,7 +618,7 @@ export function LuckyWheel({
           Đơn nhận Lì xì ({store.payout_requests.length})
         </p>
         {store.payout_requests.length === 0 ? (
-          <div className="flex items-start gap-2 rounded-xl border border-dashed border-border bg-muted/20 px-3 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
+          <div className="flex items-start gap-2 rounded-xl bg-slate-100/75 px-3 py-2.5 text-[11px] leading-relaxed text-muted-foreground dark:bg-slate-800/60">
             <Landmark className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.9} />
             <span>
               Khi trúng hoặc đổi Lì xì 20.000đ, trạng thái chuyển khoản VietQR

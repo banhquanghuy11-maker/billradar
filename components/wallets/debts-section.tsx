@@ -4,6 +4,8 @@ import * as React from "react";
 import Image from "next/image";
 import {
   AlertCircle,
+  ArrowDownLeft,
+  ArrowUpRight,
   Check,
   CheckCircle2,
   Copy,
@@ -35,7 +37,6 @@ import {
 } from "@/src/lib/debts";
 import { getWalletVisual, type WalletDTO } from "@/src/lib/wallets";
 import { triggerSparkleBurst } from "@/components/brand/sparkle-burst";
-import { TingViMascot } from "@/components/brand/tingvi-mascot";
 import { AnimatedNumber } from "@/components/shared/animated-number";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -467,22 +468,22 @@ export function DebtsSection({
       {toastMessage && (
         <div
           role="status"
-          className="flex items-center gap-2.5 rounded-2xl border-2 border-emerald-200 bg-[#E8FBF3] px-3.5 py-2.5 text-emerald-950 shadow-xs dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-100"
+          className="flex items-center gap-2.5 rounded-2xl border border-emerald-500/30 bg-emerald-50 px-3.5 py-2.5 text-emerald-900 shadow-2xs dark:border-emerald-500/25 dark:bg-emerald-500/15 dark:text-emerald-100"
         >
-          <TingViMascot variant="happy" className="size-8 shrink-0" />
-          <p className="text-xs font-extrabold">{toastMessage}</p>
+          <CheckCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+          <p className="text-xs font-semibold">{toastMessage}</p>
         </div>
       )}
 
       {errorMessage && (
-        <Alert variant="destructive" className="rounded-2xl border-2">
+        <Alert variant="destructive" className="rounded-2xl border">
           <AlertCircle className="size-4" />
-          <AlertDescription className="flex items-center justify-between gap-2 text-xs font-bold">
+          <AlertDescription className="flex items-center justify-between gap-2 text-xs font-semibold">
             <span className="min-w-0 flex-1">{errorMessage}</span>
             <button
               type="button"
               onClick={() => void loadDebts()}
-              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-current/25 bg-background/80 px-2.5 text-[11px] font-black text-foreground transition-colors hover:bg-background active:scale-95 cursor-pointer"
+              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-current/25 bg-background/80 px-2.5 text-[11px] font-semibold text-foreground transition-colors hover:bg-background active:scale-95 cursor-pointer"
             >
               <RotateCw className="size-3" />
               <span>Thử lại</span>
@@ -491,34 +492,36 @@ export function DebtsSection({
         </Alert>
       )}
 
-      {/* 2 thẻ tóm tắt: Người khác mượn mình | Mình đang mượn */}
+      {/* 2 thẻ tóm tắt: Cần thu | Cần trả */}
       {loading ? (
         <div className="grid grid-cols-2 gap-2.5">
-          <Skeleton className="h-28 rounded-3xl" />
-          <Skeleton className="h-28 rounded-3xl" />
+          <Skeleton className="h-24 rounded-2xl" />
+          <Skeleton className="h-24 rounded-2xl" />
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
             onClick={() => openCreateDialog("lent")}
-            className="flex flex-col justify-between gap-2 rounded-3xl border-2 border-emerald-200 bg-gradient-to-br from-[#E8FBF3] via-card to-card p-3.5 text-left shadow-[0_4px_0_0_rgba(16,185,129,0.14)] transition-transform active:scale-[0.98] dark:border-emerald-900/70 dark:from-emerald-950/40 cursor-pointer"
+            className="flex flex-col justify-between gap-2.5 rounded-2xl border border-slate-200/70 bg-white p-3.5 text-left shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] transition-all hover:border-emerald-300/80 active:scale-[0.98] dark:border-white/8 dark:bg-[#131A26] dark:shadow-none cursor-pointer"
           >
             <div className="flex items-center justify-between gap-1">
-              <span className="text-[11px] font-black text-emerald-700 dark:text-emerald-300">
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                 Cần thu
               </span>
-              <span className="text-base">🤝</span>
+              <span className="flex size-7 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
+                <ArrowDownLeft className="size-4" strokeWidth={2} />
+              </span>
             </div>
             <div>
-              <p className="text-lg sm:text-xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums whitespace-nowrap">
+              <p className="text-lg sm:text-xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums whitespace-nowrap">
                 <AnimatedNumber
                   value={summary.lentOpenTotal}
                   formatter={formatVND}
                   masked={hideNumbers}
                 />
               </p>
-              <p className="text-[11px] font-bold text-muted-foreground">
+              <p className="mt-0.5 text-[11px] font-medium text-muted-foreground">
                 {summary.lentOpenCount} khoản đang mở
               </p>
             </div>
@@ -527,23 +530,25 @@ export function DebtsSection({
           <button
             type="button"
             onClick={() => openCreateDialog("borrowed")}
-            className="flex flex-col justify-between gap-2 rounded-3xl border-2 border-rose-200 bg-gradient-to-br from-[#FFE4EC] via-card to-card p-3.5 text-left shadow-[0_4px_0_0_rgba(244,63,94,0.14)] transition-transform active:scale-[0.98] dark:border-rose-900/70 dark:from-rose-950/40 cursor-pointer"
+            className="flex flex-col justify-between gap-2.5 rounded-2xl border border-slate-200/70 bg-white p-3.5 text-left shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] transition-all hover:border-rose-300/80 active:scale-[0.98] dark:border-white/8 dark:bg-[#131A26] dark:shadow-none cursor-pointer"
           >
             <div className="flex items-center justify-between gap-1">
-              <span className="text-[11px] font-black text-rose-700 dark:text-rose-300">
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                 Cần trả
               </span>
-              <span className="text-base">📝</span>
+              <span className="flex size-7 items-center justify-center rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400">
+                <ArrowUpRight className="size-4" strokeWidth={2} />
+              </span>
             </div>
             <div>
-              <p className="text-lg sm:text-xl font-black text-rose-600 dark:text-rose-400 tabular-nums whitespace-nowrap">
+              <p className="text-lg sm:text-xl font-bold text-rose-600 dark:text-rose-400 tabular-nums whitespace-nowrap">
                 <AnimatedNumber
                   value={summary.borrowedOpenTotal}
                   formatter={formatVND}
                   masked={hideNumbers}
                 />
               </p>
-              <p className="text-[11px] font-bold text-muted-foreground">
+              <p className="mt-0.5 text-[11px] font-medium text-muted-foreground">
                 {summary.borrowedOpenCount} khoản đang mở
               </p>
             </div>
@@ -554,7 +559,7 @@ export function DebtsSection({
       <div
         role="tablist"
         aria-label="Lọc sổ Vay và Nợ"
-        className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-muted/40 p-1"
+        className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80"
       >
         {([
           ["lent", "Cần thu"],
@@ -567,10 +572,10 @@ export function DebtsSection({
             aria-selected={activeFilter === value}
             onClick={() => setActiveFilter(value)}
             className={cn(
-              "min-h-9 rounded-lg px-2 text-xs font-bold",
+              "min-h-9 rounded-lg px-2 text-xs transition-all cursor-pointer",
               activeFilter === value
-                ? "bg-card text-foreground shadow-sm"
-                : "text-muted-foreground"
+                ? "bg-white font-semibold text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white"
+                : "font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
             )}
           >
             {label}
@@ -578,12 +583,12 @@ export function DebtsSection({
         ))}
       </div>
 
-      {/* Nút + Ghi mới nổi khối */}
+      {/* Nút + Ghi mới */}
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-black text-foreground">
+        <h2 className="text-sm font-semibold text-foreground">
           Khoản đang mở ({filteredOpenDebts.length})
         </h2>
-        <Button type="button" size="sm" onClick={() => openCreateDialog("lent")}>
+        <Button type="button" size="sm" onClick={() => openCreateDialog(activeFilter)}>
           <Plus className="size-4" />
           Ghi mới
         </Button>
@@ -592,20 +597,22 @@ export function DebtsSection({
       {/* Danh sách khoản đang mở */}
       {loading ? (
         <div className="space-y-2.5">
-          <Skeleton className="h-24 rounded-3xl" />
-          <Skeleton className="h-24 rounded-3xl" />
+          <Skeleton className="h-24 rounded-2xl" />
+          <Skeleton className="h-24 rounded-2xl" />
         </div>
       ) : filteredOpenDebts.length === 0 ? (
-        <Card className="border-2 border-dashed border-emerald-200 dark:border-emerald-900/60">
-          <CardContent className="flex flex-col items-center gap-3 py-8 px-4 text-center">
-            <TingViMascot variant="happy" animated className="size-16" />
+        <Card>
+          <CardContent className="flex flex-col items-center gap-3 py-8 px-5 text-center">
+            <div className="flex size-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
+              <HandCoins className="size-6" strokeWidth={1.8} />
+            </div>
             <div className="space-y-1">
-              <p className="text-sm font-black text-foreground">
+              <p className="text-sm font-semibold text-foreground">
                 {activeFilter === "lent"
                   ? "Chưa có khoản cần thu"
                   : "Chưa có khoản cần trả"}
               </p>
-              <p className="mx-auto max-w-xs text-xs font-medium leading-relaxed text-muted-foreground">
+              <p className="mx-auto max-w-xs text-xs leading-relaxed text-muted-foreground">
                 {activeFilter === "lent"
                   ? "Ghi lại các khoản ứng hộ bạn bè để khỏi quên và gửi nhắc kèm QR thật khéo."
                   : "Ghi lại các khoản mượn tạm để theo dõi ngày hẹn và trả đúng hạn."}
@@ -615,7 +622,7 @@ export function DebtsSection({
               type="button"
               size="sm"
               onClick={() => openCreateDialog(activeFilter)}
-              className="rounded-xl font-bold"
+              className="rounded-xl font-semibold"
             >
               <HandCoins className="size-4" />
               <span>Ghi khoản đầu tiên</span>
@@ -633,38 +640,42 @@ export function DebtsSection({
             return (
               <div
                 key={debt.id}
-                className="rounded-3xl border-2 border-border bg-card p-3.5 shadow-[0_4px_0_0_rgba(180,165,142,0.14)] dark:shadow-[0_4px_0_0_rgba(0,0,0,0.3)] space-y-3"
+                className="rounded-2xl border border-slate-200/70 bg-white p-4 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] dark:border-white/8 dark:bg-[#131A26] dark:shadow-none space-y-3"
               >
                 <div className="flex items-start justify-between gap-2.5">
-                  <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex items-center gap-3 min-w-0">
                     <span
                       className={cn(
-                        "flex size-10 shrink-0 items-center justify-center rounded-2xl text-lg",
+                        "flex size-10 shrink-0 items-center justify-center rounded-xl",
                         isLent
-                          ? "bg-[#E8FBF3] dark:bg-emerald-950/60"
-                          : "bg-[#FFE4EC] dark:bg-rose-950/60"
+                          ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400"
+                          : "bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400"
                       )}
                     >
-                      {isLent ? "🤝" : "💸"}
+                      {isLent ? (
+                        <ArrowDownLeft className="size-5" strokeWidth={1.9} />
+                      ) : (
+                        <ArrowUpRight className="size-5" strokeWidth={1.9} />
+                      )}
                     </span>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <p className="truncate text-sm font-black text-foreground">
+                        <p className="truncate text-sm font-semibold text-foreground">
                           {debt.person_name}
                         </p>
                         <Badge
                           variant="outline"
                           className={cn(
-                            "rounded-full text-[10px] font-black",
+                            "rounded-full border-0 text-[10px] font-semibold",
                             isLent
-                              ? "border-emerald-200 bg-[#E8FBF3] text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                              : "border-rose-200 bg-[#FFE4EC] text-rose-700 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
+                              ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
+                              : "bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300"
                           )}
                         >
                           {isLent ? "Cần thu" : "Cần trả"}
                         </Badge>
                       </div>
-                      <p className="truncate text-xs font-semibold text-muted-foreground">
+                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
                         {debt.note || (isLent ? "Ứng hộ" : "Mượn tạm")}
                         {debt.due_date ? ` · Hẹn ${formatDisplayDate(debt.due_date)}` : ""}
                       </p>
@@ -673,7 +684,7 @@ export function DebtsSection({
 
                   <p
                     className={cn(
-                      "shrink-0 text-base font-black tabular-nums whitespace-nowrap",
+                      "shrink-0 text-base font-bold tabular-nums whitespace-nowrap",
                       isLent
                         ? "text-emerald-600 dark:text-emerald-400"
                         : "text-rose-600 dark:text-rose-400"

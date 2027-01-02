@@ -31,7 +31,7 @@ function DialogOverlay({
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 isolate z-50 bg-slate-900/45 duration-150 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
+        "fixed inset-0 isolate z-50 bg-slate-950/50 duration-150 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
         className
       )}
       {...props}
@@ -55,17 +55,17 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "fixed z-[51] pointer-events-auto flex flex-col bg-popover text-sm text-popover-foreground ring-1 ring-foreground/10 duration-200 outline-none overscroll-y-contain",
+          "fixed z-[51] pointer-events-auto flex flex-col bg-popover text-sm text-popover-foreground shadow-2xl duration-200 outline-none overscroll-y-contain",
           mobileSheet
             ? [
                 // Mobile (< md): Bottom Sheet trượt từ dưới lên, hỗ trợ safe-area
-                "inset-x-0 bottom-0 top-auto max-h-[90dvh] w-full max-w-none rounded-t-3xl rounded-b-none border-t-2 border-x-0 border-b-0 p-4 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]",
+                "inset-x-0 bottom-0 top-auto max-h-[90dvh] w-full max-w-none rounded-t-3xl rounded-b-none border-t border-slate-200/80 border-x-0 border-b-0 p-4 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] dark:border-white/10",
                 "data-open:animate-in data-open:fade-in-0 data-open:slide-in-from-bottom-6 data-closed:animate-out data-closed:fade-out-0 data-closed:slide-out-to-bottom-6",
                 // Desktop (>= md): Hộp thoại căn giữa
-                "md:inset-auto md:top-1/2 md:left-1/2 md:w-full md:max-w-lg md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-3xl md:border-2 md:p-5 md:pb-5 md:data-open:slide-in-from-bottom-0 md:data-open:zoom-in-95 md:data-closed:slide-out-to-bottom-0 md:data-closed:zoom-out-95",
+                "md:inset-auto md:top-1/2 md:left-1/2 md:w-full md:max-w-lg md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-3xl md:border md:border-slate-200/80 md:p-5 md:pb-5 md:dark:border-white/10 md:data-open:slide-in-from-bottom-0 md:data-open:zoom-in-95 md:data-closed:slide-out-to-bottom-0 md:data-closed:zoom-out-95",
               ]
             : [
-                "top-1/2 left-1/2 w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-3xl border-2 p-4 sm:max-w-md",
+                "top-1/2 left-1/2 w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-3xl border border-slate-200/80 p-4 sm:max-w-md dark:border-white/10",
                 "data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
               ],
           className
@@ -75,7 +75,7 @@ function DialogContent({
         {mobileSheet && (
           <div
             aria-hidden="true"
-            className="mx-auto mb-2 mt-1 h-1.5 w-12 shrink-0 rounded-full bg-slate-300/90 dark:bg-slate-600 md:hidden"
+            className="mx-auto mb-2 mt-1 h-1 w-10 shrink-0 rounded-full bg-slate-300/90 dark:bg-slate-600 md:hidden"
           />
         )}
         {children}
@@ -141,7 +141,7 @@ function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
     <DialogPrimitive.Title
       data-slot="dialog-title"
       className={cn(
-        "font-heading text-base leading-snug font-extrabold",
+        "font-heading text-base leading-snug font-semibold tracking-tight",
         className
       )}
       {...props}

@@ -26,7 +26,7 @@ export function ThemeQuickToggle({ className }: { className?: string }) {
           : "Chuyển sang chế độ Tối"
       }
       className={cn(
-        "inline-flex size-9 shrink-0 items-center justify-center rounded-full border-2 border-[#EAE4DA] border-b-3 border-b-[#DCD3C4] bg-white text-slate-700 transition-all hover:bg-[#FEF3C7] hover:border-amber-200 hover:text-amber-600 active:translate-y-0.5 active:border-b-0 cursor-pointer dark:border-[#2D354C] dark:border-b-[#151A28] dark:bg-card dark:text-amber-300 dark:hover:bg-[#242B40]",
+        "inline-flex size-8.5 shrink-0 items-center justify-center rounded-full border border-slate-200/80 bg-white text-slate-600 shadow-2xs transition-colors hover:bg-slate-100 hover:text-slate-900 active:scale-95 cursor-pointer dark:border-white/10 dark:bg-[#131A26] dark:text-amber-300 dark:hover:bg-slate-800",
         className
       )}
     >
@@ -59,7 +59,7 @@ export function ThemeModeSelector() {
     <div
       role="radiogroup"
       aria-label="Chọn màu nền"
-      className="grid grid-cols-3 gap-2 rounded-2xl border-2 border-border bg-muted/50 p-1.5"
+      className="grid grid-cols-3 gap-1.5 rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80"
     >
       {THEME_OPTIONS.map((opt) => {
         const active = mounted && mode === opt.value;
@@ -72,10 +72,10 @@ export function ThemeModeSelector() {
             aria-checked={active}
             onClick={() => setTheme(opt.value)}
             className={cn(
-              "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-2xl border-2 border-b-4 px-2 py-2 text-xs sm:text-sm font-extrabold transition-all active:border-b-0 active:translate-y-[3px] cursor-pointer",
+              "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs sm:text-sm transition-all active:scale-[0.98] cursor-pointer",
               active
-                ? "border-emerald-600 border-b-emerald-700 bg-emerald-500 text-white"
-                : "border-transparent border-b-transparent text-muted-foreground hover:text-foreground"
+                ? "bg-white font-semibold text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white"
+                : "font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
             )}
           >
             <Icon className="size-4 shrink-0" />

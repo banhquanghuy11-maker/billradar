@@ -14,9 +14,7 @@ import { formatVND } from "@/src/lib/billing-date";
 import { readClientCache, writeClientCache } from "@/src/lib/client-cache";
 import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import type { GroupDTO } from "@/src/lib/groups";
-import { formatShortCompactVnd } from "@/src/lib/piggy";
 import { FREE_MAX_OWNED_GROUPS } from "@/src/lib/subscription";
-import { TingViEmptyIllustration } from "@/components/brand/tingvi-illustrations";
 import { ProCrownBadge } from "@/components/pro/pro-badge";
 import { usePro } from "@/components/pro/pro-context";
 import { BillCardListSkeleton } from "@/components/shared/tingvi-skeletons";
@@ -28,6 +26,20 @@ import { GroupIconBadge } from "./group-icon";
 import { JoinCodeDialog } from "./join-code-dialog";
 
 const GROUPS_CACHE_KEY = "tingvi:groups:v1";
+
+const AVATAR_TONES = [
+  "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/25 dark:text-emerald-200",
+  "bg-sky-100 text-sky-800 dark:bg-sky-500/25 dark:text-sky-200",
+  "bg-indigo-100 text-indigo-800 dark:bg-indigo-500/25 dark:text-indigo-200",
+  "bg-amber-100 text-amber-800 dark:bg-amber-500/25 dark:text-amber-200",
+] as const;
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 1).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
 
 export function GroupsManager() {
   const { isPro, openUpgradeModal } = usePro();
@@ -124,45 +136,49 @@ export function GroupsManager() {
     [groups, selectedGroupId]
   );
 
+  const showHeaderActions = loading || groups.length > 0;
+
   return (
     <div className="space-y-4">
-      {/* Đầu trang gọn 2 nút: + Tạo nhóm | Vào bằng mã */}
+      {/* Đầu trang gọn: chỉ hiện nút hành động khi đã có nhóm (tránh lặp với Empty State) */}
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-xl font-black tracking-tight text-foreground">
+        <h1 className="text-xl font-bold tracking-tight text-foreground">
           Nhóm
         </h1>
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => setJoinOpen(true)}
-          >
-            <KeyRound className="size-3.5 text-rose-500" />
-            <span>Vào bằng mã</span>
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            data-tour-id="pro-groups-create"
-            onClick={handleClickCreate}
-          >
-            <Plus className="size-4" />
-            <span>Tạo nhóm</span>
-            {reachedFreeGroupLimit && <ProCrownBadge size="xs" />}
-          </Button>
-        </div>
+        {showHeaderActions && (
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setJoinOpen(true)}
+            >
+              <KeyRound className="size-3.5 text-slate-600 dark:text-slate-300" />
+              <span>Vào bằng mã</span>
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              data-tour-id="pro-groups-create"
+              onClick={handleClickCreate}
+            >
+              <Plus className="size-4" />
+              <span>Tạo nhóm</span>
+              {reachedFreeGroupLimit && <ProCrownBadge size="xs" />}
+            </Button>
+          </div>
+        )}
       </div>
 
       {errorMessage && (
-        <Alert variant="destructive" className="rounded-2xl border-2">
+        <Alert variant="destructive" className="rounded-2xl border">
           <AlertCircle className="size-4" />
-          <AlertDescription className="flex items-center justify-between gap-2 text-xs font-bold">
+          <AlertDescription className="flex items-center justify-between gap-2 text-xs font-semibold">
             <span className="min-w-0 flex-1">{errorMessage}</span>
             <button
               type="button"
               onClick={() => void fetchGroups(false)}
-              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-current/25 bg-background/80 px-2.5 text-[11px] font-black text-foreground transition-colors hover:bg-background active:scale-95 cursor-pointer"
+              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-current/25 bg-background/80 px-2.5 text-[11px] font-semibold text-foreground transition-colors hover:bg-background active:scale-95 cursor-pointer"
             >
               <RotateCw className="size-3" />
               <span>Thử lại</span>
@@ -174,35 +190,39 @@ export function GroupsManager() {
       {loading ? (
         <BillCardListSkeleton count={3} />
       ) : groups.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-3xl border-2 border-dashed border-border bg-card/70 px-4 py-8 text-center">
-          <TingViEmptyIllustration variant="group" className="h-24 w-40" />
-          <div className="space-y-1 max-w-xs">
-            <h2 className="text-base font-black text-foreground">
+        <div className="mx-auto flex max-w-md flex-col items-center gap-4 rounded-3xl border border-slate-200/70 bg-white px-6 py-10 text-center shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] dark:border-white/8 dark:bg-[#131A26] dark:shadow-none">
+          <div className="flex size-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
+            <Users className="size-7" strokeWidth={1.8} />
+          </div>
+          <div className="space-y-1.5 max-w-xs">
+            <h2 className="text-base font-bold tracking-tight text-foreground">
               Chưa có nhóm chia tiền
             </h2>
-            <p className="text-xs font-medium leading-relaxed text-muted-foreground">
-              Chia tiền ăn uống, đi chơi hay tiền phòng tự động biết ai trả ai, có sẵn mã QR chuyển khoản.
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Chia tiền ăn uống, đi chơi hay tiền phòng tự động biết ai trả ai, kèm mã VietQR chuyển khoản 1 chạm.
             </p>
           </div>
           <div className="flex w-full max-w-xs flex-col gap-2 pt-1">
             <Button
               type="button"
-              size="sm"
+              size="default"
+              data-tour-id="pro-groups-create"
               onClick={handleClickCreate}
-              className="w-full rounded-xl font-bold"
+              className="w-full"
             >
               <Plus className="size-4" />
-              <span>Tạo nhóm chia tiền đầu tiên</span>
+              <span>Tạo nhóm chia tiền</span>
+              {reachedFreeGroupLimit && <ProCrownBadge size="xs" />}
             </Button>
             <Button
               type="button"
-              size="sm"
+              size="default"
               variant="outline"
               onClick={() => setJoinOpen(true)}
-              className="w-full rounded-xl font-bold"
+              className="w-full"
             >
-              <KeyRound className="size-3.5" />
-              <span>Vào nhóm bằng mã mời</span>
+              <KeyRound className="size-4 text-slate-500 dark:text-slate-400" />
+              <span>Vào bằng mã mời</span>
             </Button>
           </div>
         </div>
@@ -213,50 +233,48 @@ export function GroupsManager() {
             const net = g.my_net_balance ?? 0;
             const pending = g.pending_incoming_settlements_count ?? 0;
             const isLowFund = isFund && g.fund_balance <= g.low_fund_threshold;
+            const visibleMembers = (g.members ?? []).slice(0, 4);
+            const extraCount = Math.max(0, g.member_count - visibleMembers.length);
 
             return (
               <button
                 key={g.id}
                 type="button"
                 onClick={() => setSelectedGroupId(g.id)}
-                className="flex w-full items-center justify-between gap-3 rounded-3xl border-2 border-border border-b-4 bg-card p-3.5 text-left transition-all hover:border-emerald-300 active:border-b-2 active:translate-y-0.5 cursor-pointer dark:hover:border-emerald-800"
+                className="flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-200/70 bg-white p-4 text-left shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] transition-all hover:border-emerald-300/80 active:scale-[0.99] cursor-pointer dark:border-white/8 dark:bg-[#131A26] dark:shadow-none dark:hover:border-emerald-500/35"
               >
-                <div className="flex items-center gap-3 min-w-0 flex-1">
+                <div className="flex items-start gap-3 min-w-0 flex-1">
                   <div className="relative shrink-0">
                     <GroupIconBadge icon={g.icon} size="md" />
                     {(pending > 0 || isLowFund) && (
-                      <span className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-rose-500 text-[9px] font-black text-white ring-2 ring-card">
+                      <span className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-rose-500 text-[9px] font-bold text-white ring-2 ring-white dark:ring-[#131A26]">
                         {pending > 0 ? pending : "!"}
                       </span>
                     )}
                   </div>
 
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex items-center gap-1.5">
-                      <p className="truncate text-sm sm:text-base font-black text-foreground">
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="flex items-center gap-2">
+                      <p className="truncate text-sm sm:text-[15px] font-semibold text-slate-900 dark:text-slate-100">
                         {g.name}
                       </p>
                       <span
                         className={cn(
-                          "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-black",
+                          "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold",
                           isFund
-                            ? "bg-[#FEF3C7] text-amber-900 dark:bg-amber-950/70 dark:text-amber-200"
-                            : "bg-[#E0F2FE] text-sky-900 dark:bg-sky-950/70 dark:text-sky-200"
+                            ? "bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"
+                            : "bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300"
                         )}
                       >
                         {isFund ? "Quỹ chung" : "Chia tiền"}
                       </span>
-                      <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-bold text-muted-foreground tabular-nums">
-                        <Users className="size-3" />
-                        {g.member_count}
-                      </span>
                     </div>
 
-                    {/* Đúng 1 dòng trạng thái nổi bật duy nhất */}
+                    {/* Trạng thái số dư rõ ràng */}
                     {isFund ? (
                       <p
                         className={cn(
-                          "text-xs sm:text-sm font-black tabular-nums",
+                          "text-xs sm:text-sm font-semibold tabular-nums",
                           isLowFund
                             ? "text-rose-600 dark:text-rose-400"
                             : "text-emerald-600 dark:text-emerald-400"
@@ -268,25 +286,53 @@ export function GroupsManager() {
                     ) : (
                       <p
                         className={cn(
-                          "text-xs sm:text-sm font-black tabular-nums",
+                          "text-xs sm:text-sm font-semibold tabular-nums",
                           net > 0
                             ? "text-emerald-600 dark:text-emerald-400"
                             : net < 0
                               ? "text-rose-600 dark:text-rose-400"
-                              : "text-muted-foreground font-bold"
+                              : "text-muted-foreground font-medium"
                         )}
                       >
                         {net > 0
-                          ? `Bạn đang dư +${formatShortCompactVnd(net)}`
+                          ? `Bạn được nhận +${formatVND(net)}`
                           : net < 0
-                            ? `Bạn cần trả -${formatShortCompactVnd(Math.abs(net))}`
+                            ? `Bạn cần trả -${formatVND(Math.abs(net))}`
                             : "Đã sòng phẳng"}
                       </p>
                     )}
+
+                    {/* Avatar chữ cái xếp chồng gọn gàng + số thành viên */}
+                    <div className="flex items-center gap-2 pt-0.5">
+                      {visibleMembers.length > 0 && (
+                        <div className="flex -space-x-1.5">
+                          {visibleMembers.map((m, idx) => (
+                            <span
+                              key={m.participant_id}
+                              title={m.full_name}
+                              className={cn(
+                                "inline-flex size-5.5 items-center justify-center rounded-full text-[9px] font-bold ring-2 ring-white dark:ring-[#131A26]",
+                                AVATAR_TONES[idx % AVATAR_TONES.length]
+                              )}
+                            >
+                              {getInitials(m.full_name)}
+                            </span>
+                          ))}
+                          {extraCount > 0 && (
+                            <span className="inline-flex size-5.5 items-center justify-center rounded-full bg-slate-100 text-[9px] font-bold text-slate-600 ring-2 ring-white dark:bg-slate-800 dark:text-slate-300 dark:ring-[#131A26]">
+                              +{extraCount}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      <span className="text-[11px] font-medium text-muted-foreground tabular-nums">
+                        {g.member_count} thành viên
+                      </span>
+                    </div>
                   </div>
                 </div>
 
-                <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
+                <ChevronRight className="size-4.5 shrink-0 text-slate-400 dark:text-slate-500" />
               </button>
             );
           })}

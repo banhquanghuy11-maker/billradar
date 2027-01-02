@@ -5,11 +5,14 @@ import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   ArrowLeftRight,
+  Banknote,
   Eye,
   EyeOff,
+  Landmark,
+  Pencil,
   Plus,
   RotateCw,
-  Scale,
+  Wallet,
 } from "lucide-react";
 import { cn } from "cn";
 import { formatVND } from "@/src/lib/billing-date";
@@ -18,7 +21,6 @@ import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import { FREE_LIMITS } from "@/src/lib/pro-entitlements";
 import {
   getVnMonthKey,
-  getWalletVisual,
   type TransactionDTO,
   type WalletDTO,
 } from "@/src/lib/wallets";
@@ -57,6 +59,28 @@ function shiftMonthKey(monthKey: string, deltaMonths: number): string {
   const [y, m] = monthKey.split("-").map(Number);
   const d = new Date(Date.UTC(y, m - 1 + deltaMonths, 1));
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+function WalletSquircleBadge({ type }: { type: WalletDTO["type"] }) {
+  if (type === "cash") {
+    return (
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300">
+        <Banknote className="size-5" strokeWidth={1.9} />
+      </span>
+    );
+  }
+  if (type === "bank") {
+    return (
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-300">
+        <Landmark className="size-5" strokeWidth={1.9} />
+      </span>
+    );
+  }
+  return (
+    <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+      <Wallet className="size-5" strokeWidth={1.9} />
+    </span>
+  );
 }
 
 function WalletTabUrlSync({
@@ -253,14 +277,14 @@ export function WalletsDashboard() {
       </React.Suspense>
 
       {errorMessage && (
-        <Alert variant="destructive" className="rounded-2xl border-2">
+        <Alert variant="destructive" className="rounded-2xl border">
           <AlertCircle className="size-4" />
-          <AlertDescription className="flex items-center justify-between gap-2 text-xs font-bold">
+          <AlertDescription className="flex items-center justify-between gap-2 text-xs font-semibold">
             <span className="min-w-0 flex-1">{errorMessage}</span>
             <button
               type="button"
               onClick={() => void fetchMonthData(monthKey, false)}
-              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-current/25 bg-background/80 px-2.5 text-[11px] font-black text-foreground transition-colors hover:bg-background active:scale-95 cursor-pointer"
+              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-current/25 bg-background/80 px-2.5 text-[11px] font-semibold text-foreground transition-colors hover:bg-background active:scale-95 cursor-pointer"
             >
               <RotateCw className="size-3" />
               <span>Thử lại</span>
@@ -269,106 +293,114 @@ export function WalletsDashboard() {
         </Alert>
       )}
 
-      {/* 1. HERO WALLET SUMMARY — Đúng 1 thẻ gọn */}
-      <section className="rounded-3xl border-2 border-emerald-200 bg-gradient-to-br from-[#E8FBF3]/95 via-card to-[#E0F2FE]/45 p-4 shadow-[0_4px_0_0_rgba(15,23,42,0.04)] space-y-3.5 dark:border-emerald-900/70 dark:from-emerald-950/35 dark:via-card dark:to-card">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <p className="text-xs font-extrabold text-muted-foreground">
-              Tổng số dư
-            </p>
-            <p className="mt-0.5 text-3xl sm:text-4xl font-black tracking-tight text-foreground tabular-nums">
-              {loading ? (
-                <Skeleton className="h-9 w-40 rounded-xl" />
-              ) : hideAmounts ? (
-                "••••••••"
+      {/* 1. HERO WALLET SUMMARY — Thẻ ngân hàng gradient xanh lục bảo đồng bộ Trang chủ */}
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-950 via-emerald-800 to-teal-700 p-5 text-white shadow-[0_16px_36px_-12px_rgba(6,78,59,0.52)] ring-1 ring-inset ring-white/15">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-12 -top-12 size-44 rounded-full bg-teal-300/20 blur-3xl"
+        />
+        <div className="relative space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-emerald-100/80">
+                Tổng số dư
+              </p>
+              <p className="mt-1 text-3xl sm:text-4xl font-bold tracking-tight text-white tabular-nums">
+                {loading ? (
+                  <Skeleton className="h-9 w-40 rounded-xl bg-white/15" />
+                ) : hideAmounts ? (
+                  "••••••••"
+                ) : (
+                  <AnimatedNumber value={totalBalance} formatter={formatVND} />
+                )}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={toggleHideAmounts}
+              aria-label={hideAmounts ? "Hiện số tiền" : "Ẩn số tiền"}
+              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/12 text-white ring-1 ring-inset ring-white/20 backdrop-blur-md transition-all hover:bg-white/20 active:scale-95 cursor-pointer"
+            >
+              {hideAmounts ? (
+                <EyeOff className="size-4 text-emerald-100" />
               ) : (
-                <AnimatedNumber value={totalBalance} />
+                <Eye className="size-4 text-emerald-100" />
               )}
-            </p>
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={toggleHideAmounts}
-            aria-label={hideAmounts ? "Hiện số tiền" : "Ẩn số tiền"}
-            className="flex size-9 shrink-0 items-center justify-center rounded-full border-2 border-border bg-card/90 text-muted-foreground hover:text-foreground cursor-pointer"
-          >
-            {hideAmounts ? (
-              <EyeOff className="size-4" />
-            ) : (
-              <Eye className="size-4 text-sky-600 dark:text-sky-400" />
-            )}
-          </button>
-        </div>
 
-        <div className="grid grid-cols-2 gap-2">
-          <Button
-            type="button"
-            size="sm"
-            data-tour-id="pro-wallets-add"
-            onClick={handleOpenCreateWallet}
-            className="w-full"
-          >
-            <Plus className="size-4" />
-            Thêm ví
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={wallets.length < 2}
-            onClick={() => setTransferOpen(true)}
-            className="w-full"
-          >
-            <ArrowLeftRight className="size-4 text-emerald-600 dark:text-emerald-400" />
-            Chuyển ví
-          </Button>
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              data-tour-id="pro-wallets-add"
+              onClick={handleOpenCreateWallet}
+              className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-white px-3 text-xs font-semibold text-emerald-950 shadow-sm transition-all hover:bg-emerald-50 active:scale-[0.98] cursor-pointer"
+            >
+              <Plus className="size-4 stroke-[2.2]" />
+              <span>Thêm ví</span>
+            </button>
+            <button
+              type="button"
+              disabled={wallets.length < 2}
+              onClick={() => setTransferOpen(true)}
+              className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-white/12 px-3 text-xs font-semibold text-white ring-1 ring-inset ring-white/20 backdrop-blur-md transition-all hover:bg-white/20 active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+            >
+              <ArrowLeftRight className="size-4 text-emerald-200" />
+              <span>Chuyển ví</span>
+            </button>
+          </div>
         </div>
       </section>
 
-      {/* 2. THANH CHUYỂN TAB VIÊN THUỐC (4 TAB NGANG) */}
-      <div
-        role="tablist"
-        aria-label="Mục quản lý ví"
-        className="grid grid-cols-4 gap-1 rounded-2xl border-2 border-border bg-muted/45 p-1"
-      >
-        {SUB_TABS.map((t) => {
-          const active = activeTab === t.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => handleSelectTab(t.id)}
-              className={cn(
-                "min-h-9 rounded-xl px-1.5 text-xs font-black whitespace-nowrap transition-all cursor-pointer",
-                active
-                  ? "bg-card text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {t.label}
-            </button>
-          );
-        })}
+      {/* 2. THANH SUB-TAB SEGMENTED MƯỢT */}
+      <div className="overflow-x-auto no-scrollbar">
+        <div
+          role="tablist"
+          aria-label="Mục quản lý ví"
+          className="grid min-w-[320px] grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80"
+        >
+          {SUB_TABS.map((t) => {
+            const active = activeTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => handleSelectTab(t.id)}
+                className={cn(
+                  "min-h-9 rounded-lg px-2 text-xs whitespace-nowrap transition-all cursor-pointer",
+                  active
+                    ? "bg-white font-semibold text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white"
+                    : "font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                )}
+              >
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* 3. NỘI DUNG TỪNG TAB */}
       {activeTab === "wallets" && (
         <div className="space-y-4">
           {loading ? (
-            <div className="space-y-2">
-              <Skeleton className="h-16 w-full rounded-2xl" />
-              <Skeleton className="h-16 w-full rounded-2xl" />
-              <Skeleton className="h-16 w-full rounded-2xl" />
+            <div className="space-y-2.5">
+              <Skeleton className="h-18 w-full rounded-2xl" />
+              <Skeleton className="h-18 w-full rounded-2xl" />
+              <Skeleton className="h-18 w-full rounded-2xl" />
             </div>
           ) : wallets.length === 0 ? (
-            <div className="rounded-3xl border-2 border-dashed border-border bg-card/60 px-4 py-7 text-center space-y-3">
+            <div className="rounded-2xl border border-slate-200/70 bg-white px-5 py-8 text-center shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] space-y-3.5 dark:border-white/8 dark:bg-[#131A26] dark:shadow-none">
+              <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
+                <Wallet className="size-6" strokeWidth={1.8} />
+              </div>
               <div className="space-y-1">
-                <p className="text-sm font-black text-foreground">
+                <p className="text-sm font-semibold text-foreground">
                   Chưa có ví nào
                 </p>
-                <p className="mx-auto max-w-xs text-xs font-medium leading-relaxed text-muted-foreground">
+                <p className="mx-auto max-w-xs text-xs leading-relaxed text-muted-foreground">
                   Tạo ví Tiền mặt hoặc Ngân hàng để tách riêng từng nguồn tiền và xem tổng số dư rõ ràng.
                 </p>
               </div>
@@ -376,65 +408,56 @@ export function WalletsDashboard() {
                 type="button"
                 size="sm"
                 onClick={handleOpenCreateWallet}
-                className="rounded-xl font-bold"
+                className="rounded-xl font-semibold"
               >
                 <Plus className="size-4" />
                 <span>Tạo ví đầu tiên</span>
               </Button>
             </div>
           ) : (
-            <div className="space-y-2">
-              {wallets.map((w) => {
-                const vis = getWalletVisual(w.color, w.type);
-                return (
-                  <div
-                    key={w.id}
-                    className="flex w-full items-center justify-between gap-2.5 rounded-2xl border-2 border-border bg-card px-3.5 py-3 transition-all hover:border-emerald-300 dark:hover:border-emerald-800"
+            <div className="space-y-2.5">
+              {wallets.map((w) => (
+                <div
+                  key={w.id}
+                  className="flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-200/70 bg-white px-3.5 py-3 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] transition-all hover:border-emerald-300/80 dark:border-white/8 dark:bg-[#131A26] dark:shadow-none dark:hover:border-emerald-500/35"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingWallet(w);
+                      setWalletDialogOpen(true);
+                    }}
+                    className="flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer"
                   >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingWallet(w);
-                        setWalletDialogOpen(true);
-                      }}
-                      className="flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer"
-                    >
-                      <span
-                        className={cn(
-                          "flex size-10 shrink-0 items-center justify-center rounded-2xl text-lg shadow-xs",
-                          vis.badgeBg
-                        )}
-                      >
-                        {vis.emoji}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <p className="truncate text-sm font-black text-foreground">
-                            {w.name}
-                          </p>
-                          {w.is_default && (
-                            <span className="shrink-0 rounded-full bg-[#E8FBF3] px-1.5 py-0.5 text-[9px] font-black text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">
-                              Chính
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-sm font-black text-foreground tabular-nums whitespace-nowrap">
-                          {hideAmounts ? "••••••" : formatVND(w.balance)}
+                    <WalletSquircleBadge type={w.type} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                          {w.name}
                         </p>
+                        {w.is_default && (
+                          <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                            Mặc định
+                          </span>
+                        )}
                       </div>
-                    </button>
+                      <p className="mt-0.5 text-[15px] font-bold text-slate-900 tabular-nums whitespace-nowrap dark:text-white">
+                        {hideAmounts ? "••••••" : formatVND(w.balance)}
+                      </p>
+                    </div>
+                  </button>
 
-                    <button
-                      type="button"
-                      onClick={() => setReconcileWalletId(w.id)}
-                      className="inline-flex h-8 shrink-0 items-center gap-1 rounded-xl border-2 border-border bg-muted/50 px-2.5 text-[11px] font-extrabold text-foreground transition-colors hover:border-emerald-300 hover:bg-[#E8FBF3]/60 active:scale-95 cursor-pointer dark:hover:bg-emerald-950/40"
-                    >
-                      <Scale className="size-3.5 text-emerald-600 dark:text-emerald-400" />
-                      <span>Sửa số dư</span>
-                    </button>
-                  </div>
-                );
-              })}
+                  <button
+                    type="button"
+                    onClick={() => setReconcileWalletId(w.id)}
+                    aria-label={`Cập nhật số dư ${w.name}`}
+                    className="inline-flex h-8.5 shrink-0 items-center gap-1.5 rounded-xl bg-slate-100 px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-emerald-50 hover:text-emerald-700 active:scale-95 cursor-pointer dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-emerald-500/15 dark:hover:text-emerald-300"
+                  >
+                    <Pencil className="size-3.5" strokeWidth={2} />
+                    <span>Sửa số dư</span>
+                  </button>
+                </div>
+              ))}
             </div>
           )}
 

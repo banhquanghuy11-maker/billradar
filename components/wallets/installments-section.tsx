@@ -3,11 +3,16 @@
 import * as React from "react";
 import {
   AlertCircle,
+  Bike,
   CheckCircle2,
   Clock3,
+  CreditCard,
+  Landmark,
+  Laptop,
   Loader2,
   Plus,
   RotateCw,
+  Smartphone,
   Trash2,
   WalletCards,
 } from "lucide-react";
@@ -44,13 +49,41 @@ interface InstallmentsSectionProps {
   onWalletBalanceChanged?: (updatedWallet: WalletDTO) => void;
 }
 
-const CATEGORY_LABELS: Record<string, string> = {
-  vehicle: "🏍️",
-  phone: "📱",
-  electronics: "💻",
-  credit_card: "💳",
-  other: "🏦",
-};
+function InstallmentCategoryBadge({ category }: { category: string }) {
+  if (category === "vehicle") {
+    return (
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-300">
+        <Bike className="size-5" strokeWidth={1.9} />
+      </span>
+    );
+  }
+  if (category === "phone") {
+    return (
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+        <Smartphone className="size-5" strokeWidth={1.9} />
+      </span>
+    );
+  }
+  if (category === "electronics") {
+    return (
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300">
+        <Laptop className="size-5" strokeWidth={1.9} />
+      </span>
+    );
+  }
+  if (category === "credit_card") {
+    return (
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300">
+        <CreditCard className="size-5" strokeWidth={1.9} />
+      </span>
+    );
+  }
+  return (
+    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300">
+      <Landmark className="size-5" strokeWidth={1.9} />
+    </span>
+  );
+}
 
 function getStatusLabel(installment: InstallmentDTO): {
   label: string;
@@ -228,40 +261,38 @@ export function InstallmentsSection({
     return (
       <article
         key={item.id}
-        className="space-y-3 rounded-2xl border border-border bg-card p-3.5"
+        className="space-y-3 rounded-2xl border border-slate-200/70 bg-white p-4 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] dark:border-white/8 dark:bg-[#131A26] dark:shadow-none"
       >
         <button
           type="button"
           onClick={() => setDetails(item)}
-          className="w-full text-left"
+          className="w-full text-left cursor-pointer"
           aria-label={`Xem chi tiết khoản góp ${item.name}`}
         >
           <div className="flex items-start justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-xl">
-                {CATEGORY_LABELS[item.category] ?? CATEGORY_LABELS.other}
-              </span>
+            <div className="flex min-w-0 items-center gap-3">
+              <InstallmentCategoryBadge category={item.category} />
               <div className="min-w-0">
-                <p className="truncate text-sm font-bold">{item.name}</p>
+                <p className="truncate text-sm font-semibold text-foreground">{item.name}</p>
                 <p className="truncate text-xs text-muted-foreground">
                   {item.creditor_name || "Khoản trả góp"}
                 </p>
               </div>
             </div>
-            <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-bold ${status.className}`}>
+            <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${status.className}`}>
               {status.label}
             </span>
           </div>
           <div className="mt-3 flex items-center justify-between text-xs">
-            <span className="font-semibold text-muted-foreground">
+            <span className="font-medium text-muted-foreground tabular-nums">
               {item.paid_periods} / {item.total_periods} kỳ
             </span>
-            <span className="font-bold tabular-nums">
+            <span className="font-semibold text-foreground tabular-nums">
               Còn lại {hideNumbers ? "••••" : formatVND(item.overview.remainingAmount)}
             </span>
           </div>
           <div
-            className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted"
+            className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
             role="progressbar"
             aria-label={`Đã đóng ${item.paid_periods} trên ${item.total_periods} kỳ`}
             aria-valuemin={0}
@@ -269,7 +300,7 @@ export function InstallmentsSection({
             aria-valuenow={item.paid_periods}
           >
             <div
-              className="h-full rounded-full bg-emerald-500"
+              className="h-full rounded-full bg-emerald-500 transition-all duration-300"
               style={{ width: `${item.overview.progressPercent}%` }}
             />
           </div>
@@ -319,22 +350,22 @@ export function InstallmentsSection({
         </Alert>
       )}
       <div className="grid grid-cols-2 gap-2.5">
-        <Card className="border-emerald-200 dark:border-emerald-900">
+        <Card>
           <CardContent className="p-3.5">
-            <p className="text-[11px] font-semibold text-muted-foreground">
+            <p className="text-[11px] font-medium text-muted-foreground">
               Phải góp tháng này
             </p>
-            <p className="mt-1 text-lg font-black tabular-nums text-emerald-700 dark:text-emerald-300">
+            <p className="mt-1 text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
               {hideNumbers ? "••••••" : formatVND(summary.dueThisMonthTotal)}
             </p>
           </CardContent>
         </Card>
-        <Card className="border-sky-200 dark:border-sky-900">
+        <Card>
           <CardContent className="p-3.5">
-            <p className="text-[11px] font-semibold text-muted-foreground">
+            <p className="text-[11px] font-medium text-muted-foreground">
               Còn lại
             </p>
-            <p className="mt-1 text-lg font-black tabular-nums text-sky-700 dark:text-sky-300">
+            <p className="mt-1 text-lg font-bold tabular-nums text-slate-900 dark:text-white">
               {hideNumbers ? "••••••" : formatVND(summary.remainingTotal)}
             </p>
           </CardContent>
@@ -346,7 +377,7 @@ export function InstallmentsSection({
       </Button>
 
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-bold">Đang trả góp ({summary.activeCount})</h3>
+        <h3 className="text-sm font-semibold">Đang trả góp ({summary.activeCount})</h3>
         <span className="text-xs text-muted-foreground">
           <WalletCards className="mr-1 inline size-3.5" />
           Theo dõi theo kỳ
@@ -360,11 +391,13 @@ export function InstallmentsSection({
       ) : active.length ? (
         <div className="space-y-2.5">{active.map(renderInstallment)}</div>
       ) : (
-        <Card className="border-dashed">
-          <CardContent className="flex flex-col items-center gap-3 py-8 px-4 text-center">
-            <Clock3 className="size-8 text-muted-foreground" />
+        <Card>
+          <CardContent className="flex flex-col items-center gap-3 py-8 px-5 text-center">
+            <div className="flex size-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
+              <Clock3 className="size-6" strokeWidth={1.8} />
+            </div>
             <div className="space-y-1">
-              <p className="text-sm font-bold text-foreground">
+              <p className="text-sm font-semibold text-foreground">
                 Chưa có khoản nào
               </p>
               <p className="mx-auto max-w-xs text-xs leading-relaxed text-muted-foreground">
@@ -375,7 +408,7 @@ export function InstallmentsSection({
               type="button"
               size="sm"
               onClick={openCreate}
-              className="rounded-xl font-bold"
+              className="rounded-xl font-semibold"
             >
               <Plus className="size-4" />
               <span>Thêm khoản trả góp đầu tiên</span>

@@ -7,9 +7,9 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-be-vietnam-pro), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
-  --font-heading: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-be-vietnam-pro), ui-sans-serif, system-ui, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -49,74 +49,74 @@
 }
 
 :root {
-  /* TingVí Chibi Cute — Kem sữa ấm áp, viền pastel dịu mắt */
-  --background: #fffbf5;
-  --foreground: #232836;
+  /* TingVí Fintech — Light Mode sạch, tương phản cao chuẩn Apple Wallet / Revolut */
+  --background: #f5f7fa;
+  --foreground: #0f172a;
   --card: #ffffff;
-  --card-foreground: #232836;
+  --card-foreground: #0f172a;
   --popover: #ffffff;
-  --popover-foreground: #232836;
-  --primary: #10b981;
+  --popover-foreground: #0f172a;
+  --primary: #059669;
   --primary-foreground: #ffffff;
-  --secondary: #ffe4ec;
-  --secondary-foreground: #be123c;
-  --muted: #f6f0e6;
-  --muted-foreground: #666a78;
-  --accent: #e8fbf3;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #0f172a;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --accent: #ecfdf5;
   --accent-foreground: #047857;
-  --destructive: #f43f5e;
-  --border: #eae4da;
-  --input: #dfd7ca;
-  --ring: #10b981;
-  --chart-1: #10b981;
-  --chart-2: #f43f5e;
-  --chart-3: #f59e0b;
-  --chart-4: #0ea5e9;
-  --chart-5: #8b5cf6;
+  --destructive: #e11d48;
+  --border: #e2e8f0;
+  --input: #e2e8f0;
+  --ring: #059669;
+  --chart-1: #059669;
+  --chart-2: #e11d48;
+  --chart-3: #d97706;
+  --chart-4: #0284c7;
+  --chart-5: #7c3aed;
   --radius: 1rem;
-  --sidebar: #fffdf9;
-  --sidebar-foreground: #232836;
-  --sidebar-primary: #10b981;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #0f172a;
+  --sidebar-primary: #059669;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #e8fbf3;
+  --sidebar-accent: #ecfdf5;
   --sidebar-accent-foreground: #047857;
-  --sidebar-border: #eae4da;
-  --sidebar-ring: #10b981;
+  --sidebar-border: #e2e8f0;
+  --sidebar-ring: #059669;
 }
 
 .dark {
-  /* TingVí 3.0 Dark — Nền tối dịu mắt #12161C, chữ sắc nét, input & biểu đồ dễ đọc */
-  --background: #12161c;
-  --foreground: #f4f6fa;
-  --card: #1a202b;
-  --card-foreground: #f4f6fa;
-  --popover: #1a202b;
-  --popover-foreground: #f4f6fa;
-  --primary: #34d399;
+  /* TingVí Fintech — Dark Mode sâu, sắc nét, dịu mắt */
+  --background: #0b0f17;
+  --foreground: #f8fafc;
+  --card: #131a26;
+  --card-foreground: #f8fafc;
+  --popover: #131a26;
+  --popover-foreground: #f8fafc;
+  --primary: #10b981;
   --primary-foreground: #052e23;
-  --secondary: #351f30;
-  --secondary-foreground: #fda4af;
-  --muted: #222938;
-  --muted-foreground: #a5b1c8;
-  --accent: #13352b;
+  --secondary: #1e293b;
+  --secondary-foreground: #f8fafc;
+  --muted: #1b2434;
+  --muted-foreground: #94a3b8;
+  --accent: #064e3b;
   --accent-foreground: #6ee7b7;
   --destructive: #fb7185;
-  --border: #2c3547;
-  --input: #39445b;
-  --ring: #34d399;
-  --chart-1: #34d399;
+  --border: rgba(255, 255, 255, 0.08);
+  --input: rgba(255, 255, 255, 0.12);
+  --ring: #10b981;
+  --chart-1: #10b981;
   --chart-2: #fb7185;
   --chart-3: #fbbf24;
   --chart-4: #38bdf8;
   --chart-5: #a78bfa;
-  --sidebar: #161b24;
-  --sidebar-foreground: #f4f6fa;
-  --sidebar-primary: #34d399;
+  --sidebar: #0f1522;
+  --sidebar-foreground: #f8fafc;
+  --sidebar-primary: #10b981;
   --sidebar-primary-foreground: #052e23;
-  --sidebar-accent: #13352b;
+  --sidebar-accent: rgba(16, 185, 129, 0.14);
   --sidebar-accent-foreground: #6ee7b7;
-  --sidebar-border: #2c3547;
-  --sidebar-ring: #34d399;
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --sidebar-ring: #10b981;
 }
 
 @keyframes tingvi-float {
@@ -299,7 +299,7 @@
 
   html {
     @apply font-sans;
-    font-family: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-be-vietnam-pro), ui-sans-serif, system-ui, sans-serif;
     overflow-x: hidden;
     max-width: 100%;
     text-size-adjust: 100%;
@@ -308,7 +308,7 @@
 
   body {
     @apply bg-background text-foreground;
-    font-family: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-be-vietnam-pro), ui-sans-serif, system-ui, sans-serif;
     overflow-x: hidden;
     max-width: 100%;
     min-height: 100dvh;
@@ -329,8 +329,12 @@
   select,
   textarea,
   label {
-    font-family: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-be-vietnam-pro), ui-sans-serif, system-ui, sans-serif;
     touch-action: manipulation;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
   }
 }
 

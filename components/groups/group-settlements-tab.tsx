@@ -197,25 +197,25 @@ export function GroupSettlementsTab({
     return (
       <div className="space-y-3">
         <div className="grid grid-cols-2 gap-2.5">
-          <div className="rounded-2xl border-2 border-emerald-200 bg-[#E8FBF3]/55 p-3 dark:border-emerald-900/60 dark:bg-emerald-950/30">
-            <p className="text-[11px] font-extrabold text-muted-foreground">
+          <div className="rounded-2xl border border-slate-200/70 bg-white p-3.5 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.06)] dark:border-white/8 dark:bg-[#131A26] dark:shadow-none">
+            <p className="text-[11px] font-medium text-muted-foreground">
               Tổng đã góp quỹ
             </p>
-            <p className="mt-0.5 text-lg font-black text-emerald-700 dark:text-emerald-300 tabular-nums">
+            <p className="mt-1 text-lg font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
               +{formatShortCompactVnd(totalDeposits)}
             </p>
           </div>
-          <div className="rounded-2xl border-2 border-rose-200 bg-[#FFE4EC]/50 p-3 dark:border-rose-900/60 dark:bg-rose-950/30">
-            <p className="text-[11px] font-extrabold text-muted-foreground">
+          <div className="rounded-2xl border border-slate-200/70 bg-white p-3.5 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.06)] dark:border-white/8 dark:bg-[#131A26] dark:shadow-none">
+            <p className="text-[11px] font-medium text-muted-foreground">
               Tổng đã chi từ quỹ
             </p>
-            <p className="mt-0.5 text-lg font-black text-rose-600 dark:text-rose-400 tabular-nums">
+            <p className="mt-1 text-lg font-bold text-rose-600 dark:text-rose-400 tabular-nums">
               -{formatShortCompactVnd(totalSpends)}
             </p>
           </div>
         </div>
 
-        <div className="rounded-2xl border-2 border-border bg-card p-3.5 space-y-2.5">
+        <div className="rounded-2xl border border-slate-200/70 bg-white p-4 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.06)] space-y-2.5 dark:border-white/8 dark:bg-[#131A26] dark:shadow-none">
           <p className="text-xs font-black text-foreground">
             Đóng góp theo thành viên
           </p>
@@ -365,11 +365,11 @@ export function GroupSettlementsTab({
 
       {/* 2. Danh sách lệnh cấn trừ tối giản */}
       {simplifiedDebts.transfers.length === 0 ? (
-        <div className="rounded-2xl border-2 border-dashed border-emerald-200 bg-[#E8FBF3]/40 px-4 py-6 text-center dark:border-emerald-900/60 dark:bg-emerald-950/20">
-          <p className="text-sm font-black text-emerald-700 dark:text-emerald-300">
-            🎉 Cả nhóm đã sòng phẳng!
+        <div className="rounded-2xl border border-emerald-200/70 bg-emerald-50/70 px-4 py-6 text-center dark:border-emerald-500/20 dark:bg-emerald-500/10">
+          <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-300">
+            Cả nhóm đã sòng phẳng
           </p>
-          <p className="mt-0.5 text-xs font-semibold text-muted-foreground">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             Không còn khoản nợ chéo nào cần chuyển.
           </p>
         </div>

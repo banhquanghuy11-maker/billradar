@@ -445,7 +445,7 @@ export function WalletTransferDialog({
             )}
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-extrabold">Từ ví</Label>
+              <Label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Từ ví</Label>
               <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
                 {wallets.map((w) => {
                   const vis = getWalletVisual(w.color, w.type);
@@ -455,10 +455,10 @@ export function WalletTransferDialog({
                       type="button"
                       onClick={() => setFromId(w.id)}
                       className={cn(
-                        "min-h-9 shrink-0 rounded-full border-2 px-3 text-xs font-extrabold whitespace-nowrap cursor-pointer",
+                        "min-h-9 shrink-0 rounded-full border px-3 text-xs whitespace-nowrap transition-colors cursor-pointer",
                         fromId === w.id
-                          ? "border-rose-500 bg-[#FFE4EC] text-rose-900 dark:bg-rose-950/60 dark:text-rose-200"
-                          : "border-border bg-card text-foreground"
+                          ? "border-emerald-600 bg-emerald-600 font-semibold text-white"
+                          : "border-slate-200/80 bg-white font-medium text-foreground dark:border-white/10 dark:bg-slate-800/60"
                       )}
                     >
                       {vis.emoji} {w.name}
@@ -469,7 +469,7 @@ export function WalletTransferDialog({
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-extrabold">Sang ví</Label>
+              <Label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Sang ví</Label>
               <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
                 {wallets.map((w) => {
                   const vis = getWalletVisual(w.color, w.type);
@@ -479,10 +479,10 @@ export function WalletTransferDialog({
                       type="button"
                       onClick={() => setToId(w.id)}
                       className={cn(
-                        "min-h-9 shrink-0 rounded-full border-2 px-3 text-xs font-extrabold whitespace-nowrap cursor-pointer",
+                        "min-h-9 shrink-0 rounded-full border px-3 text-xs whitespace-nowrap transition-colors cursor-pointer",
                         toId === w.id
-                          ? "border-emerald-500 bg-[#E8FBF3] text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200"
-                          : "border-border bg-card text-foreground"
+                          ? "border-emerald-600 bg-emerald-600 font-semibold text-white"
+                          : "border-slate-200/80 bg-white font-medium text-foreground dark:border-white/10 dark:bg-slate-800/60"
                       )}
                     >
                       {vis.emoji} {w.name}

@@ -21,24 +21,24 @@ function getToneClasses(tone: string) {
   if (tone === "pink") {
     return {
       wrapper:
-        "border-rose-200 bg-gradient-to-r from-[#FFE4EC] via-[#FFF6F9] to-[#FEF3C7]/60 text-rose-950 dark:border-rose-800/80 dark:from-rose-950/55 dark:via-[#241A24] dark:to-amber-950/25 dark:text-rose-100",
-      icon: "bg-rose-500 text-white",
-      cta: "border-rose-600 border-b-rose-700 bg-rose-500 text-white hover:bg-rose-400",
+        "border-rose-200/80 bg-rose-50/80 text-rose-950 dark:border-rose-500/25 dark:bg-rose-500/12 dark:text-rose-100",
+      icon: "bg-rose-600 text-white",
+      cta: "bg-rose-600 text-white hover:bg-rose-700",
     };
   }
   if (tone === "cream") {
     return {
       wrapper:
-        "border-amber-200 bg-gradient-to-r from-[#FEF3C7] via-[#FFFBF5] to-[#FFE4EC]/50 text-amber-950 dark:border-amber-800/80 dark:from-amber-950/50 dark:via-[#231F18] dark:to-rose-950/20 dark:text-amber-100",
-      icon: "bg-amber-500 text-white",
-      cta: "border-amber-600 border-b-amber-700 bg-amber-500 text-white hover:bg-amber-400",
+        "border-amber-200/80 bg-amber-50/80 text-amber-950 dark:border-amber-500/25 dark:bg-amber-500/12 dark:text-amber-100",
+      icon: "bg-amber-600 text-white",
+      cta: "bg-amber-600 text-white hover:bg-amber-700",
     };
   }
   return {
     wrapper:
-      "border-emerald-200 bg-gradient-to-r from-[#E8FBF3] via-[#F4FFFA] to-[#E0F2FE]/60 text-emerald-950 dark:border-emerald-800/80 dark:from-emerald-950/55 dark:via-[#162321] dark:to-sky-950/30 dark:text-emerald-100",
-    icon: "bg-emerald-500 text-white",
-    cta: "border-emerald-600 border-b-emerald-700 bg-emerald-500 text-white hover:bg-emerald-400",
+      "border-emerald-200/80 bg-emerald-50/80 text-emerald-950 dark:border-emerald-500/25 dark:bg-emerald-500/12 dark:text-emerald-100",
+    icon: "bg-emerald-600 text-white",
+    cta: "bg-emerald-600 text-white hover:bg-emerald-700",
   };
 }
 

@@ -80,27 +80,27 @@ function formatPointsLabel(points: number): string {
 function RedeemItemIcon({ code }: { code: RedeemRewardCode }) {
   if (code === "streak_freeze_1x") {
     return (
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-teal-500/20 bg-teal-500/10 text-teal-600 dark:border-teal-400/25 dark:bg-teal-400/10 dark:text-teal-300">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-600 dark:bg-teal-500/15 dark:text-teal-300">
         <Shield className="size-4.5" strokeWidth={1.9} />
       </span>
     );
   }
   if (code === "pro_7d") {
     return (
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-indigo-500/20 bg-indigo-500/10 text-indigo-700 dark:border-indigo-400/25 dark:bg-indigo-400/10 dark:text-indigo-300">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
         <Zap className="size-4.5" strokeWidth={1.9} />
       </span>
     );
   }
   if (code === "pro_30d") {
     return (
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-slate-500/20 bg-slate-500/10 text-slate-700 dark:border-slate-400/25 dark:bg-slate-400/10 dark:text-slate-200">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
         <Crown className="size-4.5" strokeWidth={1.9} />
       </span>
     );
   }
   return (
-    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-amber-500/25 bg-amber-500/10 text-amber-600 dark:border-amber-400/25 dark:bg-amber-400/10 dark:text-amber-300">
+    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300">
       <Banknote className="size-4.5" strokeWidth={1.9} />
     </span>
   );
@@ -420,28 +420,28 @@ export function RewardShopDialog() {
             </div>
           </div>
 
-          {/* Thẻ số dư xanh lục bảo */}
-          <div className="flex items-center justify-between gap-2 rounded-2xl border border-emerald-500/25 bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 px-3.5 py-2.5 text-white shadow-xs dark:border-emerald-500/20 dark:from-emerald-950 dark:via-teal-950 dark:to-slate-900">
+          {/* Thẻ số dư gradient xanh lục bảo đồng bộ TingVí 2.0 */}
+          <div className="relative overflow-hidden flex items-center justify-between gap-2 rounded-2xl bg-gradient-to-br from-emerald-950 via-emerald-800 to-teal-700 px-3.5 py-3 text-white shadow-[0_8px_20px_-8px_rgba(6,78,59,0.5)] ring-1 ring-inset ring-white/15">
             <div className="flex min-w-0 items-center gap-2">
               <TingCoinIcon size={20} />
-              <span className="truncate text-sm font-extrabold tracking-tight tabular-nums">
+              <span className="truncate text-sm font-bold tracking-tight tabular-nums">
                 {displayCoins.toLocaleString("vi-VN")}{" "}
-                <span className="font-semibold text-white/90">Điểm Ting</span>
+                <span className="font-medium text-emerald-100/85">Điểm Ting</span>
               </span>
             </div>
-            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white/95 backdrop-blur-xs tabular-nums">
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/12 px-2.5 py-1 text-[11px] font-medium text-white/95 ring-1 ring-inset ring-white/18 backdrop-blur-sm tabular-nums">
               <Shield className="size-3.5 text-teal-200" strokeWidth={2} />
               <span>
-                Khiên giữ chuỗi:{" "}
-                <strong className="font-bold text-white">{displayFreezes}</strong>
+                Khiên:{" "}
+                <strong className="font-semibold text-white">{displayFreezes}</strong>
               </span>
             </span>
           </div>
 
-          {/* 2 tab icon Lucide nét mảnh */}
+          {/* 2 tab segmented sạch chuẩn TingVí 2.0 */}
           <div
             role="tablist"
-            className="grid grid-cols-2 gap-1 rounded-xl border border-border/80 bg-muted/60 p-1"
+            className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80"
           >
             <button
               type="button"
@@ -453,10 +453,10 @@ export function RewardShopDialog() {
                 setFeedback(null);
               }}
               className={cn(
-                "inline-flex min-h-8.5 items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
+                "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg text-xs transition-all cursor-pointer",
                 tab === "wheel"
-                  ? "bg-card text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
+                  ? "bg-white font-semibold text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white"
+                  : "font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
               )}
             >
               <Disc3 className="size-3.5" strokeWidth={2} />
@@ -472,10 +472,10 @@ export function RewardShopDialog() {
                 setFeedback(null);
               }}
               className={cn(
-                "inline-flex min-h-8.5 items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
+                "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg text-xs transition-all cursor-pointer",
                 tab === "pro"
-                  ? "bg-card text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
+                  ? "bg-white font-semibold text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white"
+                  : "font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
               )}
             >
               <Gift className="size-3.5" strokeWidth={2} />
@@ -588,8 +588,8 @@ export function RewardShopDialog() {
                       className={cn(
                         "rounded-2xl border p-3.5 transition-colors",
                         blockedCash
-                          ? "border-border/75 bg-muted/20"
-                          : "border-border/80 bg-card"
+                          ? "border-slate-200/60 bg-slate-50/70 dark:border-white/6 dark:bg-slate-800/30"
+                          : "border-slate-200/70 bg-white shadow-[0_2px_10px_-4px_rgba(15,23,42,0.06)] dark:border-white/8 dark:bg-[#131A26] dark:shadow-none"
                       )}
                     >
                       <div className="flex items-start justify-between gap-3">

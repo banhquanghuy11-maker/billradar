@@ -153,7 +153,7 @@ export function ProfileEditDialog({
             ) : (
               <>
                 <div className="space-y-1.5">
-                  <p className="text-xs font-extrabold text-muted-foreground">
+                  <p className="text-xs font-semibold text-muted-foreground">
                     Bạn thuộc nhóm nào?
                   </p>
                   <div className="grid grid-cols-2 gap-2">
@@ -166,13 +166,12 @@ export function ProfileEditDialog({
                           type="button"
                           onClick={() => setPersona(key)}
                           className={cn(
-                            "flex min-h-10 items-center gap-2 rounded-2xl border-2 border-b-3 px-3 py-1.5 text-left text-xs font-black cursor-pointer",
+                            "flex min-h-10 items-center gap-2 rounded-2xl border px-3 py-2 text-left text-xs transition-all active:scale-[0.98] cursor-pointer",
                             active
-                              ? "border-emerald-500 border-b-emerald-600 bg-[#E8FBF3] text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200"
-                              : "border-border bg-card text-foreground"
+                              ? "border-emerald-600 bg-emerald-50/80 font-semibold text-emerald-900 ring-1 ring-emerald-600/20 dark:border-emerald-500 dark:bg-emerald-500/15 dark:text-emerald-200"
+                              : "border-slate-200/80 bg-white font-medium text-foreground hover:bg-slate-50 dark:border-white/10 dark:bg-slate-800/50"
                           )}
                         >
-                          <span>{cfg.emoji}</span>
                           <span className="truncate">{cfg.shortLabel}</span>
                         </button>
                       );
@@ -181,7 +180,7 @@ export function ProfileEditDialog({
                 </div>
 
                 <div className="space-y-1.5">
-                  <p className="text-xs font-extrabold text-muted-foreground">
+                  <p className="text-xs font-semibold text-muted-foreground">
                     Mục tiêu lớn nhất?
                   </p>
                   <div className="space-y-1.5">
@@ -194,13 +193,12 @@ export function ProfileEditDialog({
                           type="button"
                           onClick={() => setGoal(key)}
                           className={cn(
-                            "flex w-full items-center gap-2.5 rounded-2xl border-2 border-b-3 px-3 py-2 text-left text-xs font-extrabold cursor-pointer",
+                            "flex w-full items-center gap-2.5 rounded-2xl border px-3.5 py-2.5 text-left text-xs transition-all active:scale-[0.99] cursor-pointer",
                             active
-                              ? "border-emerald-500 border-b-emerald-600 bg-[#E8FBF3] text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200"
-                              : "border-border bg-card text-foreground"
+                              ? "border-emerald-600 bg-emerald-50/80 font-semibold text-emerald-900 ring-1 ring-emerald-600/20 dark:border-emerald-500 dark:bg-emerald-500/15 dark:text-emerald-200"
+                              : "border-slate-200/80 bg-white font-medium text-foreground hover:bg-slate-50 dark:border-white/10 dark:bg-slate-800/50"
                           )}
                         >
-                          <span className="text-base">{cfg.emoji}</span>
                           <span className="truncate">{cfg.label}</span>
                         </button>
                       );
@@ -211,7 +209,7 @@ export function ProfileEditDialog({
             )}
           </div>
 
-          <div className="shrink-0 border-t-2 border-border bg-popover/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] md:px-5">
+          <div className="shrink-0 border-t border-slate-200/70 bg-popover/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] md:px-5 dark:border-white/8">
             <Button type="submit" size="lg" disabled={saving} className="w-full">
               {saving && <Loader2 className="size-4 animate-spin" />}
               Lưu thay đổi

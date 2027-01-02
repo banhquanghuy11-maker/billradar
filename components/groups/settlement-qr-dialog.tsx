@@ -1,7 +1,15 @@
 "use client";
 
 import * as React from "react";
-import { Check, CheckCircle2, Copy, Landmark, QrCode } from "lucide-react";
+import {
+  Check,
+  CheckCircle2,
+  Copy,
+  Download,
+  Landmark,
+  Loader2,
+  QrCode,
+} from "lucide-react";
 import { buildVietQRUrl, formatVND } from "@/src/lib/billing-date";
 import type { GroupMemberDTO } from "@/src/lib/groups";
 import { getBankShortName } from "@/src/lib/presets";
@@ -45,12 +53,14 @@ export function SettlementQrDialog({
   const [copiedField, setCopiedField] = React.useState<"stk" | "amount" | null>(
     null
   );
+  const [downloading, setDownloading] = React.useState(false);
   const [qrError, setQrError] = React.useState(false);
 
   React.useEffect(() => {
     if (open) {
       setQrError(false);
       setCopiedField(null);
+      setDownloading(false);
     }
   }, [open, recipient?.user_id, amount]);
 
@@ -58,6 +68,8 @@ export function SettlementQrDialog({
 
   const hasBank = Boolean(recipient.bank_bin && recipient.bank_account_no);
   const memo = sanitizeTransferMemo(groupName);
+  const bankLabel =
+    getBankShortName(recipient.bank_bin) || recipient.bank_bin || "Ngân hàng";
   const qrUrl = hasBank
     ? buildVietQRUrl({
         bankBin: recipient.bank_bin!,
@@ -78,97 +90,165 @@ export function SettlementQrDialog({
     }
   }
 
+  async function handleDownloadQr() {
+    if (!qrUrl || downloading) return;
+    setDownloading(true);
+    try {
+      const res = await fetch(qrUrl);
+      if (!res.ok) throw new Error("fetch_failed");
+      const blob = await res.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = objectUrl;
+      a.download = `vietqr-${recipient?.bank_account_no || "tingvi"}.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(objectUrl);
+    } catch {
+      window.open(qrUrl, "_blank", "noopener,noreferrer");
+    } finally {
+      setDownloading(false);
+    }
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="p-0 pb-0 md:p-0 md:max-w-sm max-h-[90dvh] flex flex-col overflow-hidden">
-        <div className="shrink-0 px-4 pt-3 pb-2 pr-12 md:px-5">
+        <div className="shrink-0 px-4 pt-3 pb-2 pr-12 md:px-5 md:pt-4">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-base font-black">
-              <QrCode className="size-4.5 text-emerald-600" />
-              <span>Chuyển trả {recipient.full_name}</span>
+            <DialogTitle className="flex items-center gap-2 text-base font-bold tracking-tight">
+              <span className="flex size-7 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
+                <QrCode className="size-4" strokeWidth={2} />
+              </span>
+              <span className="truncate">Chuyển trả {recipient.full_name}</span>
             </DialogTitle>
           </DialogHeader>
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto space-y-3.5 px-4 pb-4 md:px-5">
-          <div className="rounded-2xl border-2 border-emerald-200 bg-[#E8FBF3]/60 px-3.5 py-2.5 text-center dark:border-emerald-900/60 dark:bg-emerald-950/35">
-            <p className="text-[11px] font-extrabold text-muted-foreground">
-              Số tiền cần chuyển
-            </p>
-            <p className="text-2xl font-black text-emerald-700 dark:text-emerald-300 tabular-nums">
-              {formatVND(amount)}
-            </p>
-            <p className="text-[11px] font-bold text-muted-foreground">
-              Nội dung: <strong className="text-foreground">{memo}</strong>
-            </p>
-          </div>
-
           {hasBank && qrUrl && !qrError ? (
-            <div className="space-y-2.5">
-              <div className="mx-auto flex w-full max-w-[230px] items-center justify-center overflow-hidden rounded-3xl border-2 border-border bg-white p-2 shadow-xs">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={qrUrl}
-                  alt={`Mã VietQR chuyển cho ${recipient.full_name}`}
-                  onError={() => setQrError(true)}
-                  className="aspect-square w-full rounded-2xl object-contain"
-                />
+            /* Biên lai chuyển khoản ngân hàng sạch sắc nét */
+            <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white text-slate-900 shadow-[0_6px_24px_-8px_rgba(15,23,42,0.12)] dark:border-white/10">
+              {/* Phần đầu biên lai */}
+              <div className="border-b border-slate-100 bg-slate-50/80 px-4 py-3.5 text-center">
+                <p className="text-[11px] font-medium text-slate-500">
+                  Số tiền cần chuyển
+                </p>
+                <p className="mt-0.5 text-2xl font-bold tracking-tight text-emerald-700 tabular-nums">
+                  {formatVND(amount)}
+                </p>
               </div>
 
-              <div className="flex items-center justify-between gap-2 rounded-2xl border-2 border-border bg-muted/35 px-3 py-2 text-xs">
-                <div className="min-w-0">
-                  <p className="font-black text-foreground">
-                    {getBankShortName(recipient.bank_bin) || recipient.bank_bin}
-                  </p>
-                  <p className="truncate font-mono font-bold text-muted-foreground">
-                    {recipient.bank_account_no}
-                  </p>
+              {/* Vùng quét VietQR trên nền trắng tinh */}
+              <div className="flex flex-col items-center px-4 py-4">
+                <div className="flex w-full max-w-[224px] items-center justify-center overflow-hidden rounded-2xl border border-slate-100 bg-white p-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={qrUrl}
+                    alt={`Mã VietQR chuyển cho ${recipient.full_name}`}
+                    onError={() => setQrError(true)}
+                    className="aspect-square w-full rounded-xl object-contain"
+                  />
                 </div>
-                <Button
+              </div>
+
+              {/* Thông tin thụ hưởng dạng biên lai */}
+              <div className="divide-y divide-slate-100 border-t border-slate-100 px-4 text-xs">
+                <div className="flex items-center justify-between gap-3 py-2.5">
+                  <span className="text-slate-500">Ngân hàng</span>
+                  <span className="font-semibold text-slate-900">
+                    {bankLabel}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-3 py-2.5">
+                  <span className="text-slate-500">Số tài khoản</span>
+                  <span className="font-mono font-semibold text-slate-900">
+                    {recipient.bank_account_no}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-3 py-2.5">
+                  <span className="text-slate-500">Người nhận</span>
+                  <span className="truncate font-semibold text-slate-900">
+                    {recipient.bank_account_name || recipient.full_name}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-3 py-2.5">
+                  <span className="shrink-0 text-slate-500">Nội dung</span>
+                  <span className="truncate font-semibold text-slate-900">
+                    {memo}
+                  </span>
+                </div>
+              </div>
+
+              {/* 2 nút thao tác 1 chạm: Chép STK & Tải QR */}
+              <div className="grid grid-cols-2 gap-2 border-t border-slate-100 bg-slate-50/70 p-3">
+                <button
                   type="button"
-                  size="xs"
-                  variant="outline"
                   onClick={() =>
                     void copyValue(recipient.bank_account_no!, "stk")
                   }
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 shadow-2xs transition-colors hover:bg-slate-50 active:scale-95 cursor-pointer"
                 >
                   {copiedField === "stk" ? (
-                    <Check className="size-3.5 text-emerald-500" />
+                    <Check className="size-3.5 text-emerald-600" />
                   ) : (
-                    <Copy className="size-3.5" />
+                    <Copy className="size-3.5 text-slate-500" />
                   )}
-                  {copiedField === "stk" ? "Đã chép" : "Chép STK"}
-                </Button>
+                  <span>{copiedField === "stk" ? "Đã chép" : "Chép STK"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={downloading}
+                  onClick={() => void handleDownloadQr()}
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 shadow-2xs transition-colors hover:bg-slate-50 active:scale-95 disabled:opacity-60 cursor-pointer"
+                >
+                  {downloading ? (
+                    <Loader2 className="size-3.5 animate-spin text-emerald-600" />
+                  ) : (
+                    <Download className="size-3.5 text-slate-500" />
+                  )}
+                  <span>Tải mã QR</span>
+                </button>
               </div>
             </div>
           ) : (
-            <div className="rounded-2xl border-2 border-dashed border-amber-300 bg-[#FEF3C7]/45 p-4 text-center space-y-2.5 dark:border-amber-800 dark:bg-amber-950/30">
-              <Landmark className="mx-auto size-7 text-amber-600 dark:text-amber-400" />
-              <p className="text-xs font-extrabold text-foreground">
-                {recipient.full_name} chưa thêm tài khoản nhận VietQR trong Cài đặt.
-              </p>
-              <p className="text-[11px] font-semibold text-muted-foreground">
-                Bạn có thể sao chép nhanh số tiền để chuyển qua ứng dụng ngân hàng.
-              </p>
+            <div className="rounded-2xl border border-slate-200/80 bg-slate-50/80 p-5 text-center space-y-3 dark:border-white/10 dark:bg-slate-800/50">
+              <div className="mx-auto flex size-11 items-center justify-center rounded-2xl bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300">
+                <Landmark className="size-5" strokeWidth={1.9} />
+              </div>
+              <div className="space-y-1">
+                <p className="text-lg font-bold text-foreground tabular-nums">
+                  {formatVND(amount)}
+                </p>
+                <p className="text-xs font-semibold text-foreground">
+                  {recipient.full_name} chưa thêm tài khoản nhận VietQR.
+                </p>
+                <p className="text-[11px] leading-relaxed text-muted-foreground">
+                  Bạn có thể sao chép nhanh số tiền để chuyển qua ứng dụng ngân hàng.
+                </p>
+              </div>
               <Button
                 type="button"
-                size="xs"
+                size="sm"
                 variant="outline"
                 onClick={() => void copyValue(String(amount), "amount")}
+                className="rounded-xl"
               >
                 {copiedField === "amount" ? (
-                  <Check className="size-3.5 text-emerald-500" />
+                  <Check className="size-3.5 text-emerald-600" />
                 ) : (
                   <Copy className="size-3.5" />
                 )}
-                {copiedField === "amount" ? "Đã sao chép!" : "Sao chép số tiền"}
+                {copiedField === "amount" ? "Đã sao chép" : "Sao chép số tiền"}
               </Button>
             </div>
           )}
         </div>
 
         {onMarkTransferred && (
-          <div className="shrink-0 border-t-2 border-border bg-popover/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] md:px-5">
+          <div className="shrink-0 border-t border-slate-200/70 bg-popover/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] md:px-5 dark:border-white/8">
             <Button
               type="button"
               size="lg"

@@ -163,31 +163,31 @@ export function GroupDetailDialog({
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="p-0 pb-0 md:p-0 md:max-w-lg max-h-[92dvh] flex flex-col overflow-hidden">
           {/* Header gọn */}
-          <div className="shrink-0 space-y-3 px-4 pt-3 pb-2 pr-12 md:px-5">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2.5 text-base font-black">
+          <div className="shrink-0 space-y-3 px-4 pt-3 pb-2 md:px-5 md:pt-4">
+            <DialogHeader className="pr-10">
+              <DialogTitle className="flex items-center gap-2.5 text-base font-bold tracking-tight">
                 <GroupIconBadge icon={activeGroup.icon} size="sm" />
                 <span className="truncate">{activeGroup.name}</span>
-                <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-black text-muted-foreground">
+                <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                   {isFundMode ? "Quỹ chung" : "Chia tiền"}
                 </span>
               </DialogTitle>
             </DialogHeader>
 
             {/* Khối đầu gọn: Tổng quan trạng thái + Nút hành động chính */}
-            <div className="rounded-2xl border-2 border-border bg-muted/30 p-3 space-y-2.5">
+            <div className="rounded-2xl border border-slate-200/70 bg-slate-50/80 p-3.5 space-y-2.5 dark:border-white/8 dark:bg-slate-800/50">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <p className="text-[11px] font-extrabold text-muted-foreground">
+                  <p className="text-[11px] font-medium text-muted-foreground">
                     {isFundMode ? "Số dư Quỹ chung" : "Trạng thái của bạn"}
                   </p>
                   {isFundMode ? (
                     <p
                       className={cn(
-                        "text-xl font-black tabular-nums",
+                        "mt-0.5 text-xl font-bold tabular-nums",
                         isLowFund
                           ? "text-rose-600 dark:text-rose-400"
-                          : "text-emerald-700 dark:text-emerald-300"
+                          : "text-emerald-600 dark:text-emerald-400"
                       )}
                     >
                       {formatVND(activeGroup.fund_balance)}
@@ -195,7 +195,7 @@ export function GroupDetailDialog({
                   ) : (
                     <p
                       className={cn(
-                        "text-xl font-black tabular-nums",
+                        "mt-0.5 text-lg sm:text-xl font-bold tabular-nums",
                         myBalance > 0
                           ? "text-emerald-600 dark:text-emerald-400"
                           : myBalance < 0
@@ -204,9 +204,9 @@ export function GroupDetailDialog({
                       )}
                     >
                       {myBalance > 0
-                        ? `Đang dư +${formatShortCompactVnd(myBalance)}`
+                        ? `Bạn được nhận +${formatVND(myBalance)}`
                         : myBalance < 0
-                          ? `Cần trả -${formatShortCompactVnd(Math.abs(myBalance))}`
+                          ? `Bạn cần trả -${formatVND(Math.abs(myBalance))}`
                           : "Đã sòng phẳng"}
                     </p>
                   )}
@@ -227,16 +227,16 @@ export function GroupDetailDialog({
               {isFundMode && (
                 <>
                   {isLowFund && (
-                    <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-300 bg-[#FEF3C7] px-2.5 py-1.5 text-[11px] font-black text-amber-950 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200">
+                    <div className="flex items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-200">
                       <span className="inline-flex items-center gap-1.5">
-                        <AlertTriangle className="size-3.5 text-amber-600 shrink-0" />
+                        <AlertTriangle className="size-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
                         Quỹ sắp cạn (dưới{" "}
                         {formatShortCompactVnd(activeGroup.low_fund_threshold)})
                       </span>
                       <button
                         type="button"
                         onClick={() => setAddEntryType("fund_deposit")}
-                        className="shrink-0 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-black text-amber-950 cursor-pointer"
+                        className="shrink-0 rounded-lg bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-900 dark:text-amber-100 cursor-pointer"
                       >
                         Góp thêm
                       </button>
@@ -266,17 +266,17 @@ export function GroupDetailDialog({
               )}
             </div>
 
-            {/* 3 Tab viên thuốc */}
+            {/* 3 Tab segmented chuẩn TingVí 2.0 */}
             <div
               role="tablist"
-              className="grid grid-cols-3 gap-1 rounded-2xl border-2 border-border bg-muted/45 p-1"
+              className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80"
             >
               {(
                 [
                   { id: "activity" as const, label: "Hoạt động" },
                   {
                     id: "settle" as const,
-                    label: isFundMode ? "Thống kê quỹ" : "Tổng kết chia tiền",
+                    label: isFundMode ? "Thống kê quỹ" : "Tổng kết",
                   },
                   { id: "members" as const, label: "Thành viên" },
                 ] as const
@@ -288,15 +288,15 @@ export function GroupDetailDialog({
                   aria-selected={tab === t.id}
                   onClick={() => setTab(t.id)}
                   className={cn(
-                    "relative min-h-8 rounded-xl px-1.5 py-1 text-[11px] sm:text-xs leading-tight font-black transition-all cursor-pointer",
+                    "relative min-h-8.5 rounded-lg px-2 py-1 text-xs leading-tight whitespace-nowrap transition-all cursor-pointer",
                     tab === t.id
-                      ? "bg-card text-foreground shadow-xs"
-                      : "text-muted-foreground hover:text-foreground"
+                      ? "bg-white font-semibold text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white"
+                      : "font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
                   )}
                 >
                   {t.label}
                   {t.id === "settle" && pendingIncoming > 0 && (
-                    <span className="ml-1 inline-flex size-4 items-center justify-center rounded-full bg-rose-500 text-[9px] font-black text-white">
+                    <span className="ml-1 inline-flex size-4 items-center justify-center rounded-full bg-rose-500 text-[9px] font-bold text-white">
                       {pendingIncoming}
                     </span>
                   )}
@@ -331,11 +331,11 @@ export function GroupDetailDialog({
             ) : tab === "activity" ? (
               <div className="space-y-2">
                 {(detail?.expenses ?? []).length === 0 ? (
-                  <div className="rounded-2xl border-2 border-dashed border-border px-4 py-8 text-center">
-                    <p className="text-sm font-black text-foreground">
+                  <div className="rounded-2xl bg-slate-50 px-4 py-8 text-center dark:bg-slate-800/50">
+                    <p className="text-sm font-semibold text-foreground">
                       Chưa có giao dịch
                     </p>
-                    <p className="mt-1 text-xs font-semibold text-muted-foreground">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       {isFundMode
                         ? "Bấm + Góp quỹ hoặc - Chi từ quỹ để cả nhóm cùng theo dõi."
                         : "Bấm + Thêm hóa đơn để chia tiền tự động không cần bấm máy tính."}

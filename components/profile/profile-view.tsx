@@ -38,7 +38,6 @@ import { ReferralCard } from "@/components/referral/referral-card";
 import { TingCoinIcon } from "@/components/rewards/ting-coin-badge";
 import { useProTour } from "@/components/tour/pro-tour-context";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -169,8 +168,8 @@ export function ProfileView() {
 
   return (
     <div className="max-w-2xl space-y-4">
-      {/* 1. THẺ HỒ SƠ GỌN SẠCH */}
-      <section className="rounded-2xl border border-border/80 bg-card p-4 dark:bg-slate-900/90">
+      {/* 1. THẺ HỒ SƠ GỌN SANG */}
+      <section className="rounded-2xl border border-slate-200/70 bg-white p-4 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] dark:border-white/8 dark:bg-[#131A26] dark:shadow-none">
         <div className="flex items-center gap-3.5">
           <UserAvatar
             name={displayName}
@@ -189,7 +188,7 @@ export function ProfileView() {
                 <Link
                   href="/pro"
                   aria-label="Gói TingVí Pro"
-                  className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-400/45 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold tracking-wide text-amber-700 transition-colors hover:bg-amber-500/15 dark:border-amber-400/35 dark:bg-amber-400/10 dark:text-amber-300"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-400/45 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-amber-700 transition-colors hover:bg-amber-100/80 dark:border-amber-400/30 dark:bg-amber-500/15 dark:text-amber-300"
                 >
                   <Crown className="size-2.5" strokeWidth={2.2} />
                   <span>PRO</span>
@@ -200,7 +199,7 @@ export function ProfileView() {
                 type="button"
                 onClick={() => setEditMode("profile")}
                 aria-label="Sửa tên hiển thị"
-                className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground active:scale-95 cursor-pointer"
+                className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 active:scale-95 dark:hover:bg-white/10 dark:hover:text-slate-200 cursor-pointer"
               >
                 <Pencil className="size-3.5" strokeWidth={1.9} />
               </button>
@@ -209,7 +208,7 @@ export function ProfileView() {
             {!effectiveIsPro && (
               <Link
                 href="/pro"
-                className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+                className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-emerald-600 hover:underline dark:text-emerald-400"
               >
                 <span>Nâng cấp Pro từ {getLowestProPriceShortLabel()}</span>
                 <ChevronRight className="size-3" strokeWidth={2} />
@@ -218,13 +217,13 @@ export function ProfileView() {
           </div>
         </div>
 
-        {/* Dòng mục tiêu mảnh ngăn cách bằng border-t + nút chữ Đổi */}
-        <div className="mt-3.5 flex items-center justify-between gap-3 border-t border-border/60 pt-3">
-          <p className="min-w-0 truncate text-xs font-medium text-muted-foreground">
+        {/* Dòng mục tiêu mảnh bên dưới + nút chữ Đổi */}
+        <div className="mt-3.5 flex items-center justify-between gap-3 border-t border-slate-100 pt-3 dark:border-white/8">
+          <p className="min-w-0 truncate text-xs text-muted-foreground">
             <span className="font-semibold text-foreground/90">
               {personaCfg.shortLabel}
             </span>
-            <span className="mx-1.5 text-muted-foreground/60">·</span>
+            <span className="mx-1.5 text-slate-300 dark:text-slate-600">·</span>
             <span>{goalCfg.label}</span>
           </p>
           <button
@@ -237,98 +236,83 @@ export function ProfileView() {
         </div>
       </section>
 
-      {/* 2. THẺ ĐIỂM & QUÀ TỐI GIẢN (KHÔNG LẶP SỐ, KHÔNG VỠ CHỮ) */}
-      <section className="space-y-2">
-        <h2 className="px-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-          Điểm &amp; Quà
-        </h2>
-
+      {/* 2. THẺ THÀNH VIÊN ĐIỂM TING CAO CẤP (GRADIENT ĐỒNG BỘ THẺ SỐ DƯ) */}
+      <section
+        data-tour-id="pro-profile-streak"
+        className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-950 via-emerald-800 to-teal-700 p-5 text-white shadow-[0_14px_32px_-12px_rgba(6,78,59,0.5)] ring-1 ring-inset ring-white/15"
+      >
         <div
-          data-tour-id="pro-profile-streak"
-          className="overflow-hidden rounded-2xl border border-border/80 bg-card dark:bg-slate-900/90"
-        >
-          {/* Dải nhấn xanh lục bảo tinh tế đồng bộ với Cửa hàng Điểm Ting */}
-          <div
-            aria-hidden="true"
-            className="h-1 w-full bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600"
-          />
-
-          <div className="space-y-3.5 p-4">
-            {/* Hàng trên: Trái = Điểm Ting (duy nhất 1 icon đồng xu), Phải = Chuỗi ngày & Khiên */}
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-              <div className="inline-flex items-center gap-2">
-                <TingCoinIcon size={22} />
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-10 -top-10 size-40 rounded-full bg-teal-300/20 blur-3xl"
+        />
+        <div className="relative space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <p className="text-xs font-medium text-emerald-100/80">
+                Thẻ thành viên TingVí
+              </p>
+              <div className="flex items-center gap-2">
+                <TingCoinIcon size={24} />
                 <div className="flex items-baseline gap-1.5">
-                  <span className="text-lg font-extrabold tracking-tight text-foreground tabular-nums">
+                  <span className="text-2xl sm:text-3xl font-bold tracking-tight text-white tabular-nums">
                     {tingCoins.toLocaleString("vi-VN")}
                   </span>
-                  <span className="text-xs font-semibold text-muted-foreground">
+                  <span className="text-xs font-medium text-emerald-100/85">
                     Điểm Ting
                   </span>
                 </div>
               </div>
-
-              <div className="flex items-center gap-3 text-xs font-medium text-muted-foreground tabular-nums">
-                <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                  <Flame
-                    className="size-3.5 shrink-0 text-muted-foreground"
-                    strokeWidth={1.9}
-                  />
-                  <span>Chuỗi {gamification.currentStreak} ngày</span>
-                </span>
-                <span
-                  aria-hidden="true"
-                  className="h-3 w-px bg-border"
-                />
-                <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                  <Shield
-                    className="size-3.5 shrink-0 text-muted-foreground"
-                    strokeWidth={1.9}
-                  />
-                  <span>{streakFreezes} khiên</span>
-                </span>
-              </div>
             </div>
 
-            {/* Hàng dưới: 1 nút hành động chính duy nhất, rộng thoáng */}
-            <Button
-              type="button"
-              size="lg"
-              onClick={openLuckyWheel}
-              className="h-10.5 w-full rounded-xl bg-emerald-600 text-sm font-bold text-white shadow-xs hover:bg-emerald-700"
-            >
-              <Gift className="size-4" strokeWidth={1.9} />
-              <span>Vòng quay &amp; Đổi quà</span>
-            </Button>
+            <div className="inline-flex items-center gap-2.5 rounded-full bg-white/12 px-3 py-1.5 text-xs font-medium text-white/95 ring-1 ring-inset ring-white/15 backdrop-blur-sm tabular-nums">
+              <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                <Flame className="size-3.5 text-amber-300" strokeWidth={2} />
+                <span>{gamification.currentStreak} ngày</span>
+              </span>
+              <span aria-hidden="true" className="h-3 w-px bg-white/25" />
+              <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                <Shield className="size-3.5 text-teal-200" strokeWidth={2} />
+                <span>{streakFreezes} khiên</span>
+              </span>
+            </div>
           </div>
+
+          <button
+            type="button"
+            onClick={openLuckyWheel}
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-emerald-950 shadow-sm transition-all hover:bg-emerald-50 active:scale-[0.98] cursor-pointer"
+          >
+            <Gift className="size-4 text-emerald-700" strokeWidth={2} />
+            <span>Mở Vòng quay &amp; Đổi quà</span>
+          </button>
         </div>
       </section>
 
-      {/* 3. DANH SÁCH TIỆN ÍCH & CÀI ĐẶT PHẲNG THỐNG NHẤT */}
+      {/* 3. DANH SÁCH TIỆN ÍCH KIỂU iOS SETTINGS */}
       <nav
         aria-label="Tiện ích và cài đặt cá nhân"
-        className="overflow-hidden rounded-2xl border border-border/80 bg-card divide-y divide-border/60 dark:bg-slate-900/90"
+        className="overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] divide-y divide-slate-100 dark:border-white/8 dark:bg-[#131A26] dark:divide-white/6 dark:shadow-none"
       >
         <button
           type="button"
           onClick={() => setReferralOpen(true)}
-          className="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40 active:bg-muted/65 cursor-pointer"
+          className="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50/80 active:bg-slate-100/70 dark:hover:bg-white/[0.03] cursor-pointer"
         >
           <span className="flex min-w-0 items-center gap-3">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:bg-emerald-400/10 dark:text-emerald-400">
-              <UserPlus className="size-4.5" strokeWidth={1.85} />
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
+              <UserPlus className="size-4.5" strokeWidth={1.9} />
             </span>
             <span className="min-w-0">
               <span className="block truncate text-sm font-semibold text-foreground">
-                Mời bạn bè nhận Điểm Ting
+                Mời bạn bè
               </span>
               <span className="block truncate text-xs text-muted-foreground">
-                Nhận thưởng điểm khi bạn mới tham gia
+                Nhận Điểm Ting khi bạn mới tham gia
               </span>
             </span>
           </span>
           <ChevronRight
-            className="size-4 shrink-0 text-muted-foreground/75"
+            className="size-4 shrink-0 text-slate-400 dark:text-slate-500"
             strokeWidth={1.9}
           />
         </button>
@@ -336,11 +320,11 @@ export function ProfileView() {
         <button
           type="button"
           onClick={() => setWeeklyOpen(true)}
-          className="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40 active:bg-muted/65 cursor-pointer"
+          className="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50/80 active:bg-slate-100/70 dark:hover:bg-white/[0.03] cursor-pointer"
         >
           <span className="flex min-w-0 items-center gap-3">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-600 dark:bg-indigo-400/10 dark:text-indigo-300">
-              <Sparkles className="size-4.5" strokeWidth={1.85} />
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+              <Sparkles className="size-4.5" strokeWidth={1.9} />
             </span>
             <span className="min-w-0">
               <span className="block truncate text-sm font-semibold text-foreground">
@@ -352,7 +336,28 @@ export function ProfileView() {
             </span>
           </span>
           <ChevronRight
-            className="size-4 shrink-0 text-muted-foreground/75"
+            className="size-4 shrink-0 text-slate-400 dark:text-slate-500"
+            strokeWidth={1.9}
+          />
+        </button>
+
+        <button
+          type="button"
+          onClick={() =>
+            window.dispatchEvent(new CustomEvent("tingvi:start-quick-tour"))
+          }
+          className="flex min-h-13 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50/80 active:bg-slate-100/70 dark:hover:bg-white/[0.03] cursor-pointer"
+        >
+          <span className="flex min-w-0 items-center gap-3">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-300">
+              <HelpCircle className="size-4.5" strokeWidth={1.9} />
+            </span>
+            <span className="truncate text-sm font-semibold text-foreground">
+              Xem hướng dẫn nhanh
+            </span>
+          </span>
+          <ChevronRight
+            className="size-4 shrink-0 text-slate-400 dark:text-slate-500"
             strokeWidth={1.9}
           />
         </button>
@@ -360,18 +365,18 @@ export function ProfileView() {
         <Link
           href="/settings"
           prefetch
-          className="flex min-h-13 items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-muted/40 active:bg-muted/65"
+          className="flex min-h-13 items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-slate-50/80 active:bg-slate-100/70 dark:hover:bg-white/[0.03]"
         >
           <span className="flex min-w-0 items-center gap-3">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-slate-500/10 text-slate-600 dark:bg-slate-400/10 dark:text-slate-300">
-              <Settings className="size-4.5" strokeWidth={1.85} />
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              <Settings className="size-4.5" strokeWidth={1.9} />
             </span>
             <span className="truncate text-sm font-semibold text-foreground">
               Cài đặt &amp; Nhắc nhở
             </span>
           </span>
           <ChevronRight
-            className="size-4 shrink-0 text-muted-foreground/75"
+            className="size-4 shrink-0 text-slate-400 dark:text-slate-500"
             strokeWidth={1.9}
           />
         </Link>
@@ -379,18 +384,18 @@ export function ProfileView() {
         <Link
           href="/calendar"
           prefetch
-          className="flex min-h-13 items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-muted/40 active:bg-muted/65"
+          className="flex min-h-13 items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-slate-50/80 active:bg-slate-100/70 dark:hover:bg-white/[0.03]"
         >
           <span className="flex min-w-0 items-center gap-3">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-teal-500/10 text-teal-600 dark:bg-teal-400/10 dark:text-teal-300">
-              <CalendarSync className="size-4.5" strokeWidth={1.85} />
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-600 dark:bg-teal-500/15 dark:text-teal-300">
+              <CalendarSync className="size-4.5" strokeWidth={1.9} />
             </span>
             <span className="truncate text-sm font-semibold text-foreground">
               Đồng bộ Lịch
             </span>
           </span>
           <ChevronRight
-            className="size-4 shrink-0 text-muted-foreground/75"
+            className="size-4 shrink-0 text-slate-400 dark:text-slate-500"
             strokeWidth={1.9}
           />
         </Link>
@@ -398,59 +403,38 @@ export function ProfileView() {
         <Link
           href="/pro"
           prefetch
-          className="flex min-h-13 items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-muted/40 active:bg-muted/65"
+          className="flex min-h-13 items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-slate-50/80 active:bg-slate-100/70 dark:hover:bg-white/[0.03]"
         >
           <span className="flex min-w-0 items-center gap-3">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:bg-amber-400/10 dark:text-amber-300">
-              <Crown className="size-4.5" strokeWidth={1.85} />
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300">
+              <Crown className="size-4.5" strokeWidth={1.9} />
             </span>
             <span className="truncate text-sm font-semibold text-foreground">
               Gói TingVí Pro
             </span>
           </span>
           <ChevronRight
-            className="size-4 shrink-0 text-muted-foreground/75"
+            className="size-4 shrink-0 text-slate-400 dark:text-slate-500"
             strokeWidth={1.9}
           />
         </Link>
-
-        <button
-          type="button"
-          onClick={() =>
-            window.dispatchEvent(new CustomEvent("tingvi:start-quick-tour"))
-          }
-          className="flex min-h-13 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40 active:bg-muted/65 cursor-pointer"
-        >
-          <span className="flex min-w-0 items-center gap-3">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:bg-emerald-400/10 dark:text-emerald-400">
-              <HelpCircle className="size-4.5" strokeWidth={1.85} />
-            </span>
-            <span className="truncate text-sm font-semibold text-foreground">
-              Xem hướng dẫn nhanh
-            </span>
-          </span>
-          <ChevronRight
-            className="size-4 shrink-0 text-muted-foreground/75"
-            strokeWidth={1.9}
-          />
-        </button>
 
         {effectiveIsPro && (
           <button
             type="button"
             onClick={() => startTour("full_pro")}
-            className="flex min-h-13 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40 active:bg-muted/65 cursor-pointer"
+            className="flex min-h-13 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50/80 active:bg-slate-100/70 dark:hover:bg-white/[0.03] cursor-pointer"
           >
             <span className="flex min-w-0 items-center gap-3">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:bg-emerald-400/10 dark:text-emerald-400">
-                <Compass className="size-4.5" strokeWidth={1.85} />
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
+                <Compass className="size-4.5" strokeWidth={1.9} />
               </span>
               <span className="truncate text-sm font-semibold text-foreground">
                 Hướng dẫn dùng Pro (A–Z)
               </span>
             </span>
             <ChevronRight
-              className="size-4 shrink-0 text-muted-foreground/75"
+              className="size-4 shrink-0 text-slate-400 dark:text-slate-500"
               strokeWidth={1.9}
             />
           </button>
@@ -460,38 +444,38 @@ export function ProfileView() {
           <Link
             href="/admin"
             prefetch
-            className="flex min-h-13 items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-muted/40 active:bg-muted/65"
+            className="flex min-h-13 items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-slate-50/80 active:bg-slate-100/70 dark:hover:bg-white/[0.03]"
           >
             <span className="flex min-w-0 items-center gap-3">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-rose-500/10 text-rose-600 dark:bg-rose-400/10 dark:text-rose-400">
-                <ShieldCheck className="size-4.5" strokeWidth={1.85} />
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400">
+                <ShieldCheck className="size-4.5" strokeWidth={1.9} />
               </span>
               <span className="truncate text-sm font-semibold text-foreground">
-                Bảng điều khiển Admin
+                Quản trị
               </span>
             </span>
             <ChevronRight
-              className="size-4 shrink-0 text-muted-foreground/75"
+              className="size-4 shrink-0 text-slate-400 dark:text-slate-500"
               strokeWidth={1.9}
             />
           </Link>
         )}
       </nav>
 
-      {/* Đăng xuất tách gọn thành 1 hàng độc lập tránh bấm nhầm */}
-      <div className="overflow-hidden rounded-2xl border border-border/80 bg-card dark:bg-slate-900/90">
+      {/* Đăng xuất tách gọn thành 1 thẻ độc lập */}
+      <div className="overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] dark:border-white/8 dark:bg-[#131A26] dark:shadow-none">
         <button
           type="button"
           disabled={signingOut}
           onClick={() => void handleSignOut()}
-          className="flex min-h-13 w-full items-center justify-between gap-3 px-4 py-3 text-left text-rose-600 transition-colors hover:bg-rose-50/50 active:bg-rose-50/80 disabled:opacity-50 dark:text-rose-400 dark:hover:bg-rose-950/25 cursor-pointer"
+          className="flex min-h-13 w-full items-center justify-between gap-3 px-4 py-3 text-left text-rose-600 transition-colors hover:bg-rose-50/50 active:bg-rose-50/80 disabled:opacity-50 dark:text-rose-400 dark:hover:bg-rose-500/10 cursor-pointer"
         >
           <span className="flex min-w-0 items-center gap-3">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-rose-500/10 text-rose-600 dark:bg-rose-400/10 dark:text-rose-400">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400">
               {signingOut ? (
                 <Loader2 className="size-4.5 animate-spin" />
               ) : (
-                <LogOut className="size-4.5" strokeWidth={1.85} />
+                <LogOut className="size-4.5" strokeWidth={1.9} />
               )}
             </span>
             <span className="truncate text-sm font-semibold">Đăng xuất</span>

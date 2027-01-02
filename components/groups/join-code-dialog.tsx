@@ -204,8 +204,8 @@ export function JoinCodeDialog({
           )}
 
           {loadingPreview && (
-            <div className="flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed py-6 text-xs font-bold text-muted-foreground">
-              <Loader2 className="size-4 animate-spin text-primary" />
+            <div className="flex items-center justify-center gap-2 rounded-2xl bg-slate-50 py-6 text-xs font-medium text-muted-foreground dark:bg-slate-800/50">
+              <Loader2 className="size-4 animate-spin text-emerald-600 dark:text-emerald-400" />
               Đang tìm nhóm...
             </div>
           )}

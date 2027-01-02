@@ -7,6 +7,7 @@ import {
   CalendarDays,
   ChevronDown,
   Crown,
+  Gift,
   HelpCircle,
   Home,
   Loader2,
@@ -15,7 +16,6 @@ import {
   Plus,
   Settings,
   ShieldCheck,
-  Shirt,
   UserCircle2,
   Users,
   Wallet,
@@ -25,13 +25,12 @@ import { createClient } from "@/lib/supabase/client";
 import { invalidateClientCache } from "@/src/lib/client-cache";
 import { formatProExpiryDateVn } from "@/src/lib/subscription";
 import { SparkleBurstOverlay } from "@/components/brand/sparkle-burst";
-import { TingViLogo, TingViMascot } from "@/components/brand/tingvi-mascot";
+import { TingViLogo } from "@/components/brand/tingvi-logo";
 import { FeedbackDialog } from "@/components/feedback/feedback-dialog";
 import {
   HelpCenterDialog,
   type HelpCenterTab,
 } from "@/components/help/help-center-dialog";
-import { ItemFormDialog } from "@/components/items/item-form-dialog";
 import {
   UserPrefsProvider,
   type UserPrefsState,
@@ -179,7 +178,6 @@ function AppShellInner({ user, children }: AppShellProps) {
   const [quickAddOpen, setQuickAddOpen] = React.useState(false);
   const [editingTx, setEditingTx] = React.useState<TransactionDTO | null>(null);
   const [quickAddDate, setQuickAddDate] = React.useState<string | null>(null);
-  const [recurringModalOpen, setRecurringModalOpen] = React.useState(false);
   const [globalToast, setGlobalToast] = React.useState<string | null>(null);
   const toastTimerRef = React.useRef<number | null>(null);
 
@@ -441,8 +439,8 @@ function AppShellInner({ user, children }: AppShellProps) {
       className={cn(
         "inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-full border px-2.5 text-[11px] transition-all active:scale-95 cursor-pointer",
         isPro
-          ? "border-amber-300/75 bg-amber-50/85 font-extrabold tracking-wide text-amber-800 hover:bg-amber-100/80 dark:border-amber-700/60 dark:bg-amber-950/45 dark:text-amber-300 dark:hover:bg-amber-950/70"
-          : "border-border/80 bg-muted/60 font-bold text-foreground/80 backdrop-blur-xs hover:bg-muted hover:text-foreground dark:border-slate-700/80 dark:bg-slate-800/60 dark:text-slate-200 dark:hover:bg-slate-800"
+          ? "border-amber-300/60 bg-amber-50/90 font-semibold tracking-wide text-amber-800 hover:bg-amber-100/80 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/20"
+          : "border-slate-200/80 bg-slate-100/80 font-medium text-slate-700 hover:bg-slate-200/70 hover:text-slate-900 dark:border-white/10 dark:bg-white/6 dark:text-slate-200 dark:hover:bg-white/10"
       )}
     >
       <Crown
@@ -468,7 +466,7 @@ function AppShellInner({ user, children }: AppShellProps) {
         aria-label="Mở menu tài khoản"
         className={cn(
           "inline-flex h-9 items-center justify-center rounded-full transition-all active:scale-95 cursor-pointer focus:outline-none",
-          "sm:gap-2 sm:border-2 sm:border-slate-200 sm:border-b-3 sm:border-b-slate-300 sm:bg-white sm:py-0.5 sm:pr-2.5 sm:pl-1 sm:hover:bg-slate-50 sm:dark:border-slate-700 sm:dark:border-b-slate-800 sm:dark:bg-card"
+          "sm:gap-2 sm:border sm:border-slate-200/80 sm:bg-white sm:py-0.5 sm:pr-2.5 sm:pl-1 sm:shadow-2xs sm:hover:bg-slate-50 sm:dark:border-white/10 sm:dark:bg-[#131A26] sm:dark:hover:bg-slate-800/80"
         )}
       >
         <UserAvatar
@@ -476,9 +474,9 @@ function AppShellInner({ user, children }: AppShellProps) {
           avatarUrl={liveAvatarUrl}
           fallbackUrl={user?.googleAvatarUrl ?? null}
           size="sm"
-          className="size-9 sm:size-7.5"
+          className="size-8 sm:size-7"
         />
-        <span className="hidden max-w-[110px] truncate text-xs font-extrabold text-foreground sm:inline">
+        <span className="hidden max-w-[110px] truncate text-xs font-semibold text-foreground sm:inline">
           {shortName}
         </span>
         <ChevronDown
@@ -493,7 +491,7 @@ function AppShellInner({ user, children }: AppShellProps) {
         <div
           role="menu"
           aria-label="Tùy chọn tài khoản"
-          className="absolute right-0 mt-2 z-50 w-64 max-w-[calc(100vw-1.5rem)] origin-top-right rounded-2xl border-2 border-border bg-popover p-1.5 text-popover-foreground shadow-xl animate-in fade-in-0 zoom-in-95 duration-100"
+          className="absolute right-0 mt-2 z-50 w-64 max-w-[calc(100vw-1.5rem)] origin-top-right rounded-2xl border border-slate-200/80 bg-popover p-1.5 text-popover-foreground shadow-[0_12px_32px_-8px_rgba(15,23,42,0.18)] animate-in fade-in-0 zoom-in-95 duration-100 dark:border-white/10 dark:shadow-2xl"
         >
           {/* Đầu menu: Avatar + Tên + Email + Trạng thái gói */}
           <div className="flex items-center gap-2.5 rounded-xl px-2.5 py-2">
@@ -505,7 +503,7 @@ function AppShellInner({ user, children }: AppShellProps) {
             />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
-                <p className="truncate text-sm font-black text-foreground">
+                <p className="truncate text-sm font-semibold text-foreground">
                   {displayName}
                 </p>
                 {isPro && <ProCrownBadge size="xs" />}
@@ -516,7 +514,7 @@ function AppShellInner({ user, children }: AppShellProps) {
                 </p>
               )}
               {isPro && (
-                <p className="truncate text-[10px] font-bold text-amber-600 dark:text-amber-400">
+                <p className="truncate text-[10px] font-semibold text-amber-600 dark:text-amber-400">
                   {isAdmin
                     ? "Quản trị viên"
                     : `Hạn Pro: ${formatProExpiryDateVn(proExpiresAt)}`}
@@ -534,9 +532,9 @@ function AppShellInner({ user, children }: AppShellProps) {
               setAccountMenuOpen(false);
               router.push("/profile");
             }}
-            className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm font-bold text-foreground transition-colors hover:bg-muted active:scale-[0.98] cursor-pointer"
+            className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm font-medium text-foreground transition-colors hover:bg-muted active:scale-[0.98] cursor-pointer"
           >
-            <UserCircle2 className="size-4 shrink-0 text-emerald-500" />
+            <UserCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
             <span>Trang cá nhân</span>
           </button>
 
@@ -547,14 +545,14 @@ function AppShellInner({ user, children }: AppShellProps) {
               setAccountMenuOpen(false);
               openRewardShop();
             }}
-            className="flex min-h-10 w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-sm font-bold text-foreground transition-colors hover:bg-muted active:scale-[0.98] cursor-pointer"
+            className="flex min-h-10 w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-sm font-medium text-foreground transition-colors hover:bg-muted active:scale-[0.98] cursor-pointer"
           >
             <span className="flex items-center gap-2.5">
-              <Shirt className="size-4 shrink-0 text-amber-500" />
+              <Gift className="size-4 shrink-0 text-amber-500" />
               <span>Cửa hàng Điểm Ting</span>
             </span>
-            <span className="rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-black text-amber-900 tabular-nums dark:bg-amber-950/70 dark:text-amber-200">
-              ✨ {tingCoins}
+            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 tabular-nums dark:bg-emerald-500/15 dark:text-emerald-300">
+              {tingCoins}
             </span>
           </button>
 
@@ -565,15 +563,15 @@ function AppShellInner({ user, children }: AppShellProps) {
               setAccountMenuOpen(false);
               router.push("/pro");
             }}
-            className="flex min-h-10 w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-sm font-extrabold text-amber-700 transition-colors hover:bg-amber-50 active:scale-[0.98] cursor-pointer dark:text-amber-300 dark:hover:bg-amber-950/40"
+            className="flex min-h-10 w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-sm font-semibold text-amber-700 transition-colors hover:bg-amber-50 active:scale-[0.98] cursor-pointer dark:text-amber-300 dark:hover:bg-amber-500/10"
           >
             <span className="flex items-center gap-2.5">
               <Crown className="size-4 shrink-0 text-amber-500" />
               <span>TingVí Pro</span>
             </span>
             {!isPro && (
-              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-black text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                VIP
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
+                Nâng cấp
               </span>
             )}
           </button>
@@ -585,9 +583,9 @@ function AppShellInner({ user, children }: AppShellProps) {
               setAccountMenuOpen(false);
               setQuickTourOpen(true);
             }}
-            className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm font-bold text-foreground transition-colors hover:bg-muted active:scale-[0.98] cursor-pointer"
+            className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm font-medium text-foreground transition-colors hover:bg-muted active:scale-[0.98] cursor-pointer"
           >
-            <HelpCircle className="size-4 shrink-0 text-emerald-500" />
+            <HelpCircle className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
             <span>Xem hướng dẫn nhanh</span>
           </button>
 
@@ -598,9 +596,9 @@ function AppShellInner({ user, children }: AppShellProps) {
               setAccountMenuOpen(false);
               setFeedbackOpen(true);
             }}
-            className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm font-bold text-foreground transition-colors hover:bg-muted active:scale-[0.98] cursor-pointer"
+            className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm font-medium text-foreground transition-colors hover:bg-muted active:scale-[0.98] cursor-pointer"
           >
-            <MessageSquareHeart className="size-4 shrink-0 text-pink-500" />
+            <MessageSquareHeart className="size-4 shrink-0 text-slate-500 dark:text-slate-400" />
             <span>Góp ý / Báo lỗi</span>
           </button>
 
@@ -612,9 +610,9 @@ function AppShellInner({ user, children }: AppShellProps) {
                 setAccountMenuOpen(false);
                 router.push("/admin");
               }}
-              className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm font-extrabold text-pink-600 transition-colors hover:bg-pink-50 active:scale-[0.98] cursor-pointer dark:text-pink-400 dark:hover:bg-pink-950/40"
+              className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm font-semibold text-rose-600 transition-colors hover:bg-rose-50 active:scale-[0.98] cursor-pointer dark:text-rose-400 dark:hover:bg-rose-500/10"
             >
-              <ShieldCheck className="size-4 shrink-0 text-pink-500" />
+              <ShieldCheck className="size-4 shrink-0" />
               <span>Quản trị</span>
             </button>
           )}
@@ -626,7 +624,7 @@ function AppShellInner({ user, children }: AppShellProps) {
             role="menuitem"
             disabled={signingOut}
             onClick={() => void handleSignOut()}
-            className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm font-bold text-rose-600 transition-colors hover:bg-rose-50 active:scale-[0.98] disabled:opacity-50 cursor-pointer dark:text-rose-400 dark:hover:bg-rose-950/40"
+            className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm font-medium text-rose-600 transition-colors hover:bg-rose-50 active:scale-[0.98] disabled:opacity-50 cursor-pointer dark:text-rose-400 dark:hover:bg-rose-500/10"
           >
             {signingOut ? (
               <Loader2 className="size-4 shrink-0 animate-spin" />
@@ -643,9 +641,9 @@ function AppShellInner({ user, children }: AppShellProps) {
   return (
     <ProTourProvider userId={safeUserId} isOnboardingOpen={onboardingOpen}>
     <div className="min-h-[100dvh] w-full max-w-full overflow-x-hidden bg-background md:flex">
-      {/* Desktop Sidebar (đúng 4 mục) */}
-      <aside className="hidden md:flex md:w-64 md:shrink-0 md:flex-col md:border-r-2 md:bg-sidebar md:sticky md:top-0 md:h-[100dvh]">
-        <div className="flex h-16 items-center border-b-2 px-5">
+      {/* Desktop Sidebar w-64 chuẩn fintech */}
+      <aside className="hidden md:flex md:w-64 md:shrink-0 md:flex-col md:border-r md:border-slate-200/80 md:bg-white md:sticky md:top-0 md:h-[100dvh] md:dark:border-white/8 md:dark:bg-[#0F1522]">
+        <div className="flex h-16 items-center border-b border-slate-200/70 px-5 dark:border-white/8">
           <Link href="/" className="focus:outline-none">
             <TingViLogo size="sm" />
           </Link>
@@ -653,7 +651,7 @@ function AppShellInner({ user, children }: AppShellProps) {
 
         <nav
           data-tour="desktop-nav"
-          className="flex-1 space-y-1.5 p-3.5"
+          className="flex-1 space-y-1 p-3.5"
           aria-label="Điều hướng chính"
         >
           <button
@@ -662,10 +660,10 @@ function AppShellInner({ user, children }: AppShellProps) {
               setEditingTx(null);
               setQuickAddOpen(true);
             }}
-            className="mb-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border-2 border-emerald-600 border-b-4 border-b-emerald-700 bg-emerald-500 px-3.5 py-2 text-sm font-black text-white shadow-xs transition-all hover:bg-emerald-400 active:border-b-0 active:translate-y-[3px] cursor-pointer"
+            className="mb-4 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-3.5 text-sm font-semibold text-white shadow-[0_6px_16px_-4px_rgba(5,150,105,0.45)] transition-all hover:bg-emerald-700 active:scale-[0.98] cursor-pointer dark:bg-emerald-600 dark:hover:bg-emerald-500"
           >
-            <Plus className="size-4.5 stroke-[2.75]" />
-            <span>Ghi nhanh 3 giây</span>
+            <Plus className="size-4.5 stroke-[2.4]" />
+            <span>Ghi chi tiêu</span>
           </button>
 
           {DESKTOP_NAV_ITEMS.map((item) => {
@@ -677,16 +675,18 @@ function AppShellInner({ user, children }: AppShellProps) {
                 href={item.href}
                 prefetch
                 className={cn(
-                  "flex items-center gap-3 rounded-2xl border-2 px-3.5 py-2.5 text-sm font-extrabold transition-all active:scale-[0.98]",
+                  "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm transition-colors active:scale-[0.99]",
                   active
-                    ? "border-emerald-200 border-b-4 border-b-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
-                    : "border-transparent text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+                    ? "bg-emerald-50 font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
+                    : "font-medium text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/6 dark:hover:text-slate-100"
                 )}
               >
                 <Icon
                   className={cn(
-                    "size-5",
-                    active ? "text-emerald-600 dark:text-emerald-400" : ""
+                    "size-[18px] shrink-0",
+                    active
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : "text-slate-400 dark:text-slate-500"
                   )}
                 />
                 <span>{item.label}</span>
@@ -695,23 +695,29 @@ function AppShellInner({ user, children }: AppShellProps) {
           })}
         </nav>
 
-        <div className="border-t-2 p-3.5">
+        <div className="border-t border-slate-200/70 p-3.5 dark:border-white/8">
           <Link
             href="/profile"
             className={cn(
-              "flex items-center gap-2.5 rounded-2xl bg-gradient-to-r from-emerald-50 to-pink-50 px-3 py-2.5 border-2 transition-colors hover:border-emerald-300 dark:from-emerald-950/30 dark:to-pink-950/20 dark:border-emerald-900/50",
+              "flex items-center gap-2.5 rounded-xl border px-3 py-2.5 transition-colors",
               pathname === "/profile"
-                ? "border-emerald-400 dark:border-emerald-600"
-                : "border-emerald-100"
+                ? "border-emerald-200 bg-emerald-50/70 dark:border-emerald-500/30 dark:bg-emerald-500/10"
+                : "border-slate-200/70 bg-slate-50/70 hover:bg-slate-100/80 dark:border-white/8 dark:bg-white/4 dark:hover:bg-white/8"
             )}
           >
-            <TingViMascot className="size-8 shrink-0" />
+            <UserAvatar
+              name={displayName}
+              avatarUrl={liveAvatarUrl}
+              fallbackUrl={user?.googleAvatarUrl ?? null}
+              size="sm"
+              className="size-8 shrink-0"
+            />
             <div className="min-w-0 leading-tight">
-              <p className="text-xs font-black text-foreground truncate">
-                Trang cá nhân
+              <p className="truncate text-xs font-semibold text-foreground">
+                {displayName}
               </p>
-              <p className="text-[11px] font-semibold text-muted-foreground truncate">
-                Hồ sơ &amp; huy hiệu
+              <p className="mt-0.5 truncate text-[11px] font-medium text-muted-foreground">
+                Hồ sơ &amp; Điểm Ting
               </p>
             </div>
           </Link>
@@ -720,29 +726,24 @@ function AppShellInner({ user, children }: AppShellProps) {
 
       {/* Main content area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Sticky Topbar gọn 1 hàng h-14, tối đa 3 nút bên phải */}
-        <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-2 border-b-2 bg-background/95 px-3 pt-[env(safe-area-inset-top,0px)] backdrop-blur-md sm:px-4 md:px-8">
-          {/* Mobile: Icon linh vật 32px + chữ TingVí gọn */}
+        {/* Sticky Topbar gọn 1 hàng, kính mờ sạch */}
+        <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-2 border-b border-slate-200/70 bg-white/85 px-3.5 pt-[env(safe-area-inset-top,0px)] backdrop-blur-xl sm:px-4 md:bg-background/85 md:px-8 dark:border-white/8 dark:bg-[#0B0F17]/85">
+          {/* Mobile: Logo hình học tối giản TingVí */}
           <Link
             href="/"
-            className="inline-flex shrink-0 items-center gap-2 md:hidden focus:outline-none"
+            className="inline-flex shrink-0 items-center md:hidden focus:outline-none"
           >
-            <div className="flex size-8 items-center justify-center rounded-xl bg-emerald-50 p-0.5 ring-2 ring-emerald-200/80 dark:bg-emerald-950/50 dark:ring-emerald-800">
-              <TingViMascot equipped={null} className="size-7" />
-            </div>
-            <span className="text-base font-black tracking-tight text-foreground">
-              Ting<span className="text-primary">Ví</span>
-            </span>
+            <TingViLogo size="xs" />
           </Link>
 
-          {/* Desktop: Lời chào gọn không mô tả dài */}
+          {/* Desktop: Lời chào gọn */}
           <div className="hidden md:flex items-center gap-2 min-w-0">
-            <p className="truncate text-sm font-black text-foreground">
-              Chào {displayName} 👋
+            <p className="truncate text-sm font-semibold text-foreground">
+              Chào {displayName}
             </p>
           </div>
 
-          {/* Tối đa 3 nút bên phải: Badge PRO + Sáng/Tối + Avatar */}
+          {/* Tối đa 3 nút bên phải: Badge Pro + Sáng/Tối + 1 Avatar duy nhất */}
           <div className="flex items-center gap-1.5 shrink-0">
             {proCrownButton}
             <ThemeQuickToggle />
@@ -750,20 +751,20 @@ function AppShellInner({ user, children }: AppShellProps) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-3.5 py-3.5 pb-[calc(6.75rem+env(safe-area-inset-bottom,0px))] sm:px-4 sm:py-5 md:px-8 md:py-6 md:pb-8">
+        <main className="mx-auto w-full max-w-5xl flex-1 px-3.5 py-4 pb-[calc(6.75rem+env(safe-area-inset-bottom,0px))] sm:px-4 sm:py-5 md:px-8 md:py-6 md:pb-8">
           {/* Cảnh báo nếu mở từ trình duyệt nội bộ Zalo / Messenger / Facebook */}
           <InAppBrowserBanner />
           {children}
         </main>
       </div>
 
-      {/* Thanh đáy Mobile: đúng 4 tab + 1 nút [+] tròn nổi ở chính giữa */}
+      {/* Thanh đáy Mobile kính mờ: 4 tab + nút [+] trung tâm nổi bật */}
       <nav
         data-tour="bottom-nav"
         aria-label="Thanh điều hướng di động"
-        className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-border bg-[#FFFDF9]/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-md dark:bg-[#171C2A]/95 md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/70 bg-white/90 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-xl dark:border-white/8 dark:bg-[#131A26]/90 md:hidden"
       >
-        <div className="grid min-h-[64px] grid-cols-5 items-center px-1.5 py-1">
+        <div className="grid min-h-[62px] grid-cols-5 items-center px-1.5 py-1">
           {MOBILE_LEFT_TABS.map((item) => {
             const active = isActive(item.href);
             const Icon = item.icon;
@@ -773,21 +774,21 @@ function AppShellInner({ user, children }: AppShellProps) {
                 href={item.href}
                 prefetch
                 className={cn(
-                  "group flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 py-1 text-[10px] font-extrabold transition-all active:scale-90",
+                  "group flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-1 text-[10px] transition-colors active:scale-95",
                   active
-                    ? "text-emerald-700 dark:text-emerald-300"
-                    : "text-muted-foreground hover:text-foreground"
+                    ? "font-semibold text-emerald-600 dark:text-emerald-400"
+                    : "font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
                 )}
               >
                 <span
                   className={cn(
-                    "flex h-8 w-11 items-center justify-center rounded-full transition-all duration-150",
+                    "flex h-7 w-10 items-center justify-center rounded-full transition-colors",
                     active
-                      ? "bg-[#E8FBF3] border-2 border-emerald-200 shadow-xs dark:bg-emerald-950/75 dark:border-emerald-800"
+                      ? "bg-emerald-50 dark:bg-emerald-500/15"
                       : "bg-transparent"
                   )}
                 >
-                  <Icon className={cn("size-4.5", active && "scale-105")} />
+                  <Icon className="size-[19px]" />
                 </span>
                 <span className="whitespace-nowrap leading-none">
                   {item.label}
@@ -805,10 +806,10 @@ function AppShellInner({ user, children }: AppShellProps) {
                 setEditingTx(null);
                 setQuickAddOpen(true);
               }}
-              aria-label="Ghi nhanh 3 giây"
-              className="-mt-6 flex size-14 items-center justify-center rounded-full border-4 border-background bg-gradient-to-b from-emerald-400 to-emerald-600 text-white shadow-[0_6px_16px_rgba(16,185,129,0.42)] ring-2 ring-emerald-500/30 transition-all hover:brightness-105 active:scale-90 cursor-pointer"
+              aria-label="Ghi chi tiêu"
+              className="-mt-5 flex size-13 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 text-white shadow-[0_8px_20px_-4px_rgba(5,150,105,0.55)] ring-4 ring-[#F5F7FA] transition-all hover:brightness-105 active:scale-95 cursor-pointer dark:ring-[#0B0F17]"
             >
-              <Plus className="size-7 stroke-[3]" />
+              <Plus className="size-6 stroke-[2.6]" />
             </button>
           </div>
 
@@ -821,21 +822,21 @@ function AppShellInner({ user, children }: AppShellProps) {
                 href={item.href}
                 prefetch
                 className={cn(
-                  "group flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 py-1 text-[10px] font-extrabold transition-all active:scale-90",
+                  "group flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-1 text-[10px] transition-colors active:scale-95",
                   active
-                    ? "text-emerald-700 dark:text-emerald-300"
-                    : "text-muted-foreground hover:text-foreground"
+                    ? "font-semibold text-emerald-600 dark:text-emerald-400"
+                    : "font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
                 )}
               >
                 <span
                   className={cn(
-                    "flex h-8 w-11 items-center justify-center rounded-full transition-all duration-150",
+                    "flex h-7 w-10 items-center justify-center rounded-full transition-colors",
                     active
-                      ? "bg-[#E8FBF3] border-2 border-emerald-200 shadow-xs dark:bg-emerald-950/75 dark:border-emerald-800"
+                      ? "bg-emerald-50 dark:bg-emerald-500/15"
                       : "bg-transparent"
                   )}
                 >
-                  <Icon className={cn("size-4.5", active && "scale-105")} />
+                  <Icon className="size-[19px]" />
                 </span>
                 <span className="whitespace-nowrap leading-none">
                   {item.label}
@@ -850,13 +851,13 @@ function AppShellInner({ user, children }: AppShellProps) {
       {globalToast && (
         <div
           role="status"
-          className="fixed inset-x-3 top-[calc(4rem+env(safe-area-inset-top,0px))] z-[86] mx-auto max-w-sm rounded-2xl border-2 border-emerald-400 bg-[#1A202B] px-4 py-2.5 text-center text-xs font-black text-white shadow-xl animate-in fade-in-0 slide-in-from-top-2 duration-150"
+          className="fixed inset-x-3 top-[calc(4rem+env(safe-area-inset-top,0px))] z-[86] mx-auto max-w-sm rounded-2xl border border-emerald-500/30 bg-slate-900/95 px-4 py-2.5 text-center text-xs font-semibold text-white shadow-xl backdrop-blur-md animate-in fade-in-0 slide-in-from-top-2 duration-150 dark:bg-[#131A26]"
         >
           {globalToast}
         </div>
       )}
 
-      {/* Bottom Sheet Ghi chi tiêu / thu nhập 3 giây dùng chung toàn app */}
+      {/* Bottom Sheet Ghi nhanh 3 giây tích hợp đầy đủ 3 tab (Ghi nhanh | Thủ công | Định kỳ) */}
       <QuickAddSheet
         open={quickAddOpen}
         onOpenChange={(open) => {
@@ -868,15 +869,7 @@ function AppShellInner({ user, children }: AppShellProps) {
         }}
         editingTx={editingTx}
         initialDate={quickAddDate}
-        onSwitchToRecurring={() => setRecurringModalOpen(true)}
-      />
-
-      {/* Form Hóa đơn định kỳ khi người dùng chuyển sang tab 2 từ nút + */}
-      <ItemFormDialog
-        open={recurringModalOpen}
-        onOpenChange={setRecurringModalOpen}
-        editingItem={null}
-        onSaved={() => {
+        onRecurringSaved={() => {
           window.dispatchEvent(new CustomEvent("tingvi:recurring-changed"));
         }}
       />

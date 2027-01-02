@@ -21,6 +21,7 @@ import type { InstallmentLike } from "@/src/lib/installments";
 import type { PersonalDebtDTO } from "@/src/lib/debts";
 import type { StudentPreset } from "@/src/lib/presets";
 import {
+  getVnDateKey,
   getVnMonthKey,
   hasStaleTrackingGap,
   isBalanceAdjustmentCategory,
@@ -99,7 +100,7 @@ export function RadarDashboard() {
 
   const [loading, setLoading] = React.useState(true);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
-  const [mainTab, setMainTab] = React.useState<"journal" | "bills">("journal");
+  const [mainTab, setMainTab] = React.useState<"today" | "all" | "bills">("all");
   const [searchOpen, setSearchOpen] = React.useState(false);
 
   const [togglingItemId, setTogglingItemId] = React.useState<string | null>(null);
@@ -608,27 +609,41 @@ export function RadarDashboard() {
       {/* Khối 2: Hàng Ghim nhanh 1 chạm theo đối tượng */}
       <QuickPinsBar />
 
-      {/* Khối 3: Danh sách 2 chế độ (Giao dịch | Hóa đơn định kỳ) + icon tìm kiếm cùng hàng */}
+      {/* Khối 3: Danh sách giao dịch (Hôm nay | Tất cả | Định kỳ) + tìm kiếm */}
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div
             role="tablist"
             aria-label="Chế độ xem danh sách"
-            className="inline-flex rounded-xl border border-border/80 bg-muted/60 p-1"
+            className="inline-flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80"
           >
             <button
               type="button"
               role="tab"
-              aria-selected={mainTab === "journal"}
-              onClick={() => setMainTab("journal")}
+              aria-selected={mainTab === "today"}
+              onClick={() => setMainTab("today")}
               className={cn(
-                "min-h-8 rounded-lg px-3 text-xs font-bold whitespace-nowrap transition-all cursor-pointer",
-                mainTab === "journal"
-                  ? "bg-card text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
+                "min-h-8 rounded-lg px-3 text-xs whitespace-nowrap transition-all cursor-pointer",
+                mainTab === "today"
+                  ? "bg-white font-semibold text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white"
+                  : "font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
               )}
             >
-              Giao dịch
+              Hôm nay
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mainTab === "all"}
+              onClick={() => setMainTab("all")}
+              className={cn(
+                "min-h-8 rounded-lg px-3 text-xs whitespace-nowrap transition-all cursor-pointer",
+                mainTab === "all"
+                  ? "bg-white font-semibold text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white"
+                  : "font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+              )}
+            >
+              Tất cả
             </button>
             <button
               type="button"
@@ -636,15 +651,15 @@ export function RadarDashboard() {
               aria-selected={mainTab === "bills"}
               onClick={() => setMainTab("bills")}
               className={cn(
-                "inline-flex min-h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-bold whitespace-nowrap transition-all cursor-pointer",
+                "inline-flex min-h-8 items-center gap-1.5 rounded-lg px-3 text-xs whitespace-nowrap transition-all cursor-pointer",
                 mainTab === "bills"
-                  ? "bg-card text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
+                  ? "bg-white font-semibold text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white"
+                  : "font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
               )}
             >
-              <span>Hóa đơn định kỳ</span>
+              <span>Định kỳ</span>
               {items.length > 0 && (
-                <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 tabular-nums dark:bg-emerald-400/15 dark:text-emerald-300">
+                <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 tabular-nums dark:bg-emerald-400/15 dark:text-emerald-300">
                   {items.length}
                 </span>
               )}
@@ -658,21 +673,30 @@ export function RadarDashboard() {
             className={cn(
               "flex size-9 shrink-0 items-center justify-center rounded-xl border transition-all active:scale-95 cursor-pointer",
               searchOpen
-                ? "border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300"
-                : "border-border/80 bg-card text-muted-foreground hover:text-foreground"
+                ? "border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
+                : "border-slate-200/80 bg-white text-slate-500 shadow-2xs hover:text-slate-900 dark:border-white/10 dark:bg-[#131A26] dark:text-slate-400 dark:hover:text-slate-100"
             )}
           >
             <Search className="size-4" />
           </button>
         </div>
 
-        {mainTab === "journal" ? (
+        {mainTab !== "bills" ? (
           <HomeJournalList
-            transactions={transactions}
+            transactions={
+              mainTab === "today"
+                ? transactions.filter(
+                    (tx) => getVnDateKey(tx.occurred_at) === todayKey
+                  )
+                : transactions
+            }
             todayKey={todayKey}
             searchOpen={searchOpen}
             onCloseSearch={() => setSearchOpen(false)}
             onDeleteTx={(tx) => void handleDeleteTx(tx)}
+            emptyMode={mainTab === "today" ? "today" : "all"}
+            totalAllCount={transactions.length}
+            onSwitchToAll={() => setMainTab("all")}
           />
         ) : (
           <HomeBillsList

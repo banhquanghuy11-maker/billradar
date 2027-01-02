@@ -135,7 +135,9 @@ export function CreateGroupDialog({
 
             {/* Chọn chế độ hoạt động của nhóm */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-extrabold">Chế độ nhóm</Label>
+              <Label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Chế độ nhóm
+              </Label>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -144,17 +146,16 @@ export function CreateGroupDialog({
                     setIcon("home");
                   }}
                   className={cn(
-                    "rounded-2xl border-2 border-b-4 p-3 text-left transition-all active:border-b-0 active:translate-y-0.5 cursor-pointer",
+                    "rounded-2xl border p-3 text-left transition-all active:scale-[0.98] cursor-pointer",
                     groupMode === "split"
-                      ? "border-emerald-500 border-b-emerald-600 bg-[#E8FBF3] dark:bg-emerald-950/55"
-                      : "border-border border-b-[#DCD3C4] bg-card dark:border-b-[#151A24]"
+                      ? "border-emerald-600 bg-emerald-50/80 ring-1 ring-emerald-600/20 dark:border-emerald-500 dark:bg-emerald-500/12"
+                      : "border-slate-200/80 bg-white hover:bg-slate-50 dark:border-white/10 dark:bg-slate-800/50"
                   )}
                 >
-                  <span className="text-lg">🧾</span>
-                  <p className="mt-1 text-xs font-black text-foreground">
+                  <p className="text-xs font-semibold text-foreground">
                     Chia tiền
                   </p>
-                  <p className="text-[11px] font-semibold text-muted-foreground">
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">
                     Phòng trọ · Đi ăn
                   </p>
                 </button>
@@ -166,17 +167,16 @@ export function CreateGroupDialog({
                     setIcon("heart");
                   }}
                   className={cn(
-                    "rounded-2xl border-2 border-b-4 p-3 text-left transition-all active:border-b-0 active:translate-y-0.5 cursor-pointer",
+                    "rounded-2xl border p-3 text-left transition-all active:scale-[0.98] cursor-pointer",
                     groupMode === "fund"
-                      ? "border-amber-500 border-b-amber-600 bg-[#FEF3C7] dark:bg-amber-950/50"
-                      : "border-border border-b-[#DCD3C4] bg-card dark:border-b-[#151A24]"
+                      ? "border-emerald-600 bg-emerald-50/80 ring-1 ring-emerald-600/20 dark:border-emerald-500 dark:bg-emerald-500/12"
+                      : "border-slate-200/80 bg-white hover:bg-slate-50 dark:border-white/10 dark:bg-slate-800/50"
                   )}
                 >
-                  <span className="text-lg">🏦</span>
-                  <p className="mt-1 text-xs font-black text-foreground">
+                  <p className="text-xs font-semibold text-foreground">
                     Quỹ chung
                   </p>
-                  <p className="text-[11px] font-semibold text-muted-foreground">
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">
                     Gia đình · Quỹ góp
                   </p>
                 </button>

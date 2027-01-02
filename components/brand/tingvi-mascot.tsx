@@ -570,37 +570,4 @@ export function TingViMascot({
   );
 }
 
-interface TingViLogoProps {
-  size?: "sm" | "md" | "lg";
-  showTagline?: boolean;
-  className?: string;
-}
-
-export function TingViLogo({
-  size = "md",
-  showTagline = false,
-  className,
-}: TingViLogoProps) {
-  const mascotSize =
-    size === "sm" ? "size-9" : size === "lg" ? "size-14" : "size-10";
-  const textSize =
-    size === "sm" ? "text-lg" : size === "lg" ? "text-3xl" : "text-xl";
-
-  return (
-    <div className={cn("inline-flex items-center gap-2.5", className)}>
-      <div className="flex shrink-0 items-center justify-center rounded-2xl bg-[#E8FBF3] p-1 ring-2 ring-emerald-200/80 dark:bg-emerald-950/50 dark:ring-emerald-800">
-        <TingViMascot equipped={null} className={mascotSize} />
-      </div>
-      <div className="leading-tight">
-        <p className={cn("font-black tracking-tight text-foreground", textSize)}>
-          Ting<span className="text-primary">Ví</span>
-        </p>
-        {showTagline && (
-          <p className="text-[11px] font-bold text-muted-foreground">
-            Nhắc kịp hạn, ví luôn an toàn
-          </p>
-        )}
-      </div>
-    </div>
-  );
-}
+export { TingViLogo, type TingViLogoProps } from "./tingvi-logo";

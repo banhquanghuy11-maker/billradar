@@ -3,12 +3,20 @@
 import * as React from "react";
 import {
   AlertCircle,
+  Car,
+  Coffee,
   Crown,
+  Gamepad2,
+  HeartPulse,
+  Home,
   Loader2,
   Pencil,
   Plus,
   ShieldAlert,
+  ShoppingBag,
+  Tag,
   Trash2,
+  Utensils,
 } from "lucide-react";
 import { cn } from "cn";
 import { formatVND } from "@/src/lib/billing-date";
@@ -24,7 +32,6 @@ import {
   getTxCategoryMeta,
 } from "@/src/lib/wallets";
 import { triggerSparkleBurst } from "@/components/brand/sparkle-burst";
-import { TingViMascot } from "@/components/brand/tingvi-mascot";
 import { usePro } from "@/components/pro/pro-context";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -50,6 +57,59 @@ const BUDGET_PRESETS = [
   { amount: 2_000_000, label: "2tr" },
   { amount: 3_000_000, label: "3tr" },
 ];
+
+function BudgetCategorySquircle({ category }: { category: string }) {
+  switch (category) {
+    case "food":
+      return (
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600 dark:bg-orange-500/15 dark:text-orange-300">
+          <Utensils className="size-4" strokeWidth={1.9} />
+        </span>
+      );
+    case "snack":
+      return (
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300">
+          <Coffee className="size-4" strokeWidth={1.9} />
+        </span>
+      );
+    case "transport":
+      return (
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-300">
+          <Car className="size-4" strokeWidth={1.9} />
+        </span>
+      );
+    case "shopping":
+      return (
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-pink-50 text-pink-600 dark:bg-pink-500/15 dark:text-pink-300">
+          <ShoppingBag className="size-4" strokeWidth={1.9} />
+        </span>
+      );
+    case "home":
+      return (
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300">
+          <Home className="size-4" strokeWidth={1.9} />
+        </span>
+      );
+    case "entertainment":
+      return (
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+          <Gamepad2 className="size-4" strokeWidth={1.9} />
+        </span>
+      );
+    case "health":
+      return (
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-600 dark:bg-teal-500/15 dark:text-teal-300">
+          <HeartPulse className="size-4" strokeWidth={1.9} />
+        </span>
+      );
+    default:
+      return (
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+          <Tag className="size-4" strokeWidth={1.9} />
+        </span>
+      );
+  }
+}
 
 interface CategoryBudgetsSectionProps {
   monthSpentByCategory: Record<string, number>;
@@ -201,19 +261,19 @@ export function CategoryBudgetsSection({
 
   return (
     <Card>
-      <CardContent className="p-4 sm:p-5 space-y-3">
+      <CardContent className="p-4 sm:p-5 space-y-3.5">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-2xl bg-[#FEF3C7] text-amber-600 dark:bg-amber-950/60 dark:text-amber-300">
-              <ShieldAlert className="size-4" />
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300">
+              <ShieldAlert className="size-4.5" strokeWidth={1.9} />
             </span>
             <div className="min-w-0">
-              <h2 className="truncate text-sm sm:text-base font-black tracking-tight">
-                Giới hạn chi tiêu
+              <h2 className="truncate text-sm sm:text-base font-semibold tracking-tight text-foreground">
+                Hạn mức chi tiêu
               </h2>
               {!isPro && (
-                <p className="text-[10px] font-extrabold text-muted-foreground tabular-nums">
-                  Đang dùng {budgets.length}/{FREE_LIMITS.maxCategoryBudgets} hũ
+                <p className="text-[11px] font-medium text-muted-foreground tabular-nums">
+                  Đang dùng {budgets.length}/{FREE_LIMITS.maxCategoryBudgets} hạn mức
                 </p>
               )}
             </div>
@@ -229,34 +289,36 @@ export function CategoryBudgetsSection({
             {budgetLimitReached ? (
               <>
                 <Crown className="size-3 text-amber-500" />
-                <span>Thêm hũ</span>
+                <span>Thêm hạn mức</span>
               </>
             ) : (
               <>
                 <Plus className="size-3.5" />
-                <span>Đặt mức trần</span>
+                <span>Đặt hạn mức</span>
               </>
             )}
           </Button>
         </div>
 
         {loading ? (
-          <div className="h-14 animate-pulse rounded-2xl bg-muted/50" />
+          <div className="h-16 animate-pulse rounded-2xl bg-slate-100 dark:bg-slate-800/70" />
         ) : budgets.length === 0 ? (
           <button
             type="button"
             onClick={openAddDialog}
-            className="flex w-full items-center justify-between gap-3 rounded-2xl border-2 border-dashed border-border bg-muted/25 px-3.5 py-3 text-left transition-colors hover:bg-muted/45 cursor-pointer"
+            className="flex w-full items-center justify-between gap-3 rounded-2xl bg-slate-50 px-3.5 py-3.5 text-left transition-colors hover:bg-slate-100/80 cursor-pointer dark:bg-slate-800/50 dark:hover:bg-slate-800"
           >
-            <div className="min-w-0">
-              <p className="text-xs font-extrabold text-foreground">
-                Chưa đặt mức trần cho danh mục nào
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-xs font-semibold text-foreground">
+                Chưa đặt hạn mức cho danh mục nào
               </p>
-              <p className="text-[11px] font-semibold text-muted-foreground">
+              <p className="text-[11px] leading-relaxed text-muted-foreground">
                 Đặt hạn mức Ăn vặt 500k, Ăn uống 2 triệu để TingVí nhắc khi sắp vượt.
               </p>
             </div>
-            <Plus className="size-4 shrink-0 text-primary" />
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
+              <Plus className="size-4" />
+            </span>
           </button>
         ) : (
           <div className="space-y-2.5">
@@ -265,26 +327,29 @@ export function CategoryBudgetsSection({
               const spent = monthSpentByCategory[row.category] ?? 0;
               const limit = Math.max(1, row.monthly_limit);
               const pct = Math.round((spent / limit) * 100);
-              const isOver = spent >= limit;
-              const isWarn = !isOver && pct >= 80;
+              const isDanger = pct > 90;
+              const isWarn = !isDanger && pct >= 70;
+              const isOver = spent > limit;
               const diff = Math.abs(limit - spent);
 
-              const barClass = isOver
-                ? "bg-gradient-to-r from-rose-400 to-rose-500"
+              const barClass = isDanger
+                ? "bg-rose-500"
                 : isWarn
-                  ? "bg-gradient-to-r from-amber-400 to-orange-400"
-                  : "bg-gradient-to-r from-emerald-400 to-emerald-500";
+                  ? "bg-amber-500"
+                  : "bg-emerald-500";
 
               const statusText = isOver
-                ? `Vượt ${hideNumbers ? "••••" : formatShortCompactVnd(diff)} rồi nha`
-                : isWarn
-                  ? "Sắp chạm trần!"
-                  : `Còn dư ${hideNumbers ? "••••" : formatShortCompactVnd(diff)}`;
+                ? `Vượt ${hideNumbers ? "••••" : formatShortCompactVnd(diff)}`
+                : isDanger
+                  ? "Gần chạm hạn mức"
+                  : isWarn
+                    ? `Còn ${hideNumbers ? "••••" : formatShortCompactVnd(diff)}`
+                    : `Còn ${hideNumbers ? "••••" : formatShortCompactVnd(diff)}`;
 
-              const statusColor = isOver
+              const statusColor = isDanger
                 ? "text-rose-600 dark:text-rose-400"
                 : isWarn
-                  ? "text-amber-700 dark:text-amber-400"
+                  ? "text-amber-600 dark:text-amber-400"
                   : "text-emerald-600 dark:text-emerald-400";
 
               return (
@@ -292,30 +357,16 @@ export function CategoryBudgetsSection({
                   key={row.id}
                   type="button"
                   onClick={() => openEditDialog(row)}
-                  className={cn(
-                    "w-full rounded-2xl border-2 p-3 text-left transition-all active:scale-[0.99] cursor-pointer",
-                    isOver
-                      ? "border-rose-200 bg-[#FFE4EC]/55 dark:border-rose-900/70 dark:bg-rose-950/30"
-                      : isWarn
-                        ? "border-amber-200 bg-[#FEF3C7]/55 dark:border-amber-900/70 dark:bg-amber-950/30"
-                        : "border-border bg-card hover:bg-muted/30"
-                  )}
+                  className="w-full rounded-2xl border border-slate-200/70 bg-slate-50/60 p-3 text-left transition-all hover:border-slate-300/80 hover:bg-slate-50 active:scale-[0.99] cursor-pointer dark:border-white/8 dark:bg-slate-800/40 dark:hover:bg-slate-800/70"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className={cn(
-                          "flex size-9 shrink-0 items-center justify-center rounded-xl text-base",
-                          meta.softBgClass
-                        )}
-                      >
-                        {meta.emoji}
-                      </span>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <BudgetCategorySquircle category={row.category} />
                       <div className="min-w-0">
-                        <p className="truncate text-xs sm:text-sm font-black text-foreground">
+                        <p className="truncate text-xs sm:text-sm font-semibold text-foreground">
                           {meta.label}
                         </p>
-                        <p className="text-[11px] font-bold text-muted-foreground tabular-nums">
+                        <p className="text-[11px] font-medium text-muted-foreground tabular-nums">
                           {hideNumbers
                             ? "•••• / ••••"
                             : `${formatVND(spent)} / ${formatVND(limit)}`}
@@ -323,38 +374,29 @@ export function CategoryBudgetsSection({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {isOver && (
-                        <TingViMascot
-                          variant="alarm"
-                          equipped={null}
-                          className="size-8 shrink-0"
-                        />
-                      )}
-                      <div className="text-right">
-                        <p
-                          className={cn(
-                            "text-xs font-black whitespace-nowrap",
-                            statusColor
-                          )}
-                        >
-                          {statusText}
-                        </p>
-                        <p className="text-[10px] font-bold text-muted-foreground tabular-nums inline-flex items-center gap-0.5">
-                          <span>{pct}%</span>
-                          <Pencil className="size-2.5" />
-                        </p>
-                      </div>
+                    <div className="shrink-0 text-right">
+                      <p
+                        className={cn(
+                          "text-xs font-semibold whitespace-nowrap tabular-nums",
+                          statusColor
+                        )}
+                      >
+                        {statusText}
+                      </p>
+                      <p className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-medium text-muted-foreground tabular-nums">
+                        <span>{pct}%</span>
+                        <Pencil className="size-2.5" />
+                      </p>
                     </div>
                   </div>
 
-                  <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-white/90 dark:bg-[#131722]">
+                  <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-700/70">
                     <div
                       className={cn(
                         "h-full rounded-full transition-all duration-300",
                         barClass
                       )}
-                      style={{ width: `${Math.min(100, Math.max(3, pct))}%` }}
+                      style={{ width: `${Math.min(100, Math.max(pct > 0 ? 3 : 0, pct))}%` }}
                     />
                   </div>
                 </button>
@@ -364,13 +406,13 @@ export function CategoryBudgetsSection({
         )}
       </CardContent>
 
-      {/* Bottom Sheet Đặt / Sửa mức trần danh mục */}
+      {/* Bottom Sheet Đặt / Sửa hạn mức danh mục */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="p-0 pb-0 md:p-0 md:max-w-md overflow-hidden">
           <div className="shrink-0 px-4 pt-2 pb-2 pr-12 md:px-5 md:pt-5">
             <DialogHeader>
-              <DialogTitle className="text-base font-black">
-                {editingBudgetId ? "Sửa mức trần chi tiêu" : "Đặt mức trần tháng"}
+              <DialogTitle className="text-base font-bold">
+                {editingBudgetId ? "Sửa hạn mức chi tiêu" : "Đặt hạn mức tháng"}
               </DialogTitle>
             </DialogHeader>
           </div>
@@ -381,16 +423,18 @@ export function CategoryBudgetsSection({
           >
             <div className="flex-1 overflow-y-auto overscroll-y-contain space-y-3.5 px-4 pb-4 md:px-5">
               {formError && (
-                <Alert variant="destructive" className="rounded-2xl border-2">
+                <Alert variant="destructive" className="rounded-2xl border">
                   <AlertCircle className="size-4" />
-                  <AlertDescription className="text-xs font-bold">
+                  <AlertDescription className="text-xs font-medium">
                     {formError}
                   </AlertDescription>
                 </Alert>
               )}
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-extrabold">Chọn danh mục</Label>
+                <Label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  Chọn danh mục
+                </Label>
                 <div className="flex flex-wrap gap-1.5">
                   {EXPENSE_CATEGORIES.map((cat) => (
                     <button
@@ -398,13 +442,12 @@ export function CategoryBudgetsSection({
                       type="button"
                       onClick={() => setSelectedCategory(cat.id)}
                       className={cn(
-                        "inline-flex min-h-9 items-center gap-1 rounded-full border-2 px-3 py-1 text-xs font-extrabold transition-all cursor-pointer",
+                        "inline-flex min-h-8.5 items-center rounded-full border px-3 py-1 text-xs transition-all cursor-pointer",
                         selectedCategory === cat.id
-                          ? "border-rose-400 bg-[#FFE4EC] text-rose-800 dark:border-rose-500 dark:bg-rose-950/60 dark:text-rose-200"
-                          : "border-border bg-card text-foreground"
+                          ? "border-emerald-600 bg-emerald-600 font-semibold text-white"
+                          : "border-slate-200/80 bg-white font-medium text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-slate-800/60 dark:text-slate-200"
                       )}
                     >
-                      <span>{cat.emoji}</span>
                       <span>{cat.label}</span>
                     </button>
                   ))}
@@ -412,14 +455,17 @@ export function CategoryBudgetsSection({
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="cat-budget-limit" className="text-xs font-extrabold">
+                <Label
+                  htmlFor="cat-budget-limit"
+                  className="text-xs font-semibold text-slate-600 dark:text-slate-300"
+                >
                   Số tiền tối đa mỗi tháng (VNĐ)
                 </Label>
                 <MoneyInput
                   id="cat-budget-limit"
                   value={limitInput}
                   onValueChange={setLimitInput}
-                  className="text-lg font-black tabular-nums"
+                  className="text-lg font-bold tabular-nums"
                   required
                 />
                 <div className="grid grid-cols-4 gap-1.5">
@@ -429,10 +475,10 @@ export function CategoryBudgetsSection({
                       type="button"
                       onClick={() => setLimitInput(String(p.amount))}
                       className={cn(
-                        "min-h-9 rounded-full border-2 border-b-3 text-xs font-black tabular-nums active:border-b-0 active:translate-y-0.5 cursor-pointer",
+                        "min-h-9 rounded-xl border text-xs font-semibold tabular-nums transition-all active:scale-95 cursor-pointer",
                         Number(limitInput) === p.amount
-                          ? "border-emerald-600 border-b-emerald-700 bg-emerald-500 text-white"
-                          : "border-border border-b-[#DCD3C4] bg-card text-foreground dark:border-b-[#151A28]"
+                          ? "border-emerald-600 bg-emerald-600 text-white"
+                          : "border-slate-200/80 bg-white text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-slate-800/60 dark:text-slate-200"
                       )}
                     >
                       {p.label}
@@ -442,7 +488,7 @@ export function CategoryBudgetsSection({
               </div>
             </div>
 
-            <div className="sticky bottom-0 z-10 flex items-center gap-2 border-t-2 border-border bg-popover/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] md:px-5">
+            <div className="sticky bottom-0 z-10 flex items-center gap-2 border-t border-slate-200/70 bg-popover/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] md:px-5 dark:border-white/8">
               {editingBudgetId && (
                 <Button
                   type="button"
@@ -450,7 +496,7 @@ export function CategoryBudgetsSection({
                   size="icon"
                   disabled={deleting || saving}
                   onClick={() => void handleDelete()}
-                  aria-label="Xóa mức trần"
+                  aria-label="Xóa hạn mức"
                 >
                   {deleting ? (
                     <Loader2 className="size-4 animate-spin" />
@@ -466,7 +512,7 @@ export function CategoryBudgetsSection({
                 className="flex-1"
               >
                 {saving && <Loader2 className="size-4 animate-spin" />}
-                <span>Lưu mức trần</span>
+                <span>Lưu hạn mức</span>
               </Button>
             </div>
           </form>

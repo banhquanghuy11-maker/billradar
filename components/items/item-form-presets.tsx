@@ -44,10 +44,10 @@ export function ItemFormPresets({
             type="button"
             onClick={() => onSelect(preset)}
             className={cn(
-              "inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-2xl border-2 border-b-3 px-2.5 py-1 text-xs font-extrabold whitespace-nowrap transition-all active:border-b-0 active:translate-y-0.5 cursor-pointer",
+              "inline-flex min-h-8.5 shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-all active:scale-95 cursor-pointer",
               active
-                ? "border-emerald-500 border-b-emerald-600 bg-[#E8FBF3] text-emerald-800 ring-2 ring-emerald-400/35 dark:border-emerald-500 dark:bg-emerald-950/70 dark:text-emerald-200"
-                : "border-border border-b-[#DCD3C4] bg-card text-foreground hover:bg-muted/50 dark:border-b-[#151A24]"
+                ? "border-emerald-600 bg-emerald-50 text-emerald-800 font-semibold dark:border-emerald-500 dark:bg-emerald-500/15 dark:text-emerald-200"
+                : "border-slate-200/80 bg-white text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-slate-800/60 dark:text-slate-300 dark:hover:bg-slate-800"
             )}
           >
             <span

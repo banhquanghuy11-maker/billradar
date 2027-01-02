@@ -59,21 +59,21 @@ export function SixMonthTrendChart({
     <Card>
       <CardContent className="space-y-3.5 p-4 sm:p-5">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="flex size-8 items-center justify-center rounded-2xl bg-[#E8FBF3] text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-300">
-              <BarChart3 className="size-4" />
+          <div className="flex items-center gap-2.5">
+            <span className="flex size-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
+              <BarChart3 className="size-4.5" strokeWidth={1.9} />
             </span>
             <div>
-              <h3 className="text-sm sm:text-base font-black text-foreground">
+              <h3 className="text-sm sm:text-base font-semibold text-foreground">
                 Xu hướng 6 tháng
               </h3>
-              <p className="text-[11px] font-bold text-muted-foreground">
+              <p className="text-[11px] font-medium text-muted-foreground">
                 Chạm vào từng tháng để xem chi tiết
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 text-[11px] font-extrabold">
+          <div className="flex items-center gap-2.5 text-[11px] font-semibold">
             <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
               <span className="size-2.5 rounded-full bg-emerald-500" />
               Thu
@@ -87,12 +87,12 @@ export function SixMonthTrendChart({
 
         {/* Hộp chi tiết tháng đang chạm */}
         {activePoint && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-border bg-muted/40 px-3 py-2 text-xs">
-            <span className="font-black text-foreground">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-slate-50 px-3.5 py-2.5 text-xs dark:bg-slate-800/60">
+            <span className="font-semibold text-foreground">
               Tháng {Number(activePoint.month.split("-")[1])}/
               {activePoint.month.split("-")[0]}
             </span>
-            <div className="flex flex-wrap items-center gap-3 font-extrabold tabular-nums">
+            <div className="flex flex-wrap items-center gap-3 font-semibold tabular-nums">
               <span className="text-emerald-600 dark:text-emerald-400">
                 Thu:{" "}
                 {hideNumbers ? "••••" : `+${formatVND(activePoint.income)}`}
@@ -106,8 +106,8 @@ export function SixMonthTrendChart({
         )}
 
         {maxVal === 0 ? (
-          <div className="rounded-2xl border-2 border-dashed border-border py-8 text-center text-xs font-bold text-muted-foreground">
-            Ghi thêm giao dịch Thu/Chi để xem xu hướng 6 tháng tại đây nhé!
+          <div className="rounded-2xl bg-slate-50 py-8 text-center text-xs font-medium text-muted-foreground dark:bg-slate-800/50">
+            Ghi thêm giao dịch Thu/Chi để xem xu hướng 6 tháng tại đây.
           </div>
         ) : (
           <div className="space-y-1">
