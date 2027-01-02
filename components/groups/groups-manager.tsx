@@ -178,31 +178,31 @@ export function GroupsManager() {
           <TingViEmptyIllustration variant="group" className="h-24 w-40" />
           <div className="space-y-1 max-w-xs">
             <h2 className="text-base font-black text-foreground">
-              Chưa có nhóm chia tiền hoặc quỹ chung
+              Chưa có nhóm chia tiền
             </h2>
-            <p className="text-xs font-semibold text-muted-foreground">
-              Tạo nhóm phòng trọ để tổng kết chia tiền rõ ràng, hoặc cùng gia đình theo dõi Quỹ chung.
+            <p className="text-xs font-medium leading-relaxed text-muted-foreground">
+              Chia tiền ăn uống, đi chơi hay tiền phòng tự động biết ai trả ai, có sẵn mã QR chuyển khoản.
             </p>
           </div>
-          <div className="flex w-full max-w-xs gap-2 pt-1">
+          <div className="flex w-full max-w-xs flex-col gap-2 pt-1">
             <Button
               type="button"
               size="sm"
               onClick={handleClickCreate}
-              className="flex-1"
+              className="w-full rounded-xl font-bold"
             >
               <Plus className="size-4" />
-              Tạo nhóm
+              <span>Tạo nhóm chia tiền đầu tiên</span>
             </Button>
             <Button
               type="button"
               size="sm"
               variant="outline"
               onClick={() => setJoinOpen(true)}
-              className="flex-1"
+              className="w-full rounded-xl font-bold"
             >
               <KeyRound className="size-3.5" />
-              Vào bằng mã
+              <span>Vào nhóm bằng mã mời</span>
             </Button>
           </div>
         </div>

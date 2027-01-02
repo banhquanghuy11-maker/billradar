@@ -4,13 +4,16 @@ import * as React from "react";
 import {
   AlertCircle,
   ArrowRight,
+  Banknote,
   Check,
   CheckCircle2,
   Clock,
   Copy,
   Gift,
+  Info,
+  Landmark,
   Loader2,
-  Sparkles,
+  RotateCw,
   XCircle,
 } from "lucide-react";
 import { cn } from "cn";
@@ -29,16 +32,18 @@ import {
   type WheelPrizeDTO,
   type WheelStateDTO,
 } from "@/src/lib/lucky-wheel";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import { triggerSparkleBurst } from "@/components/brand/sparkle-burst";
 import { useMascot } from "@/components/mascot/mascot-context";
 import { usePro } from "@/components/pro/pro-context";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   PayoutClaimDialog,
   type PayoutClaimTarget,
 } from "./payout-claim-dialog";
-import { TingCoinIcon, TingPointBadge } from "./ting-coin-badge";
+import { TingCoinIcon } from "./ting-coin-badge";
 
 function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
   const rad = ((angleDeg - 90) * Math.PI) / 180;
@@ -83,6 +88,7 @@ const EMPTY_WHEEL_STATE: WheelStateDTO = {
 function getSliceVisual(prize: WheelPrizeDTO): {
   fill: string;
   textColor: string;
+  iconColor: string;
   isMiss: boolean;
   isReal: boolean;
 } {
@@ -90,7 +96,8 @@ function getSliceVisual(prize: WheelPrizeDTO): {
   if (isMissPrizeType(prizeType)) {
     return {
       fill: prize.code === "miss_2" ? "#CBD5E1" : "#E2E8F0",
-      textColor: "#475569",
+      textColor: "#1E293B",
+      iconColor: "#334155",
       isMiss: true,
       isReal: false,
     };
@@ -99,6 +106,7 @@ function getSliceVisual(prize: WheelPrizeDTO): {
     return {
       fill: "url(#tingvi-wheel-gold)",
       textColor: "#FFFFFF",
+      iconColor: "#FFFBEB",
       isMiss: false,
       isReal: true,
     };
@@ -107,6 +115,7 @@ function getSliceVisual(prize: WheelPrizeDTO): {
     return {
       fill: prize.code === "pro_30d" ? "#4C1D95" : "#6D28D9",
       textColor: "#FFFFFF",
+      iconColor: "#F5F3FF",
       isMiss: false,
       isReal: false,
     };
@@ -115,6 +124,7 @@ function getSliceVisual(prize: WheelPrizeDTO): {
     return {
       fill: "#0284C7",
       textColor: "#FFFFFF",
+      iconColor: "#F0F9FF",
       isMiss: false,
       isReal: false,
     };
@@ -122,9 +132,102 @@ function getSliceVisual(prize: WheelPrizeDTO): {
   return {
     fill: prize.code === "points_30" ? "#0D9488" : "#10B981",
     textColor: "#FFFFFF",
+    iconColor: "#ECFDF5",
     isMiss: false,
     isReal: false,
   };
+}
+
+/**
+ * Icon SVG nét mảnh đồng nhất hệ Lucide cho 8 lát vòng quay (thay toàn bộ emoji rời rạc).
+ */
+function WheelSliceVectorIcon({
+  prize,
+  color,
+}: {
+  prize: WheelPrizeDTO;
+  color: string;
+}) {
+  const prizeType = prize.prize_type ?? prize.reward_type;
+  const strokeProps = {
+    fill: "none",
+    stroke: color,
+    strokeWidth: 2.1,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+  };
+
+  if (isMissPrizeType(prizeType)) {
+    if (prize.code === "miss_2") {
+      return (
+        <g {...strokeProps}>
+          <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+          <path d="M3 3v5h5" />
+          <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+          <path d="M16 16h5v5" />
+        </g>
+      );
+    }
+    return (
+      <g {...strokeProps}>
+        <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+        <path d="M3 3v5h5" />
+      </g>
+    );
+  }
+
+  if (isRealPrizeType(prizeType)) {
+    return (
+      <g {...strokeProps}>
+        <rect width="20" height="12" x="2" y="6" rx="2" />
+        <circle cx="12" cy="12" r="2.2" />
+        <path d="M6 12h.01M18 12h.01" />
+      </g>
+    );
+  }
+
+  if (prizeType === "pro_days") {
+    if (prize.code === "pro_30d") {
+      return (
+        <g {...strokeProps}>
+          <path d="M11.56 3.27a.5.5 0 0 1 .88 0L15.39 8.87a1 1 0 0 0 1.52.29L21.18 5.5a.5.5 0 0 1 .8.52l-2.83 10.25a1 1 0 0 1-.96.73H5.81a1 1 0 0 1-.96-.73L2.02 6.02a.5.5 0 0 1 .8-.52l4.27 3.66a1 1 0 0 0 1.52-.29z" />
+          <path d="M5 20.5h14" />
+        </g>
+      );
+    }
+    return (
+      <g {...strokeProps}>
+        <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />
+      </g>
+    );
+  }
+
+  if (prizeType === "shield") {
+    return (
+      <g {...strokeProps}>
+        <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.68 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+      </g>
+    );
+  }
+
+  if (prize.code === "points_30") {
+    return (
+      <g {...strokeProps}>
+        <path d="M6 3h12l4 6-10 12L2 9z" />
+        <path d="M2 9h20" />
+        <path d="M12 21 8.5 9 11 3" />
+        <path d="M12 21 15.5 9 13 3" />
+      </g>
+    );
+  }
+
+  return (
+    <g {...strokeProps}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M9 9.5h6" />
+      <path d="M12 9.5v6" />
+    </g>
+  );
 }
 
 function formatShortTime(iso: string | null): string {
@@ -157,9 +260,10 @@ export function LuckyWheel({
   const [state, setState] = React.useState<WheelStateDTO>(EMPTY_WHEEL_STATE);
   const [loading, setLoading] = React.useState(true);
   const [serverWheelReady, setServerWheelReady] = React.useState(false);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
   const [spinning, setSpinning] = React.useState(false);
   const [rotationDeg, setRotationDeg] = React.useState(0);
-  const [localError, setLocalError] = React.useState<string | null>(null);
+  const [spinError, setSpinError] = React.useState<string | null>(null);
   const [winBanner, setWinBanner] = React.useState<{
     text: string;
     tone: "win" | "miss";
@@ -181,46 +285,70 @@ export function LuckyWheel({
     [state.prizes]
   );
 
-  const loadWheel = React.useCallback(async () => {
-    try {
-      const res = await fetch("/api/rewards/wheel", { cache: "no-store" });
-      if (!res.ok) {
-        setServerWheelReady(false);
-        setLocalError("Chưa tải được danh sách quà. Bạn thử lại sau nhé.");
-        return;
+  const loadWheel = React.useCallback(
+    async (options?: { silent?: boolean }) => {
+      if (!options?.silent) {
+        setLoading(true);
+        setLoadError(null);
       }
-      const json = (await res.json()) as Partial<WheelStateDTO>;
-      const nextState: WheelStateDTO = {
-        ...EMPTY_WHEEL_STATE,
-        ...json,
-        prizes: Array.isArray(json.prizes) ? json.prizes : [],
-        unclaimed_spins: Array.isArray(json.unclaimed_spins)
-          ? json.unclaimed_spins
-          : [],
-        payout_requests: Array.isArray(json.payout_requests)
-          ? json.payout_requests
-          : [],
-        saved_bank: json.saved_bank ?? EMPTY_WHEEL_STATE.saved_bank,
-      };
-      setState(nextState);
-      setServerWheelReady(nextState.prizes.length > 0);
-      setLocalError(
-        nextState.prizes.length
-          ? null
-          : "Danh sách quà đang trống nên hiện chưa thể quay."
-      );
-      syncRewardBalances({
-        tingCoins: nextState.ting_coins,
-        mascotXp: nextState.mascot_xp,
-        mascotStage: nextState.mascot_stage,
-      });
-    } catch {
-      setServerWheelReady(false);
-      setLocalError("Chưa tải được danh sách quà. Bạn thử lại sau nhé.");
-    } finally {
-      setLoading(false);
-    }
-  }, [syncRewardBalances]);
+      try {
+        const res = await fetch("/api/rewards/wheel", { cache: "no-store" });
+        const json = (await res
+          .json()
+          .catch(() => null)) as (Partial<WheelStateDTO> & { error?: string }) | null;
+
+        if (!res.ok || !json) {
+          setServerWheelReady(false);
+          setLoadError(
+            toFriendlyErrorMessage(
+              json?.error ?? { status: res.status },
+              "Chưa tải được danh sách quà. Bạn thử lại nhé."
+            )
+          );
+          return;
+        }
+
+        const nextPrizes = Array.isArray(json.prizes) ? json.prizes : [];
+        if (nextPrizes.length === 0) {
+          setServerWheelReady(false);
+          setLoadError("Danh sách quà vòng quay đang được cập nhật. Bạn thử lại sau nhé.");
+          return;
+        }
+
+        const nextState: WheelStateDTO = {
+          ...EMPTY_WHEEL_STATE,
+          ...json,
+          prizes: nextPrizes,
+          unclaimed_spins: Array.isArray(json.unclaimed_spins)
+            ? json.unclaimed_spins
+            : [],
+          payout_requests: Array.isArray(json.payout_requests)
+            ? json.payout_requests
+            : [],
+          saved_bank: json.saved_bank ?? EMPTY_WHEEL_STATE.saved_bank,
+        };
+        setState(nextState);
+        setServerWheelReady(true);
+        setLoadError(null);
+        syncRewardBalances({
+          tingCoins: nextState.ting_coins,
+          mascotXp: nextState.mascot_xp,
+          mascotStage: nextState.mascot_stage,
+        });
+      } catch (err) {
+        setServerWheelReady(false);
+        setLoadError(
+          toFriendlyErrorMessage(
+            err,
+            "Chưa tải được danh sách quà. Bạn thử lại nhé."
+          )
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    [syncRewardBalances]
+  );
 
   React.useEffect(() => {
     void loadWheel();
@@ -231,21 +359,22 @@ export function LuckyWheel({
 
   async function handleSpin() {
     if (!serverWheelReady || spinning) return;
-    setLocalError(null);
+    setSpinError(null);
     setWinBanner(null);
     setWinAction(null);
     onFeedback?.(null);
 
     if (state.remaining_spins_today <= 0) {
-      setLocalError(
-        `Hôm nay bạn đã quay hết ${state.max_daily_spins} lượt. Quay lại ngày mai nhé!`
+      setSpinError(
+        `Hôm nay bạn đã dùng hết ${state.max_daily_spins} lượt quay. Quay lại ngày mai nhé.`
       );
       return;
     }
 
     if (state.ting_coins < state.spin_cost) {
-      setLocalError(
-        "Bạn chưa đủ Điểm Ting để quay. Xem số xu cần thêm ở nút bên dưới."
+      const missing = Math.max(0, state.spin_cost - state.ting_coins);
+      setSpinError(
+        `Cần thêm ${missing} Điểm Ting để quay (phí ${state.spin_cost} Điểm Ting / lượt).`
       );
       return;
     }
@@ -258,7 +387,12 @@ export function LuckyWheel({
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.ok) {
         setSpinning(false);
-        setLocalError(json.error || "Chưa thể quay lúc này.");
+        setSpinError(
+          toFriendlyErrorMessage(
+            json.error ?? { status: res.status },
+            "Chưa thể quay thưởng lúc này, bạn thử lại nhé."
+          )
+        );
         return;
       }
 
@@ -300,25 +434,22 @@ export function LuckyWheel({
           triggerMascotExcited();
 
           setWinBanner({
-            text: json.message || `Chúc mừng trúng ${prize.name}!`,
+            text: json.message || `Chúc mừng bạn trúng ${prize.name}!`,
             tone: "win",
           });
 
-          if (prizeType === "pro_days") {
+          if (prizeType === "pro_days" || prizeType === "shield") {
             setWinAction({
               kind: "direct",
               label: "Xem mục Đổi quà",
             });
-            await refreshProStatus();
-          } else if (prizeType === "shield") {
-            setWinAction({
-              kind: "direct",
-              label: "Xem mục Đổi quà",
-            });
+            if (prizeType === "pro_days") {
+              await refreshProStatus();
+            }
           } else if (prizeType === "points") {
             setWinAction({
               kind: "points",
-              label: "Quay tiếp / Xem kho quà",
+              label: "Quay tiếp",
             });
           }
 
@@ -333,11 +464,13 @@ export function LuckyWheel({
         }
 
         window.dispatchEvent(new CustomEvent("tingvi:data-updated"));
-        void loadWheel();
+        void loadWheel({ silent: true });
       }, 4050);
-    } catch {
+    } catch (err) {
       setSpinning(false);
-      setLocalError("Lỗi kết nối máy chủ. Bạn thử lại nhé!");
+      setSpinError(
+        toFriendlyErrorMessage(err, "Lỗi kết nối máy chủ. Bạn thử lại nhé.")
+      );
     }
   }
 
@@ -369,24 +502,74 @@ export function LuckyWheel({
     !spinning &&
     state.remaining_spins_today > 0 &&
     state.ting_coins >= state.spin_cost;
+  const missingSpinPoints = Math.max(0, state.spin_cost - state.ting_coins);
+
+  // Trạng thái đang tải lần đầu
+  if (loading && !serverWheelReady) {
+    return (
+      <div className="flex flex-col items-center space-y-3 py-4">
+        <Skeleton className="h-7 w-full rounded-xl" />
+        <Skeleton className="size-[268px] rounded-full sm:size-[284px]" />
+        <Skeleton className="h-4 w-48 rounded-full" />
+        <Skeleton className="h-11 w-full rounded-xl" />
+      </div>
+    );
+  }
+
+  // Trạng thái lỗi chuẩn UX: khóa hoàn toàn đĩa quay, chỉ hiện khối lỗi + nút Thử lại
+  if (!serverWheelReady || loadError) {
+    return (
+      <div className="rounded-2xl border border-border/80 bg-muted/25 px-4 py-8 text-center space-y-3">
+        <div className="mx-auto flex size-11 items-center justify-center rounded-2xl bg-rose-500/10 text-rose-600 dark:bg-rose-400/15 dark:text-rose-400">
+          <AlertCircle className="size-5" strokeWidth={1.9} />
+        </div>
+        <div className="space-y-1">
+          <p className="text-sm font-bold text-foreground">
+            Chưa tải được vòng quay
+          </p>
+          <p className="mx-auto max-w-[260px] text-xs leading-relaxed text-muted-foreground">
+            {loadError || "Chưa tải được danh sách quà. Bạn thử lại nhé."}
+          </p>
+        </div>
+        <Button
+          type="button"
+          size="sm"
+          onClick={() => void loadWheel()}
+          className="rounded-xl px-4 font-bold"
+        >
+          <RotateCw className="size-3.5" strokeWidth={2} />
+          <span>Thử lại</span>
+        </Button>
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-3.5">
-      {/* Dải số suất quà thật còn lại tháng này */}
-      {stockSummary && (
-        <div className="flex items-center justify-between gap-2 rounded-2xl border-2 border-amber-200 bg-gradient-to-r from-[#FEF3C7]/85 via-[#FFE4EC]/55 to-[#E8FBF3]/75 px-3 py-2 text-[11px] font-black text-amber-950 dark:border-amber-800/80 dark:from-amber-950/45 dark:via-rose-950/35 dark:to-emerald-950/35 dark:text-amber-100">
-          <span className="truncate">🎁 {stockSummary}</span>
-          <span className="shrink-0 rounded-full bg-card/85 px-2 py-0.5 text-[10px] font-black text-foreground tabular-nums">
-            {state.remaining_spins_today}/{state.max_daily_spins} lượt
+    <div className="space-y-3">
+      {/* Thanh trạng thái gọn: suất Lì xì còn lại & số lượt quay hôm nay */}
+      <div className="flex items-center justify-between gap-2 rounded-xl border border-border/80 bg-muted/35 px-3 py-1.5 text-[11px] font-semibold">
+        <span className="inline-flex min-w-0 items-center gap-1.5 text-muted-foreground">
+          <Banknote
+            className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400"
+            strokeWidth={1.9}
+          />
+          <span className="truncate">
+            {stockSummary || "Tích điểm quay quà Pro & Lì xì"}
           </span>
-        </div>
-      )}
+        </span>
+        <span className="shrink-0 font-bold text-foreground tabular-nums">
+          {state.remaining_spins_today}/{state.max_daily_spins} lượt
+        </span>
+      </div>
 
-      {localError && (
-        <Alert variant="destructive" className="rounded-2xl border-2">
-          <AlertCircle className="size-4" />
-          <AlertDescription className="text-xs font-bold">
-            {localError}
+      {spinError && (
+        <Alert
+          variant="destructive"
+          className="rounded-xl border py-2.5"
+        >
+          <AlertCircle className="size-4" strokeWidth={1.9} />
+          <AlertDescription className="text-xs font-semibold leading-snug">
+            {spinError}
           </AlertDescription>
         </Alert>
       )}
@@ -394,26 +577,30 @@ export function LuckyWheel({
       {winBanner && (
         <Alert
           className={cn(
-            "rounded-2xl border-2",
+            "rounded-xl border py-2.5",
             winBanner.tone === "miss"
-              ? "border-slate-200 bg-slate-50 text-slate-800 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-100"
-              : "border-emerald-300 bg-[#E8FBF3] text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-100"
+              ? "border-border bg-muted/50 text-foreground"
+              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-950/50 dark:text-emerald-100"
           )}
         >
-          <Sparkles
-            className={cn(
-              "size-4",
-              winBanner.tone === "miss"
-                ? "text-slate-500 dark:text-slate-400"
-                : "text-emerald-600 dark:text-emerald-400"
-            )}
-          />
-          <AlertDescription className="space-y-2 text-xs font-black">
+          {winBanner.tone === "miss" ? (
+            <Info
+              className="size-4 text-muted-foreground"
+              strokeWidth={1.9}
+            />
+          ) : (
+            <CheckCircle2
+              className="size-4 text-emerald-600 dark:text-emerald-400"
+              strokeWidth={1.9}
+            />
+          )}
+          <AlertDescription className="space-y-2 text-xs font-semibold">
             <p>{winBanner.text}</p>
             {winAction && (
               <Button
                 type="button"
                 size="xs"
+                variant="outline"
                 onClick={() => {
                   if (winAction.kind === "direct") {
                     onSwitchToDirect?.();
@@ -431,7 +618,7 @@ export function LuckyWheel({
                     onSwitchToDirect?.();
                   }
                 }}
-                className="font-black"
+                className="rounded-lg font-bold"
               >
                 <span>{winAction.label}</span>
                 <ArrowRight className="size-3.5" />
@@ -441,14 +628,14 @@ export function LuckyWheel({
         </Alert>
       )}
 
-      {/* Đĩa Vòng quay 8 ô cân đối (290×290px): 2 ô miss xám dịu + điểm & khiên xanh + Pro tím đậm + Lì xì 20K vàng ánh kim */}
-      <div className="space-y-3">
-        <div className="relative mx-auto flex w-full flex-col items-center pt-1.5">
+      {/* Đĩa Vòng quay 8 ô gọn trong 1 màn hình mobile + hệ icon SVG nét mảnh */}
+      <div className="space-y-2.5">
+        <div className="relative mx-auto flex w-full flex-col items-center pt-0.5">
           <div
             aria-hidden="true"
-            className="relative z-20 -mb-3.5 drop-shadow-[0_3px_4px_rgba(0,0,0,0.22)]"
+            className="relative z-20 -mb-3 drop-shadow-[0_2px_4px_rgba(0,0,0,0.2)]"
           >
-            <svg width="30" height="32" viewBox="0 0 30 32" fill="none">
+            <svg width="26" height="28" viewBox="0 0 30 32" fill="none">
               <path
                 d="M15 30L3.5 9.5C1.5 5.8 4.2 1.5 8.4 1.5H21.6C25.8 1.5 28.5 5.8 26.5 9.5L15 30Z"
                 fill="#D97706"
@@ -456,11 +643,11 @@ export function LuckyWheel({
                 strokeWidth="3"
                 strokeLinejoin="round"
               />
-              <circle cx="15" cy="10" r="3.5" fill="#FEF08A" />
+              <circle cx="15" cy="10" r="3.2" fill="#FEF08A" />
             </svg>
           </div>
 
-          <div className="relative rounded-full border-4 border-amber-400/90 bg-gradient-to-b from-amber-50 to-slate-100 p-2 shadow-[0_8px_22px_rgba(217,119,6,0.18)] dark:border-amber-500/75 dark:from-slate-900 dark:to-amber-950/40">
+          <div className="relative rounded-full border-[3px] border-amber-400/90 bg-gradient-to-b from-amber-50 to-slate-100 p-1.5 shadow-[0_6px_18px_rgba(15,23,42,0.1)] dark:border-amber-500/75 dark:from-slate-900 dark:to-amber-950/35">
             <div className="relative">
               <div
                 style={{
@@ -469,7 +656,7 @@ export function LuckyWheel({
                     ? "transform 4s cubic-bezier(0.12, 0.85, 0.22, 1)"
                     : "none",
                 }}
-                className="h-[290px] w-[290px] will-change-transform"
+                className="size-[268px] sm:size-[284px] will-change-transform"
               >
                 <svg
                   viewBox="0 0 320 320"
@@ -502,8 +689,8 @@ export function LuckyWheel({
                       endAngle
                     );
                     const visual = getSliceVisual(prize);
-                    const emojiPos = polarToCartesian(160, 160, 121, centerAngle);
-                    const textPos = polarToCartesian(160, 160, 88, centerAngle);
+                    const iconPos = polarToCartesian(160, 160, 121, centerAngle);
+                    const textPos = polarToCartesian(160, 160, 86, centerAngle);
                     const labelRotation =
                       centerAngle > 90 && centerAngle < 270
                         ? centerAngle + 180
@@ -517,22 +704,21 @@ export function LuckyWheel({
                           stroke="#FFFFFF"
                           strokeWidth="2"
                         />
-                        <text
-                          x={emojiPos.x}
-                          y={emojiPos.y}
-                          textAnchor="middle"
-                          dominantBaseline="central"
-                          fontSize={visual.isMiss ? "17" : "18"}
+                        <g
+                          transform={`translate(${iconPos.x}, ${iconPos.y}) rotate(${centerAngle}) translate(-8.5, -8.5) scale(0.71)`}
                         >
-                          {prize.emoji}
-                        </text>
+                          <WheelSliceVectorIcon
+                            prize={prize}
+                            color={visual.iconColor}
+                          />
+                        </g>
                         <text
                           x={textPos.x}
                           y={textPos.y}
                           textAnchor="middle"
                           dominantBaseline="central"
                           fontSize={visual.isReal ? "9.5" : "9"}
-                          fontWeight="900"
+                          fontWeight="800"
                           fill={visual.textColor}
                           transform={`rotate(${labelRotation} ${textPos.x} ${textPos.y})`}
                         >
@@ -541,7 +727,8 @@ export function LuckyWheel({
                       </g>
                     );
                   })}
-                  {/* Lớp viền vàng ánh kim vẽ đè sau cùng để ô Lì xì 20K nổi bật sắc nét */}
+
+                  {/* Lớp viền vàng ánh kim làm nổi bật ô Lì xì 20K */}
                   {prizes.map((prize, idx) => {
                     const visual = getSliceVisual(prize);
                     if (!visual.isReal) return null;
@@ -560,11 +747,12 @@ export function LuckyWheel({
                         )}
                         fill="none"
                         stroke="#FDE047"
-                        strokeWidth="3.5"
+                        strokeWidth="3.2"
                         strokeLinejoin="round"
                       />
                     );
                   })}
+
                   {Array.from({ length: 24 }, (_, index) => {
                     const light = polarToCartesian(160, 160, 155.5, index * 15);
                     return (
@@ -572,10 +760,10 @@ export function LuckyWheel({
                         key={`light-${index}`}
                         cx={light.x}
                         cy={light.y}
-                        r={index % 2 === 0 ? 2.8 : 1.9}
+                        r={index % 2 === 0 ? 2.5 : 1.7}
                         fill={index % 2 === 0 ? "#FEF08A" : "#FFFFFF"}
-                        stroke="#F59E0B"
-                        strokeWidth="1"
+                        stroke="#D97706"
+                        strokeWidth="0.9"
                       />
                     );
                   })}
@@ -585,8 +773,13 @@ export function LuckyWheel({
                 type="button"
                 onClick={() => void handleSpin()}
                 disabled={!canSpin}
-                aria-label="Quay vòng quay may mắn"
-                className="absolute left-1/2 top-1/2 z-10 flex size-[72px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-4 border-amber-400 bg-white text-sm font-black text-slate-900 shadow-lg transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-90 cursor-pointer dark:bg-slate-950 dark:text-white"
+                aria-label={`Quay vòng quay (${state.spin_cost} Điểm Ting mỗi lượt)`}
+                className={cn(
+                  "absolute left-1/2 top-1/2 z-10 flex size-[66px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-[3px] border-amber-400 bg-white text-xs font-black tracking-wide text-slate-900 shadow-md transition-transform dark:bg-slate-950 dark:text-white",
+                  canSpin
+                    ? "cursor-pointer active:scale-95"
+                    : "cursor-not-allowed opacity-60"
+                )}
               >
                 QUAY
               </button>
@@ -594,65 +787,74 @@ export function LuckyWheel({
           </div>
         </div>
 
-      {/* Nút Quay nổi 3D */}
-      <div className="space-y-1.5">
-        <Button
-          ref={spinButtonRef}
-          type="button"
-          size="lg"
-          disabled={!canSpin}
-          onClick={() => void handleSpin()}
-          className="w-full text-sm sm:text-base"
-        >
-          {spinning ? (
-            <>
-              <Loader2 className="size-4.5 animate-spin" />
-              <span>Đang quay...</span>
-            </>
-          ) : !serverWheelReady ? (
-            <span>{loading ? "Đang tải quà..." : "Tạm chưa quay được"}</span>
-          ) : state.remaining_spins_today <= 0 ? (
-            <span>Hết lượt hôm nay ({state.max_daily_spins}/{state.max_daily_spins})</span>
-          ) : state.ting_coins < state.spin_cost ? (
-            <span className="inline-flex items-center gap-1.5">
-              Thiếu
-              <TingPointBadge
-                points={state.spin_cost - state.ting_coins}
-                size="sm"
-              />
-              <span className="text-muted-foreground">/</span>
-              <TingPointBadge points={state.spin_cost} size="sm" />
+        {/* Chi phí rõ ràng + nút Quay chính */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-center gap-1.5 text-xs font-medium text-muted-foreground">
+            <TingCoinIcon size={15} />
+            <span>
+              Chi phí:{" "}
+              <strong className="font-bold text-foreground tabular-nums">
+                {state.spin_cost > 0
+                  ? `${state.spin_cost} Điểm Ting / lượt`
+                  : "Miễn phí"}
+              </strong>
             </span>
-          ) : (
-            <>
-              <Sparkles className="size-4.5" />
-              <span>Quay ngay ·</span>
-              <TingCoinIcon size={18} />
-              <span>{state.spin_cost}</span>
-            </>
-          )}
-        </Button>
-        <p className="text-center text-[11px] font-bold text-muted-foreground leading-relaxed">
-          {WHEEL_PAYOUT_SCHEDULE_TEXT}.
-        </p>
-      </div>
+          </div>
+
+          <Button
+            ref={spinButtonRef}
+            type="button"
+            size="lg"
+            disabled={!canSpin}
+            onClick={() => void handleSpin()}
+            className="h-11 w-full rounded-xl text-sm font-bold"
+          >
+            {spinning ? (
+              <>
+                <Loader2 className="size-4 animate-spin" />
+                <span>Đang quay...</span>
+              </>
+            ) : state.remaining_spins_today <= 0 ? (
+              <span>
+                Hết lượt hôm nay ({state.max_daily_spins}/{state.max_daily_spins})
+              </span>
+            ) : missingSpinPoints > 0 ? (
+              <span className="tabular-nums">
+                Cần thêm {missingSpinPoints} Điểm Ting để quay
+              </span>
+            ) : (
+              <span className="tabular-nums">
+                Quay ngay · {state.spin_cost} Điểm Ting
+              </span>
+            )}
+          </Button>
+
+          <p className="text-center text-[11px] leading-relaxed text-muted-foreground">
+            {WHEEL_PAYOUT_SCHEDULE_TEXT}.
+          </p>
+        </div>
       </div>
 
-      {/* Quà thật đã trúng nhưng chưa điền thông tin nhận thưởng */}
+      {/* Quà thật đã trúng nhưng chưa điền thông tin nhận chuyển khoản */}
       {state.unclaimed_spins.length > 0 && (
         <div className="space-y-1.5">
           {state.unclaimed_spins.map((spin: UnclaimedWinSpinDTO) => (
             <div
               key={spin.id}
-              className="flex items-center justify-between gap-2 rounded-2xl border-2 border-rose-300 bg-[#FFE4EC]/80 p-3 dark:border-rose-800 dark:bg-rose-950/45"
+              className="flex items-center justify-between gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 dark:border-amber-400/30 dark:bg-amber-950/35"
             >
-              <div className="min-w-0">
-                <p className="truncate text-xs font-black text-rose-900 dark:text-rose-100">
-                  🎉 Bạn trúng {spin.prize_name}!
-                </p>
-                <p className="text-[11px] font-bold text-rose-700/90 dark:text-rose-300">
-                  Chạm để nhập thông tin nhận thưởng ngay
-                </p>
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                  <Gift className="size-4" strokeWidth={1.9} />
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-bold text-foreground">
+                    Bạn trúng {spin.prize_name}
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">
+                    Chạm để gửi tài khoản nhận chuyển khoản
+                  </p>
+                </div>
               </div>
               <Button
                 type="button"
@@ -665,8 +867,8 @@ export function LuckyWheel({
                     amount: spin.reward_value,
                   })
                 }
+                className="shrink-0 rounded-lg font-bold"
               >
-                <Gift className="size-3.5" />
                 Nhận quà
               </Button>
             </div>
@@ -674,14 +876,18 @@ export function LuckyWheel({
         </div>
       )}
 
-      {/* Trạng thái các yêu cầu nhận thưởng thật của user (luôn hiện khối neo cho Spotlight Tour) */}
+      {/* Lịch sử nhận Lì xì chuyển khoản (giữ data-tour-id cho Spotlight Tour) */}
       <div data-tour-id="reward-payout-history" className="space-y-2 pt-1">
-        <p className="text-xs font-black text-foreground">
-          Quà thật của bạn ({state.payout_requests.length})
+        <p className="text-xs font-bold text-foreground">
+          Đơn nhận Lì xì ({state.payout_requests.length})
         </p>
         {state.payout_requests.length === 0 ? (
-          <div className="rounded-2xl border-2 border-dashed border-border bg-muted/25 px-3 py-2.5 text-[11px] font-bold text-muted-foreground">
-            🎁 Khi trúng hoặc đổi Lì xì 20.000đ, đơn nhận chuyển khoản và trạng thái duyệt sẽ hiển thị ngay tại đây.
+          <div className="flex items-start gap-2 rounded-xl border border-dashed border-border bg-muted/20 px-3 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
+            <Landmark className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.9} />
+            <span>
+              Khi trúng hoặc đổi Lì xì 20.000đ, đơn nhận chuyển khoản và trạng
+              thái duyệt sẽ hiển thị ngay tại đây.
+            </span>
           </div>
         ) : (
           state.payout_requests.map((req: WheelPayoutRequestDTO) => {
@@ -691,49 +897,49 @@ export function LuckyWheel({
               <div
                 key={req.id}
                 className={cn(
-                  "rounded-2xl border-2 p-3 space-y-1.5",
+                  "space-y-1.5 rounded-xl border p-3",
                   isDone
-                    ? "border-emerald-200 bg-[#E8FBF3]/55 dark:border-emerald-900/70 dark:bg-emerald-950/25"
+                    ? "border-emerald-500/25 bg-emerald-500/6 dark:border-emerald-500/25 dark:bg-emerald-950/20"
                     : isPending
-                      ? "border-amber-200 bg-[#FEF3C7]/45 dark:border-amber-900/70 dark:bg-amber-950/20"
-                      : "border-rose-200 bg-[#FFE4EC]/50 dark:border-rose-900/70 dark:bg-rose-950/25"
+                      ? "border-amber-500/25 bg-amber-500/6 dark:border-amber-500/25 dark:bg-amber-950/20"
+                      : "border-rose-500/25 bg-rose-500/6 dark:border-rose-500/25 dark:bg-rose-950/20"
                 )}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <p className="truncate text-xs font-black text-foreground">
+                  <p className="truncate text-xs font-bold text-foreground">
                     {req.prize_name} ({formatVND(req.amount)})
                   </p>
                   <span
                     className={cn(
-                      "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-black",
+                      "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold",
                       isDone
-                        ? "bg-emerald-500 text-white"
+                        ? "bg-emerald-600 text-white"
                         : isPending
-                          ? "bg-amber-400 text-amber-950"
-                          : "bg-rose-500 text-white"
+                          ? "bg-amber-500/20 text-amber-800 dark:text-amber-200"
+                          : "bg-rose-600 text-white"
                     )}
                   >
                     {isDone ? (
                       <>
                         <CheckCircle2 className="size-3" />
-                        Đã trao thưởng
+                        Đã chuyển
                       </>
                     ) : isPending ? (
                       <>
                         <Clock className="size-3" />
-                        Đang chờ phê duyệt
+                        Chờ duyệt
                       </>
                     ) : (
                       <>
                         <XCircle className="size-3" />
-                        Chưa đủ điều kiện
+                        Chưa đạt
                       </>
                     )}
                   </span>
                 </div>
 
                 {isPending && (
-                  <p className="text-[11px] font-semibold text-muted-foreground">
+                  <p className="text-[11px] text-muted-foreground">
                     {WHEEL_PAYOUT_SCHEDULE_TEXT}.
                   </p>
                 )}
@@ -741,19 +947,21 @@ export function LuckyWheel({
                 {isDone && (
                   <div className="space-y-1">
                     {req.processed_at && (
-                      <p className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                      <p className="text-[10.5px] font-medium text-emerald-700 dark:text-emerald-300">
                         Hoàn tất lúc {formatShortTime(req.processed_at)}
                       </p>
                     )}
                     {req.admin_note && (
-                      <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-card px-2.5 py-1.5 text-xs dark:border-emerald-800">
-                        <span className="truncate font-extrabold text-foreground">
+                      <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-500/25 bg-card px-2.5 py-1.5 text-xs">
+                        <span className="truncate font-semibold text-foreground">
                           {req.admin_note}
                         </span>
                         <button
                           type="button"
-                          onClick={() => void handleCopyNote(req.admin_note!, req.id)}
-                          className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-emerald-100 px-2 py-0.5 text-[10px] font-black text-emerald-800 cursor-pointer dark:bg-emerald-950 dark:text-emerald-200"
+                          onClick={() =>
+                            void handleCopyNote(req.admin_note!, req.id)
+                          }
+                          className="inline-flex shrink-0 items-center gap-1 rounded-md bg-emerald-500/12 px-2 py-0.5 text-[10px] font-bold text-emerald-700 cursor-pointer dark:text-emerald-300"
                         >
                           {copiedId === req.id ? (
                             <Check className="size-3" />
@@ -768,9 +976,9 @@ export function LuckyWheel({
                 )}
 
                 {req.status === "rejected" && (
-                  <p className="text-[11px] font-bold text-rose-700 dark:text-rose-300">
+                  <p className="text-[11px] font-medium text-rose-700 dark:text-rose-300">
                     {req.admin_note || "Chưa đủ điều kiện trao thưởng."}
-                    {req.points_refunded && " (Đã hoàn lại +50 Điểm Ting)"}
+                    {req.points_refunded && " (Đã hoàn lại Điểm Ting)"}
                   </p>
                 )}
               </div>

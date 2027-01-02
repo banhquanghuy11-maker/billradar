@@ -371,7 +371,7 @@ export function QuickPinsBar() {
   if (!loaded && displayPins.length === 0) return null;
 
   return (
-    <div className="space-y-1.5">
+    <div data-tour="quick-add" className="space-y-1.5">
       <div className="flex items-center justify-between gap-2 px-0.5">
         <span className="inline-flex items-center gap-1 text-[11px] font-black uppercase tracking-wider text-muted-foreground">
           <Pin className="size-3 text-rose-500" />

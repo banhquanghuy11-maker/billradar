@@ -67,6 +67,14 @@ export async function POST(request: Request) {
         ? Math.min(100_000_000_000, Math.round(initialBalanceRaw))
         : 0;
 
+    const monthlyBudgetRaw = Number(
+      body.monthly_budget_limit ?? body.initial_balance
+    );
+    const monthlyBudgetLimit =
+      Number.isFinite(monthlyBudgetRaw) && monthlyBudgetRaw > 0
+        ? Math.min(100_000_000_000, Math.round(monthlyBudgetRaw))
+        : 0;
+
     const rawName =
       typeof body.display_name === "string"
         ? body.display_name.trim().slice(0, 60)
@@ -96,6 +104,9 @@ export async function POST(request: Request) {
       updatePayload.financial_goal = goal;
       updatePayload.cycle_type = cycleType;
       updatePayload.cycle_start_day = personaCfg.defaultCycleStartDay;
+      if (monthlyBudgetLimit > 0) {
+        updatePayload.monthly_budget_limit = monthlyBudgetLimit;
+      }
       if (rawName.length > 0) {
         updatePayload.display_name = rawName;
         updatePayload.full_name = rawName;
@@ -111,6 +122,9 @@ export async function POST(request: Request) {
         budget_mode: "wallet_dynamic",
         cycle_type: cycleType,
         cycle_start_day: personaCfg.defaultCycleStartDay,
+        ...(monthlyBudgetLimit > 0
+          ? { monthly_budget_limit: monthlyBudgetLimit }
+          : {}),
         display_name: rawName || null,
         full_name: rawName || null,
         created_at: nowIso,
@@ -196,7 +210,7 @@ export async function POST(request: Request) {
     const { data: latestProfile } = await admin
       .from("profiles")
       .select(
-        "display_name, full_name, ting_coins, streak_freezes, referral_code, onboarding_completed, user_persona, financial_goal, budget_mode, cycle_type, cycle_start_day"
+        "display_name, full_name, ting_coins, streak_freezes, referral_code, onboarding_completed, user_persona, financial_goal, budget_mode, cycle_type, cycle_start_day, monthly_budget_limit"
       )
       .eq("id", user.id)
       .maybeSingle();
@@ -212,6 +226,9 @@ export async function POST(request: Request) {
       cycle_type: normalizeCycleType(latestProfile?.cycle_type ?? cycleType),
       cycle_start_day: Number(
         latestProfile?.cycle_start_day ?? personaCfg.defaultCycleStartDay
+      ),
+      monthly_budget_limit: Number(
+        latestProfile?.monthly_budget_limit ?? monthlyBudgetLimit
       ),
       initial_balance: initialBalance,
       referral_code: latestProfile?.referral_code || referralCode,

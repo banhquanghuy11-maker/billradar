@@ -7,6 +7,7 @@ import type { ItemStatus } from "@/types/database";
 import { STUDENT_PRESETS, type StudentPreset } from "@/src/lib/presets";
 import { BillCard } from "@/components/items/bill-card";
 import type { RecurringItemDTO } from "@/components/items/types";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 interface HomeBillsListProps {
@@ -134,26 +135,44 @@ export function HomeBillsList({
 
       {displayed.length === 0 ? (
         <div className="rounded-3xl border-2 border-dashed border-border bg-card/60 px-4 py-6 text-center space-y-3">
-          <p className="text-sm font-black text-foreground">
-            {items.length === 0
-              ? "Chưa có khoản nào"
-              : filterMode === "upcoming"
-                ? "Không có khoản sắp đến hạn trong 14 ngày"
-                : "Không tìm thấy hóa đơn khớp"}
-          </p>
+          <div className="space-y-1">
+            <p className="text-sm font-black text-foreground">
+              {items.length === 0
+                ? "Chưa có khoản nào"
+                : filterMode === "upcoming"
+                  ? "Không có khoản sắp đến hạn trong 14 ngày"
+                  : "Không tìm thấy hóa đơn khớp"}
+            </p>
+            {items.length === 0 && (
+              <p className="mx-auto max-w-xs text-xs font-medium leading-relaxed text-muted-foreground">
+                Lưu tiền nhà, điện nước hay gói dùng thử để TingVí nhắc sớm trước ngày đóng.
+              </p>
+            )}
+          </div>
 
           {items.length === 0 && (
-            <div className="flex flex-wrap justify-center gap-2">
-              {starterPresets.map((preset) => (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => onAddNew(preset)}
-                  className="inline-flex min-h-9 items-center gap-1 rounded-2xl border-2 border-border border-b-3 bg-card px-3 py-1 text-xs font-extrabold text-foreground hover:bg-muted/50 active:border-b-0 active:translate-y-0.5 cursor-pointer"
-                >
-                  <span>+ {preset.label}</span>
-                </button>
-              ))}
+            <div className="space-y-2.5">
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => onAddNew(null)}
+                className="rounded-xl font-bold"
+              >
+                <Plus className="size-4" />
+                <span>Thêm hóa đơn đầu tiên</span>
+              </Button>
+              <div className="flex flex-wrap justify-center gap-2">
+                {starterPresets.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => onAddNew(preset)}
+                    className="inline-flex min-h-8 items-center gap-1 rounded-xl border border-border bg-card px-2.5 py-1 text-[11px] font-bold text-muted-foreground hover:border-emerald-400 hover:text-foreground cursor-pointer"
+                  >
+                    <span>+ {preset.label}</span>
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 

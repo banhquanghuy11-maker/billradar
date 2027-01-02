@@ -40,9 +40,7 @@ export async function GET() {
         ensureUserReferralCode(admin, user.id),
         admin
           .from("referral_events")
-          .select(
-            "id, referred_id, referrer_signup_points, active_bonus_points, active_bonus_awarded, created_at"
-          )
+          .select("*")
           .eq("referrer_id", user.id)
           .order("created_at", { ascending: false })
           .limit(30),
@@ -59,12 +57,16 @@ export async function GET() {
       ]);
 
     const events = eventsRes.error ? [] : (eventsRes.data ?? []);
+    const resolveReferredUserId = (row: unknown): string => {
+      const r = row as Record<string, unknown>;
+      return String(r.referred_user_id ?? r.referred_id ?? "");
+    };
     const totalReferred = Math.max(
       events.length,
       Number(legacyCountRes.count ?? 0)
     );
 
-    const referredIds = events.map((e) => e.referred_id);
+    const referredIds = events.map(resolveReferredUserId).filter(Boolean);
     const nameMap = new Map<string, string>();
     if (referredIds.length > 0) {
       const { data: friendProfs } = await admin
@@ -79,14 +81,21 @@ export async function GET() {
       }
     }
 
-    const invitedFriends = events.map((e) => ({
-      id: e.id,
-      name: nameMap.get(e.referred_id) ?? "Bạn TingVí",
-      signup_points: Number(e.referrer_signup_points ?? REFERRAL_SIGNUP_REFERRER_POINTS),
-      active_bonus_points: Number(e.active_bonus_points ?? REFERRAL_ACTIVE_BONUS_POINTS),
-      active_bonus_awarded: Boolean(e.active_bonus_awarded),
-      created_at: e.created_at,
-    }));
+    const invitedFriends = events.map((e) => {
+      const refUid = resolveReferredUserId(e);
+      return {
+        id: e.id,
+        name: nameMap.get(refUid) ?? "Bạn TingVí",
+        signup_points: Number(
+          e.referrer_signup_points ?? REFERRAL_SIGNUP_REFERRER_POINTS
+        ),
+        active_bonus_points: Number(
+          e.active_bonus_points ?? REFERRAL_ACTIVE_BONUS_POINTS
+        ),
+        active_bonus_awarded: Boolean(e.active_bonus_awarded),
+        created_at: e.created_at,
+      };
+    });
 
     const totalEarnedPoints =
       events.length > 0

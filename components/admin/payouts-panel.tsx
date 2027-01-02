@@ -154,6 +154,7 @@ export function PayoutsPanel({
         body: JSON.stringify({
           mode: "update_prize",
           prize_id: prize.id,
+          prize_code: prize.code,
           remaining_stock: prize.remaining_stock,
           monthly_limit: prize.monthly_limit,
           min_active_days: prize.min_active_days,

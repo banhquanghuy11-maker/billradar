@@ -7,14 +7,18 @@ import {
   getMonthlyEconomyStats,
   getRewardEconomySettings,
 } from "@/lib/rewards/economy-server";
-import { uuidSchema } from "@/src/lib/validators";
+import { CANONICAL_WHEEL_PRIZE_CODES } from "@/src/lib/lucky-wheel";
 import type { Database } from "@/types/database";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const prizePatchSchema = z.object({
-  id: uuidSchema,
+  id: z.string().trim().min(1).max(80),
+  code: z.string().trim().min(1).max(80).optional(),
   weight: z.coerce.number().int().min(0).max(500).optional(),
   remaining_stock: z.coerce.number().int().min(0).max(1000).nullable().optional(),
   monthly_limit: z.coerce.number().int().min(0).max(1000).nullable().optional(),
@@ -65,7 +69,13 @@ export async function GET() {
     ]);
 
     const rawAdjustments = adjustmentsRes.error ? [] : (adjustmentsRes.data ?? []);
-    const userIds = Array.from(new Set(rawAdjustments.map((r) => r.user_id)));
+    const resolveAdjustmentUserId = (row: unknown): string => {
+      const r = row as Record<string, unknown>;
+      return String(r.target_user_id ?? r.user_id ?? "");
+    };
+    const userIds = Array.from(
+      new Set(rawAdjustments.map(resolveAdjustmentUserId).filter(Boolean))
+    );
 
     const userMap = new Map<string, { email: string; name: string }>();
     if (userIds.length > 0) {
@@ -97,18 +107,26 @@ export async function GET() {
     }
 
     const recentAdjustments = rawAdjustments.map((r) => {
-      const target = userMap.get(r.user_id);
+      const uid = resolveAdjustmentUserId(r);
+      const target = userMap.get(uid);
       return {
         ...r,
+        user_id: uid,
+        target_user_id: uid,
         user_email: target?.email ?? "Không rõ",
         user_name: target?.name ?? "Người dùng",
       };
     });
 
+    const canonicalSet = new Set<string>(CANONICAL_WHEEL_PRIZE_CODES);
+    const activeOrCanonicalPrizes = prizes.filter(
+      (p) => canonicalSet.has(p.code) || p.is_active
+    );
+
     return NextResponse.json({
       settings,
       monthlyStats,
-      prizes,
+      prizes: activeOrCanonicalPrizes,
       recentAdjustments,
     });
   } catch (err) {
@@ -175,16 +193,24 @@ export async function PATCH(request: Request) {
             patch.min_active_days = p.min_active_days;
           if (p.is_active !== undefined) patch.is_active = p.is_active;
 
-          return admin.from("wheel_prizes").update(patch).eq("id", p.id);
+          const byId = UUID_REGEX.test(p.id);
+          return admin
+            .from("wheel_prizes")
+            .update(patch)
+            .eq(byId ? "id" : "code", byId ? p.id : (p.code ?? p.id));
         })
       );
     }
 
     const nextSettings = await getRewardEconomySettings(admin);
-    const [monthlyStats, prizes] = await Promise.all([
+    const [monthlyStats, rawPrizes] = await Promise.all([
       getMonthlyEconomyStats(admin, nextSettings),
       loadAndSyncWheelPrizes(admin),
     ]);
+    const canonicalSet = new Set<string>(CANONICAL_WHEEL_PRIZE_CODES);
+    const prizes = rawPrizes.filter(
+      (p) => canonicalSet.has(p.code) || p.is_active
+    );
 
     return NextResponse.json({
       ok: true,

@@ -124,14 +124,37 @@ export async function POST(request: Request) {
       .eq("user_id", user.id)
       .maybeSingle();
 
-    if (!spin || !spin.requires_payout) {
+    const rawSpin = spin as unknown as Record<string, unknown> | null;
+    const spinRequiresPayout = rawSpin
+      ? typeof rawSpin.requires_payout === "boolean"
+        ? rawSpin.requires_payout
+        : rawSpin.prize_code === "cash_20k" ||
+          rawSpin.prize_code === "coffee_20k" ||
+          rawSpin.prize_code === "card_10k"
+      : false;
+
+    if (!spin || !rawSpin || !spinRequiresPayout) {
       return NextResponse.json(
         { error: "Không tìm thấy lượt trúng quà thật hợp lệ." },
         { status: 404 }
       );
     }
 
-    const payoutType = getPayoutTypeForReward(spin.reward_type);
+    const spinPrizeCode = String(rawSpin.prize_code ?? "");
+    const spinPrizeName = String(
+      rawSpin.prize_name ?? rawSpin.prize_label ?? spinPrizeCode
+    );
+    const spinRewardType = String(
+      rawSpin.reward_type ??
+        (spinPrizeCode === "card_10k" ? "phone_card" : "cash_bank")
+    );
+    const spinRewardValue = Number(
+      rawSpin.reward_value ??
+        rawSpin.value_amount ??
+        (spinPrizeCode === "card_10k" ? 10_000 : 20_000)
+    );
+
+    const payoutType = getPayoutTypeForReward(spinRewardType);
     if (!payoutType) {
       return NextResponse.json(
         { error: "Giải thưởng này không cần gửi yêu cầu trả thưởng." },
@@ -171,10 +194,10 @@ export async function POST(request: Request) {
         .insert({
           user_id: user.id,
           spin_id: spin.id,
-          prize_code: spin.prize_code,
-          prize_name: spin.prize_name,
+          prize_code: spinPrizeCode,
+          prize_name: spinPrizeName,
           payout_type: "bank",
-          amount: Math.max(1000, Number(spin.reward_value ?? 20000)),
+          amount: Math.max(1000, Number(spinRewardValue || 20_000)),
           bank_bin: bin,
           bank_name: resolvedBankName,
           bank_account_no: accNo,
@@ -225,10 +248,10 @@ export async function POST(request: Request) {
       .insert({
         user_id: user.id,
         spin_id: spin.id,
-        prize_code: spin.prize_code,
-        prize_name: spin.prize_name,
+        prize_code: spinPrizeCode,
+        prize_name: spinPrizeName,
         payout_type: "phone_card",
-        amount: Math.max(1000, Number(spin.reward_value ?? 10000)),
+        amount: Math.max(1000, Number(spinRewardValue || 10_000)),
         phone_number: phone,
         telco,
         status: "pending",

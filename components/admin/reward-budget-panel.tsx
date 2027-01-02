@@ -97,6 +97,7 @@ export function RewardBudgetPanel({ users, onNotice }: RewardBudgetPanelProps) {
           settings: payload.settings,
           prizes: payload.prizes?.map((p) => ({
             id: p.id,
+            code: p.code,
             weight: p.weight,
             remaining_stock: p.remaining_stock,
             monthly_limit: p.monthly_limit,
@@ -396,7 +397,7 @@ export function RewardBudgetPanel({ users, onNotice }: RewardBudgetPanelProps) {
                   <AlertTriangle className="size-4 shrink-0 text-rose-500" />
                   <div className="min-w-0">
                     <p className="truncate text-xs font-black text-foreground">
-                      Khóa khẩn cấp quà tiền/card
+                      Khóa khẩn cấp Lì xì tiền mặt
                     </p>
                     <p className="truncate text-[10px] font-bold text-muted-foreground">
                       {settings.emergency_pause_cash_prizes
@@ -434,7 +435,7 @@ export function RewardBudgetPanel({ users, onNotice }: RewardBudgetPanelProps) {
                 <SlidersHorizontal className="size-4" />
               </span>
               <h2 className="text-sm sm:text-base font-black text-foreground">
-                Kinh tế Điểm &amp; 6 Ô Vòng quay
+                Kinh tế Điểm &amp; 8 Ô Vòng quay
               </h2>
             </div>
 

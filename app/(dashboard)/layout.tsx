@@ -65,6 +65,7 @@ export default async function DashboardLayout({
   let equippedAccessory: string | null = null;
   let soundEnabled = true;
   let onboardingCompleted = true;
+  let hasTransactions = false;
   let mascotInventory: string[] = [];
   let userPersona: UserPersona = "student";
   let financialGoal: FinancialGoal = "control_spending";
@@ -82,27 +83,35 @@ export default async function DashboardLayout({
       reader = supabase;
     }
 
-    const [profileRes, paymentsRes, itemsRes, invRes] = await Promise.all([
-      reader
-        .from("profiles")
-        .select(
-          "display_name, full_name, avatar_url, plan, pro_expires_at, ting_coins, streak_freezes, excel_export_credits, mascot_affection, mascot_xp, mascot_stage, equipped_hat, equipped_eyewear, equipped_accessory, sound_enabled, onboarding_completed, user_persona, financial_goal, budget_mode, cycle_type, cycle_start_day, monthly_budget_limit"
-        )
-        .eq("id", user.id)
-        .maybeSingle(),
-      reader
-        .from("payment_logs")
-        .select("paid_at, due_date_snapshot")
-        .eq("user_id", user.id),
-      reader
-        .from("recurring_items")
-        .select("item_type, status, next_due_date")
-        .eq("user_id", user.id),
-      reader
-        .from("mascot_inventory")
-        .select("item_key")
-        .eq("user_id", user.id),
-    ]);
+    const [profileRes, paymentsRes, itemsRes, invRes, txCheckRes] =
+      await Promise.all([
+        reader
+          .from("profiles")
+          .select(
+            "display_name, full_name, avatar_url, plan, pro_expires_at, ting_coins, streak_freezes, excel_export_credits, mascot_affection, mascot_xp, mascot_stage, equipped_hat, equipped_eyewear, equipped_accessory, sound_enabled, onboarding_completed, user_persona, financial_goal, budget_mode, cycle_type, cycle_start_day, monthly_budget_limit"
+          )
+          .eq("id", user.id)
+          .maybeSingle(),
+        reader
+          .from("payment_logs")
+          .select("paid_at, due_date_snapshot")
+          .eq("user_id", user.id),
+        reader
+          .from("recurring_items")
+          .select("item_type, status, next_due_date")
+          .eq("user_id", user.id),
+        reader
+          .from("mascot_inventory")
+          .select("item_key")
+          .eq("user_id", user.id),
+        reader
+          .from("transactions")
+          .select("id")
+          .eq("user_id", user.id)
+          .limit(1),
+      ]);
+
+    hasTransactions = (txCheckRes.data?.length ?? 0) > 0;
 
     const profile = profileRes.data;
     if (profile?.display_name?.trim()) {
@@ -198,6 +207,7 @@ export default async function DashboardLayout({
         mascotInventory,
         soundEnabled,
         onboardingCompleted,
+        hasTransactions,
         prefs: {
           userPersona,
           financialGoal,

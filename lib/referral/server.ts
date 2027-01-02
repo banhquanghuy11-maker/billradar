@@ -207,11 +207,11 @@ export async function claimReferralForUser(
     };
   }
 
-  // Ghi nhận cả bảng mới `referral_events` lẫn bảng cũ `referrals` (tương thích ngược)
+  // Ghi nhận cả bảng mới `referral_events` (`referred_user_id`) lẫn bảng cũ `referrals` (`referred_id`)
   await Promise.allSettled([
     admin.from("referral_events").insert({
       referrer_id: referrer.id,
-      referred_id: claimerUserId,
+      referred_user_id: claimerUserId,
       referral_code: code,
       referrer_signup_points: referrerSignupPts,
       referred_signup_points: referredSignupPts,
@@ -300,7 +300,7 @@ export async function checkAndAwardReferralActiveBonus(
     const { data: eventRow } = await admin
       .from("referral_events")
       .select("id, referrer_id, active_bonus_points, active_bonus_awarded")
-      .eq("referred_id", referredUserId)
+      .eq("referred_user_id", referredUserId)
       .eq("active_bonus_awarded", false)
       .maybeSingle();
 

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Pencil, Trash2, X } from "lucide-react";
+import { Pencil, Plus, Trash2, X } from "lucide-react";
 import { cn } from "cn";
 import { formatVND } from "@/src/lib/billing-date";
 import {
@@ -10,6 +10,7 @@ import {
   type TransactionDTO,
 } from "@/src/lib/wallets";
 import { usePrivacy } from "@/components/privacy/privacy-context";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 interface HomeJournalListProps {
@@ -104,15 +105,32 @@ export function HomeJournalList({
       )}
 
       {grouped.length === 0 ? (
-        <div className="rounded-3xl border-2 border-dashed border-border bg-card/60 px-4 py-7 text-center">
-          <p className="text-sm font-black text-foreground">
-            {query.trim()
-              ? "Không tìm thấy khoản nào khớp"
-              : "Chưa có giao dịch"}
-          </p>
-          <p className="mt-1 text-xs font-bold text-muted-foreground">
-            Chạm nút Ghi 1 chạm ở trên hoặc nút + ở giữa để ghi trong 3 giây.
-          </p>
+        <div className="rounded-3xl border-2 border-dashed border-border bg-card/60 px-4 py-7 text-center space-y-3">
+          <div className="space-y-1">
+            <p className="text-sm font-black text-foreground">
+              {query.trim()
+                ? "Không tìm thấy khoản nào khớp"
+                : "Chưa có giao dịch"}
+            </p>
+            <p className="mx-auto max-w-xs text-xs font-medium leading-relaxed text-muted-foreground">
+              {query.trim()
+                ? "Thử nhập từ khóa khác hoặc xóa bộ lọc tìm kiếm."
+                : "Ghi các khoản ăn uống, đi lại mỗi ngày để TingVí tính ngay hôm nay bạn được tiêu bao nhiêu."}
+            </p>
+          </div>
+          {!query.trim() && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() =>
+                window.dispatchEvent(new CustomEvent("tingvi:open-quick-add"))
+              }
+              className="rounded-xl font-bold"
+            >
+              <Plus className="size-4" />
+              <span>Ghi thử khoản đầu tiên</span>
+            </Button>
+          )}
         </div>
       ) : (
         <div className="space-y-3.5">

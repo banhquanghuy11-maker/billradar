@@ -361,12 +361,25 @@ export function InstallmentsSection({
         <div className="space-y-2.5">{active.map(renderInstallment)}</div>
       ) : (
         <Card className="border-dashed">
-          <CardContent className="flex flex-col items-center gap-2 py-8 text-center">
+          <CardContent className="flex flex-col items-center gap-3 py-8 px-4 text-center">
             <Clock3 className="size-8 text-muted-foreground" />
-            <p className="text-sm font-semibold">Chưa có khoản nào</p>
-            <p className="text-xs text-muted-foreground">
-              Thêm khoản góp để theo dõi kỳ hạn và số tiền còn lại.
-            </p>
+            <div className="space-y-1">
+              <p className="text-sm font-bold text-foreground">
+                Chưa có khoản nào
+              </p>
+              <p className="mx-auto max-w-xs text-xs leading-relaxed text-muted-foreground">
+                Theo dõi góp điện thoại, xe máy hay thẻ tín dụng để biết còn mấy kỳ và không trễ hạn.
+              </p>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              onClick={openCreate}
+              className="rounded-xl font-bold"
+            >
+              <Plus className="size-4" />
+              <span>Thêm khoản trả góp đầu tiên</span>
+            </Button>
           </CardContent>
         </Card>
       )}

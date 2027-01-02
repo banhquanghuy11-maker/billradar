@@ -9,6 +9,7 @@ import {
   getMissWheelMessage,
   getWheelDisplayPrizes,
   isMissPrizeType,
+  normalizeWheelPrizeRow,
   normalizeWheelRewardType,
   pickWeightedWheelPrize,
   shouldResetPrizeMonthStock,
@@ -121,6 +122,32 @@ describe("lucky-wheel server draw algorithm", () => {
     expect(displayPrizes[7]?.remaining_stock).toBe(2);
     expect(normalizeWheelRewardType("miss")).toBe("miss");
     expect(getMissWheelMessage("miss_1")).toContain("may mắn lần sau");
+  });
+
+  it("chuẩn hóa an toàn các dòng wheel_prizes kể cả khi dùng tên cột Singapore (label, prize_type, value_amount, color_hex)", () => {
+    const parsed = normalizeWheelPrizeRow(
+      {
+        code: "cash_20k",
+        label: "Lì xì 20.000đ",
+        short_label: "Lì xì 20K",
+        prize_type: "cash_bank",
+        value_amount: 20_000,
+        color_hex: "#D97706",
+        weight: 2,
+        monthly_limit: 2,
+        remaining_stock: 2,
+      },
+      8
+    );
+
+    expect(parsed.id).toBe("cash_20k");
+    expect(parsed.code).toBe("cash_20k");
+    expect(parsed.name).toBe("Lì xì 20.000đ");
+    expect(parsed.color).toBe("#D97706");
+    expect(parsed.reward_type).toBe("cash_bank");
+    expect(parsed.reward_value).toBe(20_000);
+    expect(parsed.sort_order).toBe(8);
+    expect(parsed.is_active).toBe(true);
   });
 
   it("chặn ô quà thật khi số ngày hoạt động < min_active_days", () => {

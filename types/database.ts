@@ -1697,7 +1697,8 @@ export interface Database {
         Row: {
           id: string;
           referrer_id: string;
-          referred_id: string;
+          referred_user_id: string;
+          referred_id?: string | null;
           referral_code: string;
           referrer_signup_points: number;
           referred_signup_points: number;
@@ -1709,7 +1710,8 @@ export interface Database {
         Insert: {
           id?: string;
           referrer_id: string;
-          referred_id: string;
+          referred_user_id: string;
+          referred_id?: string | null;
           referral_code: string;
           referrer_signup_points?: number;
           referred_signup_points?: number;
@@ -1721,7 +1723,8 @@ export interface Database {
         Update: {
           id?: string;
           referrer_id?: string;
-          referred_id?: string;
+          referred_user_id?: string;
+          referred_id?: string | null;
           referral_code?: string;
           referrer_signup_points?: number;
           referred_signup_points?: number;
@@ -1822,7 +1825,8 @@ export interface Database {
       admin_point_adjustments: {
         Row: {
           id: string;
-          user_id: string;
+          target_user_id: string;
+          user_id?: string | null;
           admin_email: string;
           delta_points: number;
           balance_before: number;
@@ -1832,7 +1836,8 @@ export interface Database {
         };
         Insert: {
           id?: string;
-          user_id: string;
+          target_user_id: string;
+          user_id?: string | null;
           admin_email: string;
           delta_points: number;
           balance_before: number;
@@ -1842,7 +1847,8 @@ export interface Database {
         };
         Update: {
           id?: string;
-          user_id?: string;
+          target_user_id?: string;
+          user_id?: string | null;
           admin_email?: string;
           delta_points?: number;
           balance_before?: number;

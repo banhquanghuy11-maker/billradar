@@ -346,11 +346,89 @@ export function isMissPrizeType(type: WheelRewardType | string): boolean {
   return type === "miss";
 }
 
+/**
+ * Chuẩn hóa 1 dòng dữ liệu bất kỳ đọc từ `public.wheel_prizes` sang `WheelPrizeDTO`
+ * (chịu lỗi tốt kể cả khi tên cột phụ hoặc giá trị null khác biệt nhẹ).
+ */
+export function normalizeWheelPrizeRow(
+  raw: Record<string, unknown>,
+  fallbackSortOrder = 1
+): WheelPrizeDTO {
+  const code = String(raw.code ?? "").trim();
+  const rewardType = normalizeWheelRewardType(
+    String(raw.reward_type ?? raw.prize_type ?? "points")
+  );
+  const rawValue =
+    raw.reward_value ??
+    raw.value_amount ??
+    raw.vnd_value ??
+    raw.points_value ??
+    raw.value ??
+    0;
+  const parsedValue = Number(rawValue);
+  const rewardValue = Number.isFinite(parsedValue)
+    ? Math.max(0, Math.trunc(parsedValue))
+    : 0;
+
+  const rawWeight = Number(raw.weight ?? 0);
+  const weight = Number.isFinite(rawWeight) ? Math.max(0, rawWeight) : 0;
+
+  const monthlyLimit =
+    raw.monthly_limit !== null && raw.monthly_limit !== undefined
+      ? Math.max(0, Math.trunc(Number(raw.monthly_limit) || 0))
+      : null;
+  const remainingStock =
+    raw.remaining_stock !== null && raw.remaining_stock !== undefined
+      ? Math.max(0, Math.trunc(Number(raw.remaining_stock) || 0))
+      : null;
+  const stockMonth =
+    typeof raw.stock_month === "string" && raw.stock_month.trim().length > 0
+      ? raw.stock_month
+      : null;
+
+  const name = String(
+    raw.name ?? raw.label ?? raw.title ?? raw.short_label ?? code
+  ).trim();
+  const shortLabel = String(raw.short_label ?? raw.label ?? name).trim();
+  const rawSort = Number(raw.sort_order ?? fallbackSortOrder);
+  const rawMinDays = Number(raw.min_active_days ?? 0);
+  const rawColor =
+    typeof raw.color === "string" && raw.color.trim().length > 0
+      ? raw.color
+      : typeof raw.color_hex === "string" && raw.color_hex.trim().length > 0
+        ? raw.color_hex
+        : "#10B981";
+
+  return {
+    id: String(raw.id ?? (code || `row-${fallbackSortOrder}`)),
+    code,
+    name,
+    short_label: shortLabel,
+    emoji: typeof raw.emoji === "string" ? raw.emoji : "",
+    color: rawColor,
+    reward_type: rewardType,
+    prize_type: rewardType,
+    reward_value: rewardValue,
+    weight,
+    monthly_limit: monthlyLimit,
+    remaining_stock: remainingStock,
+    stock_month: stockMonth,
+    min_active_days: Number.isFinite(rawMinDays)
+      ? Math.max(0, Math.trunc(rawMinDays))
+      : 0,
+    sort_order: Number.isFinite(rawSort) ? Math.trunc(rawSort) : fallbackSortOrder,
+    is_active:
+      raw.is_active === undefined || raw.is_active === null
+        ? true
+        : Boolean(raw.is_active),
+  };
+}
+
 export function getMissWheelMessage(prizeCode?: string): string {
   if (prizeCode === "miss_2") {
-    return "Suýt trúng rồi 🍀 Chúc bạn may mắn lần sau nhé!";
+    return "Suýt trúng rồi. Chúc bạn may mắn lần sau nhé!";
   }
-  return "Hụt mất rồi 😅 Chúc bạn may mắn lần sau nhé!";
+  return "Chưa trúng thưởng lần này. Chúc bạn may mắn lần sau nhé!";
 }
 
 export function getPayoutTypeForReward(

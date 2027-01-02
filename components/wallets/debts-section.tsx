@@ -601,15 +601,24 @@ export function DebtsSection({
             <TingViMascot variant="happy" animated className="size-16" />
             <div className="space-y-1">
               <p className="text-sm font-black text-foreground">
-                Chưa có khoản nào
+                {activeFilter === "lent"
+                  ? "Chưa có khoản cần thu"
+                  : "Chưa có khoản cần trả"}
               </p>
-              <p className="text-xs font-semibold text-muted-foreground max-w-xs">
-                Ghi nhanh mỗi lần ứng hộ bạn bè ăn uống hay mượn tạm để khỏi quên và có sẵn tin nhắn nhắc nhẹ siêu khéo.
+              <p className="mx-auto max-w-xs text-xs font-medium leading-relaxed text-muted-foreground">
+                {activeFilter === "lent"
+                  ? "Ghi lại các khoản ứng hộ bạn bè để khỏi quên và gửi nhắc kèm QR thật khéo."
+                  : "Ghi lại các khoản mượn tạm để theo dõi ngày hẹn và trả đúng hạn."}
               </p>
             </div>
-            <Button type="button" size="sm" onClick={() => openCreateDialog("lent")}>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => openCreateDialog(activeFilter)}
+              className="rounded-xl font-bold"
+            >
               <HandCoins className="size-4" />
-              Ghi khoản đầu tiên
+              <span>Ghi khoản đầu tiên</span>
             </Button>
           </CardContent>
         </Card>

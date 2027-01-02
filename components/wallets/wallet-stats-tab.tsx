@@ -8,6 +8,7 @@ import {
   Crown,
   FileSpreadsheet,
   Loader2,
+  Plus,
   Sparkles,
 } from "lucide-react";
 import { formatVND } from "@/src/lib/billing-date";
@@ -271,6 +272,24 @@ export function WalletStatsTab({
             onSelectCategory={setSelectedCategory}
             hideNumbers={hideNumbers}
           />
+          {!loadingMonth && slices.length === 0 && (
+            <div className="space-y-2.5 pt-1 text-center">
+              <p className="mx-auto max-w-xs text-xs font-medium leading-relaxed text-muted-foreground">
+                Ghi thử vài khoản chi tiêu để xem tiền tháng này đang đi về đâu theo từng danh mục.
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() =>
+                  window.dispatchEvent(new CustomEvent("tingvi:open-quick-add"))
+                }
+                className="rounded-xl font-bold"
+              >
+                <Plus className="size-4" />
+                <span>Ghi thử khoản đầu tiên</span>
+              </Button>
+            </div>
+          )}
           {slices.length > 0 && (
             <div className="grid grid-cols-2 gap-2 pt-1">
               {slices.slice(0, 6).map((s) => (

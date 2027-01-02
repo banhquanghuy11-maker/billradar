@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import type { createClient as createServerSupabaseClient } from "@/lib/supabase/server";
 import {
   computeEffectiveMonthlyBudgetVnd,
   DEFAULT_REWARD_ECONOMY_SETTINGS,
@@ -10,13 +11,45 @@ import { formatISODate, parseISODate } from "@/src/lib/billing-date";
 import { getVnDateKey, getVnMonthKey } from "@/src/lib/wallets";
 
 type AdminSupabaseClient = ReturnType<typeof createAdminClient>;
+type ServerSupabaseClient = Awaited<ReturnType<typeof createServerSupabaseClient>>;
+type ReadableSupabaseClient = AdminSupabaseClient | ServerSupabaseClient;
+
+const LEGACY_REAL_PRIZE_VALUES: Record<string, number> = {
+  cash_20k: 20_000,
+  coffee_20k: 20_000,
+  card_10k: 10_000,
+};
+
+function isSpinRealPayoutRow(row: Record<string, unknown>): boolean {
+  if (typeof row.requires_payout === "boolean") {
+    return row.requires_payout;
+  }
+  const type = String(row.reward_type ?? row.prize_type ?? "");
+  if (type === "cash_bank" || type === "phone_card") {
+    return true;
+  }
+  const code = String(row.prize_code ?? "");
+  return code in LEGACY_REAL_PRIZE_VALUES;
+}
+
+function getSpinRewardValue(row: Record<string, unknown>): number {
+  const raw =
+    row.reward_value ??
+    row.value_amount ??
+    row.amount_vnd ??
+    LEGACY_REAL_PRIZE_VALUES[String(row.prize_code ?? "")] ??
+    0;
+  return Math.max(0, Number(raw) || 0);
+}
 
 /**
  * Đọc cấu hình Kinh tế Điểm & Quỹ Thưởng từ `reward_economy_settings` (singleton id = 1).
- * Tự fallback an toàn về mặc định nếu bảng chưa được seed.
+ * Đọc tương thích cả cột chuẩn (`wheel_spin_cost`, `wheel_max_daily_spins`, ...)
+ * lẫn cột legacy Singapore (`spin_cost_points`, `daily_spin_limit`, `referral_signup_points`).
+ * Ném lỗi nếu truy vấn thất bại (fail-closed cho luồng quay thưởng & đổi tiền thật).
  */
 export async function getRewardEconomySettings(
-  admin: AdminSupabaseClient
+  admin: ReadableSupabaseClient
 ): Promise<RewardEconomySettingsDTO> {
   const { data, error } = await admin
     .from("reward_economy_settings")
@@ -31,35 +64,37 @@ export async function getRewardEconomySettings(
     return { ...DEFAULT_REWARD_ECONOMY_SETTINGS };
   }
 
+  const raw = data as unknown as Record<string, unknown>;
+  const wheelSpinCost = raw.wheel_spin_cost ?? raw.spin_cost_points ?? 50;
+  const maxDailySpins = raw.wheel_max_daily_spins ?? raw.daily_spin_limit ?? 2;
+  const refReferrer =
+    raw.referral_signup_referrer_points ?? raw.referral_signup_points ?? 30;
+  const refReferred =
+    raw.referral_signup_referred_points ?? raw.referral_signup_points ?? 20;
+
   return {
     monthly_budget_vnd: Math.min(
       REWARD_MONTHLY_HARD_CAP_VND,
-      Math.max(0, Number(data.monthly_budget_vnd ?? 50_000))
+      Math.max(0, Number(raw.monthly_budget_vnd ?? 50_000))
     ),
     revenue_share_percent: Math.min(
       100,
-      Math.max(0, Number(data.revenue_share_percent ?? 50))
+      Math.max(0, Number(raw.revenue_share_percent ?? 50))
     ),
-    seed_budget_vnd: Math.max(0, Number(data.seed_budget_vnd ?? 0)),
-    weekly_cap_vnd: Math.max(0, Number(data.weekly_cap_vnd ?? 20_000)),
-    emergency_pause_cash_prizes: Boolean(data.emergency_pause_cash_prizes),
-    wheel_spin_cost: Math.max(1, Number(data.wheel_spin_cost ?? 50)),
-    wheel_max_daily_spins: Math.max(1, Number(data.wheel_max_daily_spins ?? 2)),
-    daily_checkin_points: Math.max(0, Number(data.daily_checkin_points ?? 5)),
-    referral_signup_referrer_points: Math.max(
-      0,
-      Number(data.referral_signup_referrer_points ?? 30)
-    ),
-    referral_signup_referred_points: Math.max(
-      0,
-      Number(data.referral_signup_referred_points ?? 20)
-    ),
+    seed_budget_vnd: Math.max(0, Number(raw.seed_budget_vnd ?? 0)),
+    weekly_cap_vnd: Math.max(0, Number(raw.weekly_cap_vnd ?? 20_000)),
+    emergency_pause_cash_prizes: Boolean(raw.emergency_pause_cash_prizes),
+    wheel_spin_cost: Math.max(1, Number(wheelSpinCost) || 50),
+    wheel_max_daily_spins: Math.max(1, Number(maxDailySpins) || 2),
+    daily_checkin_points: Math.max(0, Number(raw.daily_checkin_points ?? 5)),
+    referral_signup_referrer_points: Math.max(0, Number(refReferrer) || 0),
+    referral_signup_referred_points: Math.max(0, Number(refReferred) || 0),
     referral_active_bonus_points: Math.max(
       0,
-      Number(data.referral_active_bonus_points ?? 50)
+      Number(raw.referral_active_bonus_points ?? 50)
     ),
-    weekly_share_points: Math.max(0, Number(data.weekly_share_points ?? 10)),
-    updated_at: data.updated_at,
+    weekly_share_points: Math.max(0, Number(raw.weekly_share_points ?? 10)),
+    updated_at: typeof raw.updated_at === "string" ? raw.updated_at : undefined,
   };
 }
 
@@ -103,9 +138,11 @@ function getNextWeekStartKey(weekStartKey: string): string {
 
 /**
  * Tổng hợp doanh thu Pro đã duyệt và cam kết quà theo tháng/tuần Việt Nam.
+ * Sử dụng `select("*")` trên `reward_payout_requests` & `wheel_spins` để đọc tương thích
+ * cả schema chuẩn (`amount`, `reward_value`, `requires_payout`) lẫn schema legacy (`amount_vnd`).
  */
 export async function getMonthlyEconomyStats(
-  admin: AdminSupabaseClient,
+  admin: ReadableSupabaseClient,
   settings?: RewardEconomySettingsDTO
 ): Promise<MonthlyEconomyStatsDTO> {
   const monthKey = getVnMonthKey();
@@ -130,18 +167,15 @@ export async function getMonthlyEconomyStats(
       ? nextWeekStartKey
       : nextMonthStartKey;
 
-  const [payoutsRes, ordersRes, realSpinsRes] = await Promise.all([
-    admin
-      .from("reward_payout_requests")
-      .select("spin_id, amount, status, created_at, processed_at"),
+  const [payoutsRes, ordersRes, spinsRes] = await Promise.all([
+    admin.from("reward_payout_requests").select("*"),
     admin
       .from("pro_orders")
       .select("amount, status, approved_at, updated_at, created_at")
       .in("status", ["approved", "completed"]),
     admin
       .from("wheel_spins")
-      .select("id, reward_value, spin_date")
-      .eq("requires_payout", true)
+      .select("*")
       .gte("spin_date", spinCommitmentStartKey)
       .lt("spin_date", spinCommitmentEndKey),
   ]);
@@ -151,41 +185,54 @@ export async function getMonthlyEconomyStats(
   if (ordersRes.error) {
     throw new Error(`Không đọc được đơn Pro đã duyệt: ${ordersRes.error.message}`);
   }
-  if (realSpinsRes.error) {
-    throw new Error(`Không đọc được lượt trúng quà thật: ${realSpinsRes.error.message}`);
+  if (spinsRes.error) {
+    throw new Error(`Không đọc được lượt trúng quà thật: ${spinsRes.error.message}`);
   }
 
   let spentVnd = 0;
   let pendingVnd = 0;
   let weeklySpentVnd = 0;
   let weeklyPendingVnd = 0;
+  const claimedSpinIds = new Set<string>();
+
   for (const row of payoutsRes.data ?? []) {
-    if (row.status !== "pending" && row.status !== "completed") continue;
-    const refIso =
-      row.status === "completed"
-        ? row.processed_at || row.created_at
-        : row.created_at;
+    const raw = row as unknown as Record<string, unknown>;
+    if (typeof raw.spin_id === "string" && raw.spin_id.length > 0) {
+      claimedSpinIds.add(raw.spin_id);
+    }
+    const status = String(raw.status ?? "");
+    if (status !== "pending" && status !== "completed") continue;
+    const processedAt =
+      typeof raw.processed_at === "string" ? raw.processed_at : null;
+    const createdAt =
+      typeof raw.created_at === "string" ? raw.created_at : new Date().toISOString();
+    const refIso = status === "completed" ? processedAt || createdAt : createdAt;
     const vnDateKey = getVnDateKey(refIso);
-    const amt = Math.max(0, Number(row.amount ?? 0));
+    const amt = Math.max(0, Number(raw.amount ?? raw.amount_vnd ?? 0) || 0);
     if (getVnMonthKey(refIso) === monthKey) {
-      if (row.status === "completed") spentVnd += amt;
-      else if (row.status === "pending") pendingVnd += amt;
+      if (status === "completed") spentVnd += amt;
+      else if (status === "pending") pendingVnd += amt;
     }
     if (vnDateKey >= weekStartKey && vnDateKey < nextWeekStartKey) {
-      if (row.status === "completed") weeklySpentVnd += amt;
-      else if (row.status === "pending") weeklyPendingVnd += amt;
+      if (status === "completed") weeklySpentVnd += amt;
+      else if (status === "pending") weeklyPendingVnd += amt;
     }
   }
 
-  const unclaimed = sumUnclaimedPayoutPrizes(
-    (realSpinsRes.data ?? []).map((spin) => ({
-      id: spin.id,
-      reward_value: Number(spin.reward_value ?? 0),
-      spin_date: spin.spin_date,
-    })),
-    new Set((payoutsRes.data ?? []).map((payout) => payout.spin_id)),
-    { monthKey, weekStartKey, nextWeekStartKey }
-  );
+  const realSpins = (spinsRes.data ?? [])
+    .map((spin) => spin as unknown as Record<string, unknown>)
+    .filter(isSpinRealPayoutRow)
+    .map((spin) => ({
+      id: String(spin.id ?? ""),
+      reward_value: getSpinRewardValue(spin),
+      spin_date: String(spin.spin_date ?? ""),
+    }));
+
+  const unclaimed = sumUnclaimedPayoutPrizes(realSpins, claimedSpinIds, {
+    monthKey,
+    weekStartKey,
+    nextWeekStartKey,
+  });
   pendingVnd += unclaimed.monthlyVnd;
   weeklyPendingVnd += unclaimed.weeklyVnd;
 

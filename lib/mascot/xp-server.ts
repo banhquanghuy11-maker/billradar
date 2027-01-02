@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import type { createClient as createServerSupabaseClient } from "@/lib/supabase/server";
 import { createInAppNotification } from "@/lib/notifications/in-app";
 import {
   getMascotEvolution,
@@ -6,13 +7,15 @@ import {
   type MascotStageLevel,
 } from "@/src/lib/mascot-evolution";
 import {
-  normalizeWheelRewardType,
+  normalizeWheelPrizeRow,
   shouldResetPrizeMonthStock,
   type WheelPrizeDTO,
 } from "@/src/lib/lucky-wheel";
 import { getVnMonthKey } from "@/src/lib/wallets";
 
 type AdminSupabaseClient = ReturnType<typeof createAdminClient>;
+type ServerSupabaseClient = Awaited<ReturnType<typeof createServerSupabaseClient>>;
+type ReadableSupabaseClient = AdminSupabaseClient | ServerSupabaseClient;
 
 export interface GrantMascotXpResult {
   mascot_xp: number;
@@ -81,7 +84,7 @@ export async function grantMascotXp(
  * Hỗ trợ `windowDays` (VD: 30 ngày gần nhất cho luật chống thợ săn quà 7 ngày/30 ngày).
  */
 export async function countUserActiveTxDays(
-  admin: AdminSupabaseClient,
+  admin: ReadableSupabaseClient,
   userId: string,
   options?: { windowDays?: number }
 ): Promise<{ activeDays: number; totalTransactions: number }> {
@@ -127,75 +130,99 @@ export async function countUserActiveTxDays(
 }
 
 /**
- * Đọc danh sách giải Vòng quay & tự động reset kho tháng mới nếu `stock_month !== YYYY-MM` hiện tại.
+ * Đọc danh sách giải Vòng quay từ `public.wheel_prizes`, tự chịu lỗi sắp xếp/tên cột
+ * và tự reset kho tháng mới khi có quyền ghi (`allowWriteSync = true`).
  */
-export async function loadAndSyncWheelPrizes(
-  admin: AdminSupabaseClient
-): Promise<WheelPrizeDTO[]> {
+export async function loadAndSyncWheelPrizesWithStatus(
+  client: ReadableSupabaseClient,
+  options?: { allowWriteSync?: boolean }
+): Promise<{ prizes: WheelPrizeDTO[]; error: string | null }> {
   const currentMonth = getVnMonthKey();
-  const { data: rows, error } = await admin
+  const allowWriteSync = options?.allowWriteSync ?? true;
+
+  let queryResult = await client
     .from("wheel_prizes")
     .select("*")
     .order("sort_order", { ascending: true });
 
-  if (error || !rows) {
-    return [];
+  if (queryResult.error) {
+    console.error(
+      "[loadAndSyncWheelPrizes] Ordered query failed, retrying plain select:",
+      queryResult.error
+    );
+    queryResult = await client.from("wheel_prizes").select("*");
   }
 
-  const resetJobs: Array<PromiseLike<unknown>> = [];
-  const normalized: WheelPrizeDTO[] = rows.map((row) => {
-    const monthlyLimit =
-      row.monthly_limit !== null && row.monthly_limit !== undefined
-        ? Number(row.monthly_limit)
-        : null;
-    let remainingStock =
-      row.remaining_stock !== null && row.remaining_stock !== undefined
-        ? Number(row.remaining_stock)
-        : null;
-    let stockMonth = row.stock_month ?? null;
-
-    if (
-      shouldResetPrizeMonthStock(
-        { monthly_limit: monthlyLimit, stock_month: stockMonth },
-        currentMonth
-      )
-    ) {
-      remainingStock = monthlyLimit;
-      stockMonth = currentMonth;
-      resetJobs.push(
-        admin
-          .from("wheel_prizes")
-          .update({
-            remaining_stock: monthlyLimit,
-            stock_month: currentMonth,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", row.id)
-      );
-    }
-
+  if (queryResult.error || !queryResult.data) {
+    console.error(
+      "[loadAndSyncWheelPrizes] Failed to load wheel_prizes:",
+      queryResult.error
+    );
     return {
-      id: row.id,
-      code: row.code,
-      name: row.name,
-      short_label: row.short_label,
-      emoji: row.emoji,
-      color: row.color,
-      reward_type: normalizeWheelRewardType(row.reward_type),
-      reward_value: Number(row.reward_value ?? 0),
-      weight: Number(row.weight ?? 0),
-      monthly_limit: monthlyLimit,
-      remaining_stock: remainingStock,
-      stock_month: stockMonth,
-      min_active_days: Math.max(0, Number(row.min_active_days ?? 0)),
-      sort_order: Number(row.sort_order ?? 1),
-      is_active: Boolean(row.is_active),
+      prizes: [],
+      error: queryResult.error?.message ?? "Không đọc được bảng wheel_prizes",
     };
-  });
+  }
+
+  const rows = queryResult.data;
+  const resetJobs: Array<PromiseLike<unknown>> = [];
+  const normalized: WheelPrizeDTO[] = rows
+    .map((row, index) => {
+      const parsed = normalizeWheelPrizeRow(
+        row as unknown as Record<string, unknown>,
+        index + 1
+      );
+
+      let remainingStock = parsed.remaining_stock;
+      let stockMonth = parsed.stock_month;
+
+      if (
+        shouldResetPrizeMonthStock(
+          { monthly_limit: parsed.monthly_limit, stock_month: stockMonth },
+          currentMonth
+        )
+      ) {
+        remainingStock = parsed.monthly_limit;
+        stockMonth = currentMonth;
+        if (allowWriteSync) {
+          const isUuid =
+            /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+              parsed.id
+            );
+          resetJobs.push(
+            client
+              .from("wheel_prizes")
+              .update({
+                remaining_stock: parsed.monthly_limit,
+                stock_month: currentMonth,
+              })
+              .eq(isUuid ? "id" : "code", isUuid ? parsed.id : parsed.code)
+          );
+        }
+      }
+
+      return {
+        ...parsed,
+        remaining_stock: remainingStock,
+        stock_month: stockMonth,
+      };
+    })
+    .sort((a, b) => a.sort_order - b.sort_order);
 
   if (resetJobs.length > 0) {
     await Promise.allSettled(resetJobs);
   }
 
-  return normalized;
+  return { prizes: normalized, error: null };
+}
+
+/**
+ * Đọc danh sách giải Vòng quay & tự động reset kho tháng mới nếu `stock_month !== YYYY-MM` hiện tại.
+ */
+export async function loadAndSyncWheelPrizes(
+  admin: ReadableSupabaseClient,
+  options?: { allowWriteSync?: boolean }
+): Promise<WheelPrizeDTO[]> {
+  const { prizes } = await loadAndSyncWheelPrizesWithStatus(admin, options);
+  return prizes;
 }

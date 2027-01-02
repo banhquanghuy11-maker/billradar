@@ -23,9 +23,13 @@ const processPayoutSchema = z.object({
   refund_points: z.boolean().optional(),
 });
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const updatePrizeSchema = z.object({
   mode: z.literal("update_prize"),
-  prize_id: uuidSchema,
+  prize_id: z.string().trim().min(1).max(80),
+  prize_code: z.string().trim().min(1).max(80).optional(),
   remaining_stock: z.coerce.number().int().min(0).max(1000).nullable().optional(),
   monthly_limit: z.coerce.number().int().min(0).max(1000).nullable().optional(),
   min_active_days: z.coerce.number().int().min(0).max(365).optional(),
@@ -163,17 +167,31 @@ export async function GET() {
       }
     }
 
-    const enrichedPayouts = rows.map((r) => {
-      const trust = userInfoMap.get(r.user_id) ?? {
+    const enrichedPayouts = rows.map((row) => {
+      const r = row as unknown as Record<string, unknown>;
+      const userId = String(r.user_id ?? "");
+      const trust = userInfoMap.get(userId) ?? {
         email: "Không rõ",
         display_name: "Người dùng",
         active_days: 0,
         total_transactions: 0,
         current_streak: 0,
       };
+      const rawMethod = String(r.payout_type ?? r.payout_method ?? "bank");
       return {
-        ...r,
-        amount: Number(r.amount ?? 0),
+        ...row,
+        prize_name: String(r.prize_name ?? r.prize_label ?? r.prize_code ?? ""),
+        payout_type:
+          rawMethod === "phone_card" || rawMethod === "card"
+            ? "phone_card"
+            : "bank",
+        amount: Math.max(0, Number(r.amount ?? r.amount_vnd ?? 0) || 0),
+        bank_bin: (r.bank_bin ?? r.bank_code ?? null) as string | null,
+        bank_account_no: (r.bank_account_no ?? r.bank_account ?? null) as
+          | string
+          | null,
+        telco: (r.telco ?? r.carrier ?? null) as string | null,
+        points_refunded: Boolean(r.points_refunded),
         user_email: trust.email,
         user_name: trust.display_name,
         trust_active_days: trust.active_days,
@@ -228,8 +246,15 @@ export async function PATCH(request: Request) {
 
   try {
     if (parsed.data.mode === "update_prize") {
-      const { prize_id, remaining_stock, monthly_limit, min_active_days, weight, is_active } =
-        parsed.data;
+      const {
+        prize_id,
+        prize_code,
+        remaining_stock,
+        monthly_limit,
+        min_active_days,
+        weight,
+        is_active,
+      } = parsed.data;
 
       const patch: Database["public"]["Tables"]["wheel_prizes"]["Update"] = {
         updated_at: nowIso,
@@ -240,10 +265,11 @@ export async function PATCH(request: Request) {
       if (weight !== undefined) patch.weight = weight;
       if (is_active !== undefined) patch.is_active = is_active;
 
+      const byId = UUID_REGEX.test(prize_id);
       const { data: updatedPrize, error: prizeErr } = await admin
         .from("wheel_prizes")
         .update(patch)
-        .eq("id", prize_id)
+        .eq(byId ? "id" : "code", byId ? prize_id : (prize_code ?? prize_id))
         .select("*")
         .single();
 

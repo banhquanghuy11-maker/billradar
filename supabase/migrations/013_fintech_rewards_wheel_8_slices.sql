@@ -44,13 +44,13 @@ INSERT INTO public.wheel_prizes (
   sort_order,
   is_active
 ) VALUES
-  ('miss_1',    'Chúc may mắn',       'May mắn',     '🍀', '#E2E8F0', 'miss',      0,     26, NULL, NULL, NULL, 0, 1, true),
-  ('points_15', '+15 Điểm Ting',      '+15 điểm',    '🪙', '#10B981', 'points',    15,    22, NULL, NULL, NULL, 0, 2, true),
-  ('shield_1x', 'Khiên giữ chuỗi',    'Khiên x1',    '🛡️', '#0284C7', 'shield',    1,     14, NULL, NULL, NULL, 0, 3, true),
-  ('pro_7d',    'TingVí Pro 7 ngày',  'Pro 7 ngày',  '👑', '#6D28D9', 'pro_days',  7,     10, NULL, NULL, NULL, 0, 4, true),
-  ('miss_2',    'Lần sau nhé',        'Lần sau',     '✨', '#CBD5E1', 'miss',      0,     20, NULL, NULL, NULL, 0, 5, true),
-  ('points_30', '+30 Điểm Ting',      '+30 điểm',    '💎', '#0D9488', 'points',    30,    12, NULL, NULL, NULL, 0, 6, true),
-  ('pro_30d',   'TingVí Pro 1 tháng', 'Pro 1 tháng', '🌟', '#4C1D95', 'pro_days',  30,    4,  NULL, NULL, NULL, 0, 7, true),
+  ('miss_1',    'Chúc may mắn',       'May mắn',     '🍀', '#E2E8F0', 'miss',      0,     26, NULL, NULL, to_char(now() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM'), 0, 1, true),
+  ('points_15', '+15 Điểm Ting',      '+15 điểm',    '🪙', '#10B981', 'points',    15,    22, NULL, NULL, to_char(now() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM'), 0, 2, true),
+  ('shield_1x', 'Khiên giữ chuỗi',    'Khiên x1',    '🛡️', '#0284C7', 'shield',    1,     14, NULL, NULL, to_char(now() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM'), 0, 3, true),
+  ('pro_7d',    'TingVí Pro 7 ngày',  'Pro 7 ngày',  '👑', '#6D28D9', 'pro_days',  7,     10, NULL, NULL, to_char(now() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM'), 0, 4, true),
+  ('miss_2',    'Lần sau nhé',        'Lần sau',     '✨', '#CBD5E1', 'miss',      0,     20, NULL, NULL, to_char(now() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM'), 0, 5, true),
+  ('points_30', '+30 Điểm Ting',      '+30 điểm',    '💎', '#0D9488', 'points',    30,    12, NULL, NULL, to_char(now() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM'), 0, 6, true),
+  ('pro_30d',   'TingVí Pro 1 tháng', 'Pro 1 tháng', '🌟', '#4C1D95', 'pro_days',  30,    4,  NULL, NULL, to_char(now() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM'), 0, 7, true),
   ('cash_20k',  'Lì xì 20.000đ',      'Lì xì 20K',   '🧧', '#D97706', 'cash_bank', 20000, 2,  2,    2,    to_char(now() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM'), 7, 8, true)
 ON CONFLICT (code) DO UPDATE SET
   name = EXCLUDED.name,

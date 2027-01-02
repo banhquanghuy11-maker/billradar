@@ -109,7 +109,7 @@ export async function POST(request: Request) {
     const { data: logRow } = await admin
       .from("admin_point_adjustments")
       .insert({
-        user_id: target.id,
+        target_user_id: target.id,
         admin_email: auth.user.email ?? "admin",
         delta_points: parsed.data.delta_points,
         balance_before: balanceBefore,
@@ -149,6 +149,8 @@ export async function POST(request: Request) {
       adjustment: logRow
         ? {
             ...logRow,
+            user_id: target.id,
+            target_user_id: target.id,
             user_email: target.email,
             user_name: userName,
           }

@@ -52,7 +52,13 @@ import {
 } from "@/components/mascot/mascot-context";
 import { RewardShopDialog } from "@/components/rewards/reward-shop-dialog";
 import { ProTourProvider } from "@/components/tour/pro-tour-context";
+import { QuickSpotlightTour } from "@/components/tour/quick-spotlight-tour";
 import { QuickAddSheet } from "@/components/transactions/quick-add-sheet";
+import {
+  hasCompletedOnboardingLocal,
+  hasCompletedQuickTourLocal,
+  shouldAutoShowWelcomeOnboarding,
+} from "@/src/lib/quick-onboarding";
 import type { MascotEquipped } from "@/src/lib/mascot-items";
 import type { TransactionDTO } from "@/src/lib/wallets";
 
@@ -117,6 +123,7 @@ interface AppShellProps {
     mascotInventory?: string[];
     soundEnabled?: boolean;
     onboardingCompleted?: boolean;
+    hasTransactions?: boolean;
     prefs?: Partial<UserPrefsState>;
   };
   children: React.ReactNode;
@@ -164,6 +171,7 @@ function AppShellInner({ user, children }: AppShellProps) {
   const accountMenuRef = React.useRef<HTMLDivElement>(null);
 
   const [onboardingOpen, setOnboardingOpen] = React.useState(false);
+  const [quickTourOpen, setQuickTourOpen] = React.useState(false);
   const [helpOpen, setHelpOpen] = React.useState(false);
   const [helpTab, setHelpTab] = React.useState<HelpCenterTab>("guide");
   const [feedbackOpen, setFeedbackOpen] = React.useState(false);
@@ -336,16 +344,23 @@ function AppShellInner({ user, children }: AppShellProps) {
   const shortName = getShortGreetingName(liveFullName, safeEmail);
   const isAdmin = Boolean(user?.isAdmin || proIsAdmin);
   const onboardingCompleted = user?.onboardingCompleted !== false;
+  const hasTransactions = Boolean(user?.hasTransactions);
 
-  // Tự động bật màn hình Chào tân thủ Chibi 30 giây khi tài khoản có onboarding_completed = false
+  // Chỉ tự bật màn hình Khởi động 1 bước khi tài khoản mới chưa có giao dịch & chưa hoàn thành onboarding
   React.useEffect(() => {
     if (!safeUserId) return;
-    if (!onboardingCompleted) {
+    const shouldShow = shouldAutoShowWelcomeOnboarding({
+      userId: safeUserId,
+      dbOnboardingCompleted: onboardingCompleted,
+      localOnboardingDone: hasCompletedOnboardingLocal(safeUserId),
+      hasTransactions,
+    });
+    if (shouldShow) {
       setOnboardingOpen(true);
     }
-  }, [safeUserId, onboardingCompleted]);
+  }, [safeUserId, onboardingCompleted, hasTransactions]);
 
-  // Cho phép trang Cài đặt hoặc các thành phần con mở Trung tâm Hướng dẫn / Onboarding / Góp ý
+  // Cho phép trang Cá nhân / Cài đặt mở Hướng dẫn nhanh 3 bước, Onboarding, Trung tâm Hướng dẫn, Góp ý
   React.useEffect(() => {
     const handleOpenHelp = (event: Event) => {
       const custom = event as CustomEvent<{ tab?: HelpCenterTab }>;
@@ -356,7 +371,14 @@ function AppShellInner({ user, children }: AppShellProps) {
 
     const handleOpenOnboarding = () => {
       setHelpOpen(false);
+      setQuickTourOpen(false);
       setOnboardingOpen(true);
+    };
+
+    const handleStartQuickTour = () => {
+      setHelpOpen(false);
+      setOnboardingOpen(false);
+      setQuickTourOpen(true);
     };
 
     const handleOpenFeedback = () => {
@@ -376,6 +398,7 @@ function AppShellInner({ user, children }: AppShellProps) {
 
     window.addEventListener("tingvi:open-help", handleOpenHelp);
     window.addEventListener("tingvi:open-onboarding", handleOpenOnboarding);
+    window.addEventListener("tingvi:start-quick-tour", handleStartQuickTour);
     window.addEventListener("tingvi:open-feedback", handleOpenFeedback);
     window.addEventListener("tingvi:open-quick-add", handleOpenQuickAdd);
 
@@ -385,6 +408,7 @@ function AppShellInner({ user, children }: AppShellProps) {
         "tingvi:open-onboarding",
         handleOpenOnboarding
       );
+      window.removeEventListener("tingvi:start-quick-tour", handleStartQuickTour);
       window.removeEventListener("tingvi:open-feedback", handleOpenFeedback);
       window.removeEventListener("tingvi:open-quick-add", handleOpenQuickAdd);
     };
@@ -613,7 +637,11 @@ function AppShellInner({ user, children }: AppShellProps) {
           </Link>
         </div>
 
-        <nav className="flex-1 space-y-1.5 p-3.5" aria-label="Điều hướng chính">
+        <nav
+          data-tour="desktop-nav"
+          className="flex-1 space-y-1.5 p-3.5"
+          aria-label="Điều hướng chính"
+        >
           <button
             type="button"
             onClick={() => {
@@ -717,6 +745,7 @@ function AppShellInner({ user, children }: AppShellProps) {
 
       {/* Thanh đáy Mobile: đúng 4 tab + 1 nút [+] tròn nổi ở chính giữa */}
       <nav
+        data-tour="bottom-nav"
         aria-label="Thanh điều hướng di động"
         className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-border bg-[#FFFDF9]/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-md dark:bg-[#171C2A]/95 md:hidden"
       >
@@ -757,6 +786,7 @@ function AppShellInner({ user, children }: AppShellProps) {
           <div className="flex items-center justify-center">
             <button
               type="button"
+              data-tour="quick-add-fab"
               onClick={() => {
                 setEditingTx(null);
                 setQuickAddOpen(true);
@@ -849,7 +879,7 @@ function AppShellInner({ user, children }: AppShellProps) {
         open={helpOpen}
         onOpenChange={setHelpOpen}
         initialTab={helpTab}
-        onRestartOnboarding={() => setOnboardingOpen(true)}
+        onRestartOnboarding={() => setQuickTourOpen(true)}
         onOpenFeedback={() => setFeedbackOpen(true)}
       />
 
@@ -864,13 +894,29 @@ function AppShellInner({ user, children }: AppShellProps) {
         />
       )}
 
-      {/* Màn hình Chào tân thủ Chibi 30 giây */}
+      {/* Màn hình Khởi động 1 bước (tài khoản mới chưa có giao dịch) */}
       {safeUserId && (
         <OnboardingWizard
           userId={safeUserId}
           initialDisplayName={liveFullName || displayName}
           open={onboardingOpen}
           onOpenChange={setOnboardingOpen}
+          onCompleted={() => {
+            if (!hasCompletedQuickTourLocal(safeUserId)) {
+              window.setTimeout(() => {
+                setQuickTourOpen(true);
+              }, 220);
+            }
+          }}
+        />
+      )}
+
+      {/* Tour đèn rọi 3 bước ngay trên màn hình chính */}
+      {safeUserId && (
+        <QuickSpotlightTour
+          userId={safeUserId}
+          open={quickTourOpen}
+          onClose={() => setQuickTourOpen(false)}
         />
       )}
     </div>

@@ -38,8 +38,7 @@ export const REWARD_SHOP_ITEMS: RewardShopItem[] = [
     shortTitle: "Khiên giữ chuỗi",
     emoji: "🛡️",
     points: 80,
-    description:
-      "Tự động bảo vệ chuỗi ghi chi tiêu khi bạn lỡ quên ghi 1 ngày.",
+    description: "Tự giữ chuỗi ghi chép khi bạn lỡ quên 1 ngày.",
   },
   {
     code: "pro_7d",
@@ -50,7 +49,7 @@ export const REWARD_SHOP_ITEMS: RewardShopItem[] = [
     durationDays: 7,
     badge: "Phổ biến",
     description:
-      "Mở toàn bộ tính năng Pro trong 7 ngày (cộng dồn nếu đang còn hạn).",
+      "Mở khóa toàn bộ tính năng Pro trong 7 ngày, tự cộng dồn nếu đang dùng Pro.",
   },
   {
     code: "pro_30d",
@@ -61,7 +60,7 @@ export const REWARD_SHOP_ITEMS: RewardShopItem[] = [
     durationDays: 30,
     badge: "Tiết kiệm",
     description:
-      "Dùng toàn bộ tính năng Pro trọn 30 ngày (cộng dồn vào hạn hiện tại).",
+      "Mở khóa toàn bộ tính năng Pro trong 30 ngày, tự cộng dồn nếu đang dùng Pro.",
   },
   {
     code: "cash_20k",
@@ -71,9 +70,8 @@ export const REWARD_SHOP_ITEMS: RewardShopItem[] = [
     points: 1000,
     cashValueVnd: CASH_20K_VALUE_VND,
     requiresPayout: true,
-    badge: "Chuyển khoản",
-    description:
-      "Chuyển khoản ngân hàng qua VietQR (tự động mở khi quỹ thưởng tháng đủ hạn mức).",
+    badge: "VietQR",
+    description: "Chuyển khoản trực tiếp qua VietQR khi quỹ thưởng đang mở.",
   },
 ];
 
@@ -214,7 +212,7 @@ export function evaluateCashRewardAvailability(
     return {
       available: false,
       lockedByBudget: true,
-      reason: "Quỹ Lì xì đang tạm khóa để đối soát. Bạn quay lại sau nhé!",
+      reason: "Quỹ thưởng đang tạm khóa để đối soát.",
       remainingBudgetVnd,
       remainingWeeklyVnd,
     };
@@ -224,8 +222,7 @@ export function evaluateCashRewardAvailability(
     return {
       available: false,
       lockedByBudget: true,
-      reason:
-        "Quỹ thưởng tháng này chưa đủ hạn mức để mở Lì xì 20.000đ.",
+      reason: "Mở tự động khi quỹ thưởng đủ điều kiện.",
       remainingBudgetVnd,
       remainingWeeklyVnd,
     };
@@ -235,7 +232,7 @@ export function evaluateCashRewardAvailability(
     return {
       available: false,
       lockedByBudget: true,
-      reason: "Quỹ Lì xì tuần này đã hết hạn mức. Hẹn bạn tuần sau nhé!",
+      reason: "Quỹ Lì xì tuần này đã hết hạn mức, mở lại tuần sau.",
       remainingBudgetVnd,
       remainingWeeklyVnd,
     };
@@ -246,7 +243,7 @@ export function evaluateCashRewardAvailability(
     return {
       available: false,
       lockedByBudget: false,
-      reason: "Bạn đã nhận 1 suất Lì xì trong tháng này rồi. Hẹn tháng sau nhé!",
+      reason: "Bạn đã nhận 1 suất Lì xì trong tháng này.",
       remainingBudgetVnd,
       remainingWeeklyVnd,
     };
@@ -393,7 +390,7 @@ export function evaluateRewardRedemption(
         previous_expires_at: currentExpiresAt,
         next_expires_at: nextExpiry,
       },
-      successMessage: `🎉 Đã kích hoạt ${item.title}! Chúc bạn trải nghiệm vui vẻ.`,
+      successMessage: `Đã kích hoạt ${item.title} thành công.`,
     };
   }
 
@@ -413,7 +410,7 @@ export function evaluateRewardRedemption(
         payout_type: "bank",
       },
       successMessage:
-        "🧧 Đã đổi Lì xì 20.000đ thành công! Vui lòng xác nhận tài khoản ngân hàng để nhận chuyển khoản.",
+        "Đã đổi Lì xì 20.000đ. Vui lòng xác nhận tài khoản ngân hàng để nhận chuyển khoản.",
     };
   }
 
@@ -429,6 +426,6 @@ export function evaluateRewardRedemption(
     nextStreakFreezes: nextFreezes,
     requiresPayout: false,
     metadata: { freezes_added: 1, next_freezes: nextFreezes },
-    successMessage: `🛡️ Đã thêm +1 Khiên giữ chuỗi (hiện có ${nextFreezes} khiên)!`,
+    successMessage: `Đã thêm +1 Khiên giữ chuỗi (hiện có ${nextFreezes} khiên).`,
   };
 }

@@ -362,6 +362,26 @@ export function WalletsDashboard() {
               <Skeleton className="h-16 w-full rounded-2xl" />
               <Skeleton className="h-16 w-full rounded-2xl" />
             </div>
+          ) : wallets.length === 0 ? (
+            <div className="rounded-3xl border-2 border-dashed border-border bg-card/60 px-4 py-7 text-center space-y-3">
+              <div className="space-y-1">
+                <p className="text-sm font-black text-foreground">
+                  Chưa có ví nào
+                </p>
+                <p className="mx-auto max-w-xs text-xs font-medium leading-relaxed text-muted-foreground">
+                  Tạo ví Tiền mặt hoặc Ngân hàng để tách riêng từng nguồn tiền và xem tổng số dư rõ ràng.
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleOpenCreateWallet}
+                className="rounded-xl font-bold"
+              >
+                <Plus className="size-4" />
+                <span>Tạo ví đầu tiên</span>
+              </Button>
+            </div>
           ) : (
             <div className="space-y-2">
               {wallets.map((w) => {

@@ -232,6 +232,7 @@ export function HomeHeroCard({
 
     return (
       <section
+        data-tour="daily-allowance"
         className={cn(
           "rounded-3xl border-2 p-4 shadow-[0_4px_0_0_rgba(15,23,42,0.04)]",
           cardTone
@@ -305,6 +306,7 @@ export function HomeHeroCard({
 
     return (
       <section
+        data-tour="daily-allowance"
         className={cn(
           "rounded-3xl border-2 p-4 shadow-[0_4px_0_0_rgba(15,23,42,0.04)] space-y-3",
           cardTone
@@ -365,6 +367,7 @@ export function HomeHeroCard({
 
     return (
       <section
+        data-tour="daily-allowance"
         className={cn(
           "rounded-3xl border-2 p-4 shadow-[0_4px_0_0_rgba(15,23,42,0.04)] space-y-3",
           cardTone
@@ -425,6 +428,7 @@ export function HomeHeroCard({
   const maxCatAmt = top3Categories[0]?.amount || 1;
   return (
     <section
+      data-tour="daily-allowance"
       className={cn(
         "rounded-3xl border-2 p-4 shadow-[0_4px_0_0_rgba(15,23,42,0.04)] space-y-3",
         cardTone

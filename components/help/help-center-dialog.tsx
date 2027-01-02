@@ -236,7 +236,7 @@ export function HelpCenterDialog({
                     }}
                   >
                     <RotateCcw className="size-4" />
-                    Mở lại hướng dẫn người mới
+                    Xem hướng dẫn nhanh
                   </Button>
                 )}
               </div>

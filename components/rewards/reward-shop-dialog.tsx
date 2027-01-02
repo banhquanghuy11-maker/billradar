@@ -3,19 +3,27 @@
 import * as React from "react";
 import {
   AlertCircle,
+  Banknote,
+  CheckCircle2,
   ChevronDown,
   Crown,
+  Disc3,
+  Flame,
   Gift,
   HelpCircle,
   History,
   Loader2,
   Lock,
+  PenLine,
+  Shield,
   Sparkles,
+  Target,
+  X,
+  Zap,
 } from "lucide-react";
 import { cn } from "cn";
 import { playPiggyComplete } from "@/src/lib/chibi-sound";
 import {
-  computeProRewardProgress,
   EARN_POINTS_TIPS,
   REWARD_SHOP_ITEMS,
   type CashRewardAvailabilityStatus,
@@ -32,6 +40,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -42,7 +51,7 @@ import {
   PayoutClaimDialog,
   type PayoutClaimTarget,
 } from "./payout-claim-dialog";
-import { TingCoinIcon, TingPointBadge } from "./ting-coin-badge";
+import { TingCoinIcon } from "./ting-coin-badge";
 
 interface RedemptionHistoryRow {
   id: string;
@@ -69,13 +78,55 @@ function formatShortDate(iso: string): string {
 const DEFAULT_CASH_STATUS: CashRewardAvailabilityStatus = {
   available: false,
   lockedByBudget: true,
-  reason: "Quỹ thưởng tháng này chưa đủ hạn mức để mở Lì xì 20.000đ.",
+  reason: "Mở tự động khi quỹ thưởng đủ điều kiện.",
   remainingBudgetVnd: 0,
   remainingWeeklyVnd: 0,
 };
 
+function RewardItemIcon({ code }: { code: RewardCode }) {
+  if (code === "streak_freeze_1x") {
+    return (
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-sky-500/20 bg-sky-500/10 text-sky-600 dark:border-sky-400/25 dark:bg-sky-400/10 dark:text-sky-300">
+        <Shield className="size-4.5" strokeWidth={1.9} />
+      </span>
+    );
+  }
+  if (code === "pro_7d") {
+    return (
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-violet-500/20 bg-violet-500/10 text-violet-600 dark:border-violet-400/25 dark:bg-violet-400/10 dark:text-violet-300">
+        <Zap className="size-4.5" strokeWidth={1.9} />
+      </span>
+    );
+  }
+  if (code === "pro_30d") {
+    return (
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-indigo-500/20 bg-indigo-500/10 text-indigo-600 dark:border-indigo-400/25 dark:bg-indigo-400/10 dark:text-indigo-300">
+        <Crown className="size-4.5" strokeWidth={1.9} />
+      </span>
+    );
+  }
+  return (
+    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-amber-500/25 bg-amber-500/10 text-amber-600 dark:border-amber-400/25 dark:bg-amber-400/10 dark:text-amber-300">
+      <Banknote className="size-4.5" strokeWidth={1.9} />
+    </span>
+  );
+}
+
+function EarnTipIcon({ id }: { id: string }) {
+  if (id === "log_tx") {
+    return <PenLine className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" strokeWidth={1.9} />;
+  }
+  if (id === "pay_bill") {
+    return <CheckCircle2 className="size-3.5 shrink-0 text-sky-600 dark:text-sky-400" strokeWidth={1.9} />;
+  }
+  if (id === "under_budget") {
+    return <Target className="size-3.5 shrink-0 text-violet-600 dark:text-violet-400" strokeWidth={1.9} />;
+  }
+  return <Flame className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" strokeWidth={1.9} />;
+}
+
 export function RewardShopDialog() {
-  const { refreshProStatus, isPro } = usePro();
+  const { refreshProStatus } = usePro();
   const {
     tingCoins,
     streakFreezes,
@@ -186,7 +237,7 @@ export function RewardShopDialog() {
 
       setFeedback({
         type: "success",
-        text: json.message || `Đã đổi thành công ${item.title}!`,
+        text: json.message || `Đã đổi thành công ${item.title}.`,
       });
 
       if (item.code === "pro_7d" || item.code === "pro_30d") {
@@ -204,62 +255,67 @@ export function RewardShopDialog() {
     }
   }
 
-  const proProgress = computeProRewardProgress(tingCoins);
-
   return (
-    <Dialog
-      open={rewardShopOpen}
-      onOpenChange={setRewardShopOpen}
-    >
-      <DialogContent className="p-0 pb-0 md:p-0 md:max-w-md max-h-[90dvh] flex flex-col overflow-hidden">
-        {/* Header gọn + số Điểm Ting + nút ? Hướng dẫn (không chật trên 360px) */}
-        <div className="shrink-0 space-y-2 px-4 pt-3 pb-2 md:px-5 md:pt-4">
-          <div className="pr-10">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 text-base font-black">
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-2xl bg-[#FEF3C7] text-amber-600 dark:bg-amber-950/60 dark:text-amber-300">
-                  <Crown className="size-4.5" />
-                </span>
-                <span className="truncate">Cửa hàng Điểm Ting</span>
+    <Dialog open={rewardShopOpen} onOpenChange={setRewardShopOpen}>
+      <DialogContent
+        showCloseButton={false}
+        className="flex max-h-[92dvh] flex-col overflow-hidden p-0 pb-0 md:max-w-[420px] md:p-0"
+      >
+        {/* Header gọn 1 dòng + Banner số dư mảnh + Tabs đồng nhất Lucide */}
+        <div className="shrink-0 space-y-2 px-4 pt-1 pb-2.5 md:px-5 md:pt-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <DialogHeader className="min-w-0 flex-row items-center gap-2 space-y-0">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-xl bg-amber-500/12 text-amber-600 dark:bg-amber-400/15 dark:text-amber-300">
+                <Crown className="size-4" strokeWidth={1.9} />
+              </span>
+              <DialogTitle className="truncate text-[15px] font-bold tracking-tight text-foreground">
+                Cửa hàng Điểm Ting
               </DialogTitle>
-              <DialogDescription className="pl-10 text-[11px] font-semibold leading-snug">
-                Ghi chi tiêu nhận Điểm Ting → Quay thưởng hoặc Đổi quà Pro
-                &amp; Lì xì
+              <DialogDescription className="sr-only">
+                Quay thưởng và đổi quà bằng Điểm Ting
               </DialogDescription>
             </DialogHeader>
+
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setHelpOpen(true)}
+                aria-label="Hướng dẫn Điểm Ting"
+                title="Hướng dẫn Điểm Ting"
+                className="inline-flex size-8 items-center justify-center rounded-full border border-border/80 bg-muted/40 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground active:scale-95 cursor-pointer"
+              >
+                <HelpCircle className="size-4" strokeWidth={1.9} />
+              </button>
+              <DialogClose
+                aria-label="Đóng"
+                className="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground active:scale-95 cursor-pointer"
+              >
+                <X className="size-4" strokeWidth={2} />
+              </DialogClose>
+            </div>
           </div>
 
-          <div className="flex items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-500 via-teal-500 to-amber-400 px-3 py-2 shadow-sm dark:border-emerald-900">
-            <div className="min-w-0">
-              <p className="text-[10px] font-bold text-white/85">Số dư của bạn</p>
-              <TingPointBadge
-                points={tingCoins}
-                label="Điểm Ting"
-                size="lg"
-                className="mt-1 border-white/60"
-              />
+          {/* Banner số dư mảnh & tinh gọn */}
+          <div className="flex items-center justify-between gap-2 rounded-2xl border border-emerald-500/25 bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 px-3.5 py-2.5 text-white shadow-xs dark:border-emerald-500/20 dark:from-emerald-950 dark:via-teal-950 dark:to-slate-900">
+            <div className="flex min-w-0 items-center gap-2">
+              <TingCoinIcon size={20} />
+              <span className="truncate text-sm font-extrabold tracking-tight tabular-nums">
+                {tingCoins}{" "}
+                <span className="font-semibold text-white/90">Điểm Ting</span>
+              </span>
             </div>
-            <span className="shrink-0 rounded-full border border-white/40 bg-white/20 px-2.5 py-1 text-[10px] font-black text-white">
-              {isPro ? "x2 Pro" : "Tích mỗi ngày"}
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white/95 backdrop-blur-xs tabular-nums">
+              <Shield className="size-3.5 text-sky-200" strokeWidth={2} />
+              <span>
+                Khiên giữ chuỗi: <strong className="font-bold text-white">{streakFreezes}</strong>
+              </span>
             </span>
           </div>
 
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={() => setHelpOpen(true)}
-              aria-label="Mẹo đổi thưởng"
-              title="Mẹo đổi thưởng"
-              className="inline-flex size-7 shrink-0 items-center justify-center rounded-full border-2 border-border bg-muted/60 text-foreground transition-colors hover:bg-muted active:scale-95 cursor-pointer"
-            >
-              <HelpCircle className="size-3.5 text-emerald-600 dark:text-emerald-400" />
-            </button>
-          </div>
-
-          {/* Hai tab gọn gàng: Vòng quay và Đổi quà */}
+          {/* 2 tab gọn: Vòng quay · Đổi quà */}
           <div
             role="tablist"
-            className="grid grid-cols-2 gap-1.5 rounded-2xl border-2 border-border bg-muted/50 p-1"
+            className="grid grid-cols-2 gap-1 rounded-xl border border-border/80 bg-muted/60 p-1"
           >
             <button
               type="button"
@@ -271,13 +327,14 @@ export function RewardShopDialog() {
                 setFeedback(null);
               }}
               className={cn(
-                "min-h-9 rounded-xl text-xs font-black transition-all cursor-pointer",
+                "inline-flex min-h-8.5 items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
                 tab === "wheel"
                   ? "bg-card text-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
-              🎡 Vòng quay
+              <Disc3 className="size-3.5" strokeWidth={2} />
+              <span>Vòng quay</span>
             </button>
             <button
               type="button"
@@ -289,34 +346,38 @@ export function RewardShopDialog() {
                 setFeedback(null);
               }}
               className={cn(
-                "min-h-9 rounded-xl text-xs font-black transition-all cursor-pointer",
+                "inline-flex min-h-8.5 items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer",
                 tab === "pro"
                   ? "bg-card text-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
-              🎁 Đổi quà
+              <Gift className="size-3.5" strokeWidth={2} />
+              <span>Đổi quà</span>
             </button>
           </div>
         </div>
 
         {/* Nội dung cuộn mượt */}
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain space-y-3 px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] md:px-5">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain space-y-2.5 px-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] md:px-5">
           {feedback && (
             <Alert
               variant={feedback.type === "error" ? "destructive" : "default"}
               className={cn(
-                "rounded-2xl border-2",
+                "rounded-xl border py-2.5",
                 feedback.type === "success" &&
-                  "border-emerald-200 bg-[#E8FBF3] text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-100"
+                  "border-emerald-500/30 bg-emerald-500/10 text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-950/50 dark:text-emerald-100"
               )}
             >
               {feedback.type === "error" ? (
-                <AlertCircle className="size-4" />
+                <AlertCircle className="size-4" strokeWidth={1.9} />
               ) : (
-                <Sparkles className="size-4 text-emerald-600 dark:text-emerald-400" />
+                <CheckCircle2
+                  className="size-4 text-emerald-600 dark:text-emerald-400"
+                  strokeWidth={1.9}
+                />
               )}
-              <AlertDescription className="text-xs font-bold">
+              <AlertDescription className="text-xs font-semibold leading-snug">
                 {feedback.text}
               </AlertDescription>
             </Alert>
@@ -332,7 +393,7 @@ export function RewardShopDialog() {
             />
           ) : (
             <>
-              {/* Lối tắt nhận điểm nhiệm vụ nếu đang có quà chờ */}
+              {/* Lối tắt nhận điểm nhiệm vụ nếu đang có mốc chờ */}
               {claimableQuestsCount > 0 && (
                 <button
                   type="button"
@@ -340,65 +401,25 @@ export function RewardShopDialog() {
                     setRewardShopOpen(false);
                     openQuests();
                   }}
-                  className="flex w-full items-center justify-between rounded-2xl border-2 border-rose-300 bg-[#FFE4EC] px-3.5 py-2.5 text-left text-xs font-black text-rose-900 active:scale-[0.99] cursor-pointer dark:border-rose-800 dark:bg-rose-950/55 dark:text-rose-200"
+                  className="flex w-full items-center justify-between gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/8 px-3 py-2 text-left text-xs font-semibold text-emerald-900 transition-colors hover:bg-emerald-500/12 active:scale-[0.99] cursor-pointer dark:border-emerald-500/25 dark:bg-emerald-950/40 dark:text-emerald-200"
                 >
-                  <span className="inline-flex items-center gap-2">
-                    <Gift className="size-4 text-rose-500" />
-                    <span>
-                      Bạn có {claimableQuestsCount} mốc thói quen chờ nhận điểm!
+                  <span className="inline-flex min-w-0 items-center gap-2">
+                    <Sparkles
+                      className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
+                      strokeWidth={2}
+                    />
+                    <span className="truncate">
+                      Có {claimableQuestsCount} mốc thói quen chờ nhận điểm
                     </span>
                   </span>
-                  <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[10px] text-white">
+                  <span className="shrink-0 rounded-lg bg-emerald-600 px-2 py-0.5 text-[11px] font-bold text-white">
                     Nhận
                   </span>
                 </button>
               )}
 
-              {/* Thanh tiến độ tới mốc TingVí Pro 7 ngày */}
-              <div className="rounded-2xl border-2 border-amber-200 bg-gradient-to-r from-[#FEF3C7]/75 via-card to-[#E8FBF3]/60 p-3 space-y-2 dark:border-amber-900/60 dark:from-amber-950/35">
-                <div className="flex items-center justify-between gap-2 text-xs font-black">
-                  <span className="text-foreground">
-                    {proProgress.canRedeem
-                      ? "🎉 Đã đủ điểm đổi TingVí Pro 7 ngày!"
-                      : (
-                        <>
-                          Còn thiếu{" "}
-                          <TingPointBadge points={proProgress.remaining} size="sm" />{" "}
-                          để đổi Pro 7 ngày
-                        </>
-                      )}
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <TingPointBadge points={proProgress.current} size="sm" />
-                    <span className="text-muted-foreground">/</span>
-                    <TingPointBadge points={proProgress.target} size="sm" />
-                  </span>
-                </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-black/8 dark:bg-white/10">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-amber-400 to-emerald-500 transition-all duration-500"
-                    style={{ width: `${proProgress.percent}%` }}
-                  />
-                </div>
-                <div className="flex items-center justify-between text-[11px] font-bold text-muted-foreground">
-                  <span>🛡️ Khiên giữ chuỗi: {streakFreezes}</span>
-                  <span>
-                    🧧 Lì xì 20K:{" "}
-                    <strong
-                      className={cn(
-                        cashStatus.available
-                          ? "text-emerald-600 dark:text-emerald-400"
-                          : "text-muted-foreground"
-                      )}
-                    >
-                      {cashStatus.available ? "Đang mở" : "Tạm khóa"}
-                    </strong>
-                  </span>
-                </div>
-              </div>
-
-              {/* 4 Món Đổi quà gọn, lịch sự */}
-              <div className="space-y-2">
+              {/* 4 Thẻ Đổi quà sạch, không lặp số dư, không cắt chữ */}
+              <div className="space-y-2.5">
                 {REWARD_SHOP_ITEMS.map((item) => {
                   const isProDay =
                     item.code === "pro_7d" || item.code === "pro_30d";
@@ -407,143 +428,122 @@ export function RewardShopDialog() {
                   const blockedCash = isCash && !cashStatus.available;
                   const enough = tingCoins >= item.points;
                   const busy = redeemingCode === item.code;
+                  const missingPoints = Math.max(0, item.points - tingCoins);
 
                   return (
                     <div
                       key={item.code}
                       className={cn(
-                        "flex flex-col gap-2 rounded-2xl border-2 bg-card p-3",
+                        "rounded-2xl border p-3.5 transition-colors",
                         blockedCash
-                          ? "border-border/80 bg-muted/20"
-                          : "border-border"
+                          ? "border-border/70 bg-muted/25"
+                          : "border-border/80 bg-card"
                       )}
                     >
-                      <div className="flex items-start justify-between gap-2.5">
-                        <div className="flex min-w-0 items-start gap-2.5">
-                          <span
-                            className={cn(
-                              "flex size-10 shrink-0 items-center justify-center rounded-2xl text-xl",
-                              item.code === "streak_freeze_1x"
-                                ? "bg-sky-100 dark:bg-sky-950/70"
-                                : item.code === "pro_7d" || item.code === "pro_30d"
-                                  ? "bg-violet-100 dark:bg-violet-950/70"
-                                  : "bg-amber-100 dark:bg-amber-950/70"
-                            )}
-                          >
-                            {item.emoji}
-                          </span>
-                          <div className="min-w-0">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex min-w-0 flex-1 items-start gap-3">
+                          <RewardItemIcon code={item.code} />
+
+                          <div className="min-w-0 flex-1 space-y-0.5">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <p className="truncate text-sm font-black text-foreground">
+                              <p className="text-[13.5px] font-bold leading-snug text-foreground">
                                 {item.title}
                               </p>
                               {blockedCash ? (
-                                <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-slate-200/90 px-1.5 py-0.5 text-[9px] font-black text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                  <Lock className="size-2.5" />
-                                  {cashStatus.lockedByBudget
-                                    ? "Quỹ đang khóa"
-                                    : "Chưa mở khóa"}
+                                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                                  <Lock className="size-2.5" strokeWidth={2} />
+                                  Tạm khóa
                                 </span>
-                              ) : item.badge ? (
-                                <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-black text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
+                              ) : item.badge && item.code === "pro_7d" ? (
+                                <span className="shrink-0 rounded-full bg-violet-500/12 px-2 py-0.5 text-[10px] font-semibold text-violet-700 dark:bg-violet-400/15 dark:text-violet-300">
                                   {item.badge}
                                 </span>
                               ) : null}
                             </div>
-                            <p className="mt-0.5 line-clamp-2 text-[11px] font-semibold leading-snug text-muted-foreground">
+
+                            <p className="text-[11.5px] leading-relaxed text-muted-foreground">
                               {item.description}
                             </p>
+
+                            {blockedCash && (
+                              <p className="pt-0.5 inline-flex items-start gap-1 text-[11px] font-medium leading-snug text-muted-foreground">
+                                <Lock
+                                  className="mt-0.5 size-3 shrink-0"
+                                  strokeWidth={2}
+                                />
+                                <span>
+                                  {cashStatus.reason ||
+                                    "Mở tự động khi quỹ thưởng đủ điều kiện."}
+                                </span>
+                              </p>
+                            )}
                           </div>
                         </div>
-                        <Button
-                          type="button"
-                          size="xs"
-                          variant={
-                            enough && !blockedLifetime && !blockedCash
-                              ? "default"
-                              : "outline"
-                          }
-                          disabled={
-                            Boolean(redeemingCode) ||
-                            blockedLifetime ||
-                            blockedCash ||
-                            !enough
-                          }
-                          onClick={() => void handleRedeem(item)}
-                          aria-label={
-                            blockedLifetime
-                              ? `${item.title}: Trọn đời`
-                              : blockedCash
-                                ? `${item.title}: Tạm khóa`
-                                : enough
-                                  ? `Đổi ${item.title} bằng ${item.points} Điểm Ting`
-                                  : `Thiếu ${item.points - tingCoins} Điểm Ting để đổi ${item.title}`
-                          }
-                          className="shrink-0 gap-1.5 rounded-full px-2.5 tabular-nums"
-                        >
-                          {busy ? (
-                            <Loader2 className="size-3.5 animate-spin" />
-                          ) : blockedLifetime ? (
-                            "Trọn đời"
+
+                        <div className="flex shrink-0 flex-col items-end gap-1 pt-0.5">
+                          {blockedLifetime ? (
+                            <span className="inline-flex h-8 items-center rounded-xl border border-border bg-muted/60 px-2.5 text-xs font-semibold text-muted-foreground">
+                              Trọn đời
+                            </span>
                           ) : blockedCash ? (
-                            <>
-                              <Lock className="size-3" />
-                              <span>Đang khóa</span>
-                            </>
+                            <button
+                              type="button"
+                              disabled
+                              aria-label={`${item.title}: Tạm khóa`}
+                              className="inline-flex h-8 items-center gap-1 rounded-xl border border-border/80 bg-muted/70 px-2.5 text-xs font-semibold text-muted-foreground cursor-not-allowed tabular-nums"
+                            >
+                              <Lock className="size-3" strokeWidth={2} />
+                              <span>{item.points}đ</span>
+                            </button>
                           ) : enough ? (
-                            <>
-                              <span>Đổi</span>
-                              <TingCoinIcon size={17} />
-                              <span>{item.points}</span>
-                            </>
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={Boolean(redeemingCode)}
+                              onClick={() => void handleRedeem(item)}
+                              aria-label={`Đổi ${item.title} bằng ${item.points} Điểm Ting`}
+                              className="h-8 rounded-xl bg-emerald-600 px-3 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 tabular-nums"
+                            >
+                              {busy ? (
+                                <Loader2 className="size-3.5 animate-spin" />
+                              ) : (
+                                <span>Đổi · {item.points}đ</span>
+                              )}
+                            </Button>
                           ) : (
                             <>
-                              <span>Thiếu</span>
-                              <TingCoinIcon size={17} />
-                              <span>{item.points - tingCoins}</span>
+                              <button
+                                type="button"
+                                disabled
+                                aria-label={`Thiếu ${missingPoints} Điểm Ting để đổi ${item.title}`}
+                                className="inline-flex h-8 items-center rounded-xl border border-border/80 bg-muted/75 px-3 text-xs font-bold text-muted-foreground cursor-not-allowed tabular-nums"
+                              >
+                                {item.points}đ
+                              </button>
+                              <span className="text-[10.5px] font-medium text-muted-foreground tabular-nums">
+                                Thiếu {missingPoints}đ
+                              </span>
                             </>
                           )}
-                        </Button>
-                      </div>
-                      {blockedCash && cashStatus.reason && (
-                        <p className="rounded-xl bg-muted/60 px-2.5 py-1.5 text-[10px] font-bold text-muted-foreground">
-                          🔒 {cashStatus.reason}
-                        </p>
-                      )}
-                      {!enough && !blockedLifetime && !blockedCash && (
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between text-[10px] font-bold text-muted-foreground">
-                            <span className="inline-flex items-center gap-1">
-                              Đang có <TingPointBadge points={tingCoins} size="sm" />
-                            </span>
-                            <span className="inline-flex items-center gap-1">
-                              Cần <TingPointBadge points={item.points} size="sm" />
-                            </span>
-                          </div>
-                          <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-                            <div
-                              className="h-full rounded-full bg-gradient-to-r from-amber-400 to-emerald-500"
-                              style={{
-                                width: `${Math.min(100, (tingCoins / item.points) * 100)}%`,
-                              }}
-                            />
-                          </div>
                         </div>
-                      )}
+                      </div>
                     </div>
                   );
                 })}
               </div>
 
               {/* Mục thu gọn: Cách kiếm điểm nhanh */}
-              <div className="rounded-2xl border-2 border-border bg-muted/25">
+              <div className="rounded-xl border border-border/80 bg-muted/20">
                 <button
                   type="button"
                   onClick={() => setTipsOpen((v) => !v)}
-                  className="flex min-h-10 w-full items-center justify-between px-3 py-2 text-xs font-black text-foreground cursor-pointer"
+                  className="flex min-h-10 w-full items-center justify-between px-3 py-2 text-xs font-semibold text-foreground cursor-pointer"
                 >
-                  <span className="inline-flex items-center gap-1.5">
-                    <Sparkles className="size-3.5 text-amber-500" />
+                  <span className="inline-flex items-center gap-2">
+                    <Sparkles
+                      className="size-3.5 text-amber-500"
+                      strokeWidth={1.9}
+                    />
                     Cách kiếm điểm nhanh
                   </span>
                   <ChevronDown
@@ -554,30 +554,18 @@ export function RewardShopDialog() {
                   />
                 </button>
                 {tipsOpen && (
-                  <div className="space-y-1.5 border-t border-border/60 px-3 py-2.5">
+                  <div className="space-y-2 border-t border-border/60 px-3 py-2.5">
                     {EARN_POINTS_TIPS.map((tip) => (
                       <div
                         key={tip.id}
                         className="flex items-center justify-between gap-2 text-xs"
                       >
-                        <span className="font-bold text-foreground">
-                          {tip.emoji} {tip.title}
+                        <span className="inline-flex min-w-0 items-center gap-2 font-medium text-foreground">
+                          <EarnTipIcon id={tip.id} />
+                          <span className="truncate">{tip.title}</span>
                         </span>
-                        <span className="inline-flex items-center gap-1">
-                          {(tip.id === "log_tx"
-                            ? [5, 10]
-                            : tip.id === "pay_bill"
-                              ? [10]
-                              : tip.id === "under_budget"
-                                ? [15]
-                                : [20]
-                          ).map((points) => (
-                            <TingPointBadge
-                              key={points}
-                              points={points}
-                              size="sm"
-                            />
-                          ))}
+                        <span className="shrink-0 text-[11px] font-bold text-emerald-600 tabular-nums dark:text-emerald-400">
+                          {tip.rewardLabel}
                         </span>
                       </div>
                     ))}
@@ -589,9 +577,9 @@ export function RewardShopDialog() {
                         setRewardShopOpen(false);
                         openQuests();
                       }}
-                      className="mt-1.5 w-full"
+                      className="mt-1 w-full rounded-xl text-xs font-semibold"
                     >
-                      <Gift className="size-3.5 text-rose-500" />
+                      <Gift className="size-3.5" strokeWidth={1.9} />
                       Mở bảng nhiệm vụ hôm nay
                     </Button>
                   </div>
@@ -599,14 +587,17 @@ export function RewardShopDialog() {
               </div>
 
               {/* Mục thu gọn: Lịch sử đã đổi */}
-              <div className="rounded-2xl border-2 border-border bg-muted/25">
+              <div className="rounded-xl border border-border/80 bg-muted/20">
                 <button
                   type="button"
                   onClick={() => setHistoryOpen((v) => !v)}
-                  className="flex min-h-10 w-full items-center justify-between px-3 py-2 text-xs font-black text-foreground cursor-pointer"
+                  className="flex min-h-10 w-full items-center justify-between px-3 py-2 text-xs font-semibold text-foreground cursor-pointer"
                 >
-                  <span className="inline-flex items-center gap-1.5">
-                    <History className="size-3.5 text-sky-500" />
+                  <span className="inline-flex items-center gap-2">
+                    <History
+                      className="size-3.5 text-sky-500"
+                      strokeWidth={1.9}
+                    />
                     Lịch sử đã đổi ({history.length})
                   </span>
                   <ChevronDown
@@ -617,9 +608,9 @@ export function RewardShopDialog() {
                   />
                 </button>
                 {historyOpen && (
-                  <div className="border-t border-border/60 px-3 py-2.5 space-y-1.5">
+                  <div className="space-y-2 border-t border-border/60 px-3 py-2.5">
                     {history.length === 0 ? (
-                      <p className="text-xs font-bold text-muted-foreground">
+                      <p className="text-xs text-muted-foreground">
                         Chưa có lượt đổi quà nào.
                       </p>
                     ) : (
@@ -629,22 +620,15 @@ export function RewardShopDialog() {
                           className="flex items-center justify-between gap-2 text-xs"
                         >
                           <div className="min-w-0">
-                            <p className="truncate font-extrabold text-foreground">
+                            <p className="truncate font-semibold text-foreground">
                               {row.reward_label}
                             </p>
-                            <p className="text-[10px] font-semibold text-muted-foreground">
+                            <p className="text-[10.5px] text-muted-foreground">
                               {formatShortDate(row.created_at)}
                             </p>
                           </div>
-                          <span className="inline-flex items-center gap-0.5">
-                            <span className="text-xs font-black text-rose-600 dark:text-rose-300">
-                              −
-                            </span>
-                            <TingPointBadge
-                              points={row.points_spent}
-                              size="sm"
-                              className="text-rose-700 dark:text-rose-200"
-                            />
+                          <span className="shrink-0 font-bold text-rose-600 tabular-nums dark:text-rose-400">
+                            -{row.points_spent}đ
                           </span>
                         </div>
                       ))
@@ -656,31 +640,34 @@ export function RewardShopDialog() {
           )}
         </div>
 
+        {/* Hộp thoại hướng dẫn ngắn gọn */}
         <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
-          <DialogContent className="max-h-[90dvh] flex flex-col overflow-y-auto rounded-3xl p-4 sm:max-w-sm">
+          <DialogContent className="flex max-h-[85dvh] flex-col overflow-y-auto rounded-3xl p-4 sm:max-w-sm">
             <DialogHeader className="text-left">
-              <DialogTitle className="text-base font-black">
-                Đổi quà thật nhanh
+              <DialogTitle className="text-base font-bold">
+                Cách dùng Điểm Ting
               </DialogTitle>
-              <DialogDescription className="text-xs font-semibold">
-                Ba điều cần biết về Điểm Ting:
+              <DialogDescription className="text-xs">
+                Ba điểm chính bạn cần biết:
               </DialogDescription>
             </DialogHeader>
-            <ul className="space-y-2 text-xs font-bold leading-relaxed text-foreground">
-              <li className="rounded-2xl bg-muted/50 p-3">
-                Ghi chi tiêu mỗi ngày để nhận Điểm Ting.
+            <ul className="space-y-2 text-xs leading-relaxed text-foreground">
+              <li className="rounded-xl border border-border/70 bg-muted/35 p-3">
+                Ghi chi tiêu đều đặn mỗi ngày để tích lũy Điểm Ting.
               </li>
-              <li className="rounded-2xl bg-muted/50 p-3">
-                Dùng điểm quay thưởng hoặc đổi TingVí Pro, Khiên giữ chuỗi và Lì xì 20.000đ.
+              <li className="rounded-xl border border-border/70 bg-muted/35 p-3">
+                Dùng điểm để quay thưởng hoặc đổi Khiên giữ chuỗi, TingVí Pro và
+                Lì xì 20.000đ.
               </li>
-              <li className="rounded-2xl bg-muted/50 p-3">
-                Yêu cầu nhận Lì xì chuyển khoản sẽ hiện trạng thái ngay trong ứng dụng.
+              <li className="rounded-xl border border-border/70 bg-muted/35 p-3">
+                Trạng thái yêu cầu chuyển khoản Lì xì hiển thị trực tiếp trong
+                tab Vòng quay.
               </li>
             </ul>
             <Button
               type="button"
               onClick={() => setHelpOpen(false)}
-              className="w-full font-black"
+              className="w-full rounded-xl font-bold"
             >
               Đã hiểu
             </Button>

@@ -92,12 +92,18 @@ export async function POST(request: Request) {
           countUserActiveTxDays(admin, user.id, { windowDays: 30 }),
           admin
             .from("wheel_spins")
-            .select("id", { count: "exact", head: true })
+            .select("*")
             .eq("user_id", user.id)
-            .eq("requires_payout", true)
             .gte("spin_date", currentMonthStartDate),
         ]);
       economySettingsCache = economySettings;
+
+      const realWinsThisMonth = (monthRealWinsRes.data ?? []).filter((row) => {
+        const r = row as unknown as Record<string, unknown>;
+        if (typeof r.requires_payout === "boolean") return r.requires_payout;
+        const code = String(r.prize_code ?? "");
+        return code === "cash_20k" || code === "coffee_20k" || code === "card_10k";
+      }).length;
 
       const monthlyStats = await getMonthlyEconomyStats(admin, economySettings);
       const cashStatus = evaluateCashRewardAvailability({
@@ -110,7 +116,7 @@ export async function POST(request: Request) {
         weeklyPendingVnd: monthlyStats.weeklyPendingVnd,
         emergencyPauseCashPrizes: economySettings.emergency_pause_cash_prizes,
         activeDays30d: activityStats30d.activeDays,
-        realWinsThisMonth: Number(monthRealWinsRes.count ?? 0),
+        realWinsThisMonth,
       });
       cashRewardAvailable = cashStatus.available;
       cashUnavailableReason = cashStatus.reason;

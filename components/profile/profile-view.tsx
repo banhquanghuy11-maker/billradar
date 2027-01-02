@@ -11,6 +11,7 @@ import {
   Crown,
   Flame,
   Gift,
+  HelpCircle,
   Loader2,
   LogOut,
   Pencil,
@@ -391,6 +392,22 @@ export function ProfileView() {
           </span>
           <ChevronRight className="size-4 text-muted-foreground" />
         </Link>
+
+        <button
+          type="button"
+          onClick={() =>
+            window.dispatchEvent(new CustomEvent("tingvi:start-quick-tour"))
+          }
+          className="flex min-h-13 w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm font-extrabold text-foreground hover:bg-muted/45 active:bg-muted/70 cursor-pointer"
+        >
+          <span className="flex items-center gap-3">
+            <span className="flex size-9 items-center justify-center rounded-xl bg-[#E8FBF3] text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-300">
+              <HelpCircle className="size-4.5" />
+            </span>
+            <span>Xem hướng dẫn nhanh</span>
+          </span>
+          <ChevronRight className="size-4 text-muted-foreground" />
+        </button>
 
         {effectiveIsPro && (
           <button

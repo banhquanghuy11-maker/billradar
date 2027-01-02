@@ -146,11 +146,17 @@ export async function POST(request: Request) {
       countUserActiveTxDays(admin, user.id, { windowDays: 30 }),
       admin
         .from("wheel_spins")
-        .select("id", { count: "exact", head: true })
+        .select("*")
         .eq("user_id", user.id)
-        .eq("requires_payout", true)
         .gte("spin_date", currentMonthStartDate),
     ]);
+
+    const realWinsThisMonth = (monthRealWinsRes.data ?? []).filter((row) => {
+      const r = row as unknown as Record<string, unknown>;
+      if (typeof r.requires_payout === "boolean") return r.requires_payout;
+      const code = String(r.prize_code ?? "");
+      return code === "cash_20k" || code === "coffee_20k" || code === "card_10k";
+    }).length;
 
     const maxDailySpins = economySettings.wheel_max_daily_spins;
     const spinCost = economySettings.wheel_spin_cost;
@@ -183,7 +189,7 @@ export async function POST(request: Request) {
     const { eligiblePrizes: allowedPrizes } =
       filterRealPrizesForUserEligibility(budgetPrizes, {
         activeDays30d: activityStats30d.activeDays,
-        realWinsThisMonth: Number(monthRealWinsRes.count ?? 0),
+        realWinsThisMonth,
       });
 
     let chosen: WheelPrizeDTO | null = pickWeightedWheelPrize(
