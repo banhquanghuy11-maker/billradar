@@ -1,7 +1,17 @@
 "use client";
 
 import * as React from "react";
-import { Check, Loader2, Mic, Sparkles, Square, X } from "lucide-react";
+import {
+  Banknote,
+  Check,
+  Landmark,
+  Loader2,
+  Mic,
+  Sparkles,
+  Square,
+  Wallet,
+  X,
+} from "lucide-react";
 import { cn } from "cn";
 import {
   useVoiceInput,
@@ -16,15 +26,35 @@ import {
 import {
   EXPENSE_CATEGORIES,
   getTxCategoryMeta,
-  getWalletVisual,
   INCOME_CATEGORIES,
   type TransactionDTO,
   type WalletDTO,
 } from "@/src/lib/wallets";
 import { triggerSparkleBurst } from "@/components/brand/sparkle-burst";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MoneyInput } from "@/components/ui/money-input";
+
+const QUICK_TRY_SAMPLES = [
+  "cơm 35k",
+  "cà phê 25k, xăng 50k",
+  "lương 5tr",
+] as const;
+
+export function WalletSourceIcon({
+  type,
+  className = "size-3.5 shrink-0",
+}: {
+  type: WalletDTO["type"];
+  className?: string;
+}) {
+  if (type === "cash") {
+    return <Banknote className={className} strokeWidth={1.9} />;
+  }
+  if (type === "bank") {
+    return <Landmark className={className} strokeWidth={1.9} />;
+  }
+  return <Wallet className={className} strokeWidth={1.9} />;
+}
 
 interface SmartInputPanelProps {
   open: boolean;
@@ -188,7 +218,7 @@ export function SmartInputPanel({
       window.dispatchEvent(
         new CustomEvent("tingvi:toast", {
           detail: {
-            text: `Đã lưu nhanh ${validItems.length} khoản (${formatVND(totalAmount)}) ✨`,
+            text: `Đã lưu ${validItems.length} khoản · ${formatVND(totalAmount)}`,
           },
         })
       );
@@ -217,20 +247,20 @@ export function SmartInputPanel({
       <div className="flex-1 overflow-y-auto overscroll-y-contain space-y-3 px-4 pb-3 md:px-5">
         {/* Ô nhập 1 dòng + Nút Mic */}
         <div className="space-y-1.5">
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             <div className="relative flex-1 min-w-0">
-              <Sparkles className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-amber-500" />
+              <Sparkles className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-emerald-600 dark:text-emerald-400" />
               <Input
                 autoFocus
                 autoComplete="off"
                 value={rawText}
                 onChange={(e) => handleRawChange(e.target.value)}
-                placeholder="VD: cơm 35k, cà phê 25k, đổ xăng 50k"
+                placeholder="VD: cơm 35k, cà phê 25k, lương 5tr"
                 className={cn(
-                  "h-11 rounded-2xl border-2 bg-[#FFFDF7] pl-9 text-sm font-bold dark:bg-[#171C2A]",
+                  "h-11 rounded-xl border bg-card pl-9 text-sm font-semibold placeholder:font-normal focus-visible:border-emerald-500",
                   voice.listening
-                    ? "border-rose-400 ring-2 ring-rose-300/40"
-                    : "border-amber-200 dark:border-amber-900/70"
+                    ? "border-rose-400 ring-2 ring-rose-400/25"
+                    : "border-border/90"
                 )}
               />
             </div>
@@ -240,16 +270,16 @@ export function SmartInputPanel({
               onClick={handleMicClick}
               aria-label={voice.listening ? "Dừng ghi âm" : "Nói nhiều khoản"}
               className={cn(
-                "inline-flex size-11 shrink-0 items-center justify-center rounded-2xl border-2 border-b-4 transition-all active:border-b-0 active:translate-y-[3px] cursor-pointer",
+                "inline-flex size-11 shrink-0 items-center justify-center rounded-xl border transition-all active:scale-95 cursor-pointer",
                 voice.listening
-                  ? "border-rose-600 border-b-rose-700 bg-rose-500 text-white animate-pulse"
-                  : "border-rose-200 border-b-rose-300 bg-[#FFE4EC] text-rose-600 dark:border-rose-800 dark:border-b-rose-950 dark:bg-rose-950/60 dark:text-rose-300"
+                  ? "border-rose-600 bg-rose-500 text-white animate-pulse ring-4 ring-rose-500/25"
+                  : "border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200/80 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700/80"
               )}
             >
               {voice.listening ? (
                 <Square className="size-4 fill-current" />
               ) : (
-                <Mic className="size-5" />
+                <Mic className="size-5" strokeWidth={1.9} />
               )}
             </button>
           </div>
@@ -258,7 +288,7 @@ export function SmartInputPanel({
             <div
               role="status"
               aria-live="polite"
-              className="flex items-center gap-2 rounded-xl border border-rose-200/80 bg-rose-50/75 px-2.5 py-1.5 text-xs font-extrabold text-rose-700 dark:border-rose-900/70 dark:bg-rose-950/40 dark:text-rose-200"
+              className="flex items-center gap-2 rounded-xl border border-rose-200/80 bg-rose-50/75 px-2.5 py-1.5 text-xs font-bold text-rose-700 dark:border-rose-900/70 dark:bg-rose-950/40 dark:text-rose-200"
             >
               <span
                 aria-hidden="true"
@@ -269,7 +299,7 @@ export function SmartInputPanel({
                 <span className="w-0.5 h-2.5 rounded-full bg-rose-500 animate-pulse [animation-delay:240ms]" />
                 <span className="w-0.5 h-3 rounded-full bg-rose-500 animate-pulse [animation-delay:360ms]" />
               </span>
-              <span className="truncate">Đang nghe... (VD: Cơm 35k)</span>
+              <span className="truncate">Đang nghe... (VD: cơm 35k, cà phê 25k)</span>
             </div>
           )}
 
@@ -297,22 +327,31 @@ export function SmartInputPanel({
           <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
             {wallets.map((w) => {
               const active = walletId === w.id;
-              const vis = getWalletVisual(w.color, w.type);
               return (
                 <button
                   key={w.id}
                   type="button"
                   onClick={() => onSelectWallet(w.id)}
                   className={cn(
-                    "inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full border-2 px-2.5 text-xs font-extrabold whitespace-nowrap cursor-pointer",
+                    "inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs font-bold whitespace-nowrap transition-colors cursor-pointer",
                     active
-                      ? "border-emerald-500 bg-[#E8FBF3] text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-200"
-                      : "border-border bg-card text-foreground"
+                      ? "border-emerald-500 bg-emerald-500/10 text-emerald-800 dark:border-emerald-500/80 dark:bg-emerald-500/15 dark:text-emerald-200"
+                      : "border-border/80 bg-card text-foreground hover:bg-muted/50"
                   )}
                 >
-                  <span>{vis.emoji}</span>
+                  <WalletSourceIcon
+                    type={w.type}
+                    className={cn(
+                      "size-3.5 shrink-0",
+                      active
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : "text-muted-foreground"
+                    )}
+                  />
                   <span>{w.name}</span>
-                  {active && <Check className="size-3 text-emerald-600" />}
+                  {active && (
+                    <Check className="size-3 text-emerald-600 dark:text-emerald-400" />
+                  )}
                 </button>
               );
             })}
@@ -321,15 +360,29 @@ export function SmartInputPanel({
 
         {/* Xem trước trực tiếp các khoản vừa tách (luôn chờ xác nhận, không tự lưu) */}
         {items.length === 0 ? (
-          <div className="rounded-2xl border-2 border-dashed border-border bg-muted/25 px-3.5 py-5 text-center space-y-1.5">
-            <p className="text-xs font-black text-foreground">
-              {voice.listening
-                ? "Đang nhận diện giọng nói của bạn..."
-                : "Gõ hoặc nói liền nhiều khoản 1 lúc — TingVí tự tách tức thì!"}
-            </p>
-            <p className="text-[11px] font-semibold text-muted-foreground">
-              Hỗ trợ: 35 ca, năm chục, hai lăm nghìn, một trăm rưỡi, 2 xị, hai triệu rưỡi...
-            </p>
+          <div className="rounded-2xl border border-dashed border-border/90 bg-muted/25 px-3 py-3 text-center space-y-2">
+            <div className="space-y-1">
+              <p className="text-xs font-bold text-foreground">
+                {voice.listening
+                  ? "Đang nhận diện giọng nói của bạn..."
+                  : "Gõ hoặc nói liền nhiều khoản — TingVí tự tách tức thì"}
+              </p>
+              <p className="text-[11px] font-medium leading-relaxed text-muted-foreground">
+                VD: cơm 35k, cà phê 25k, đổ xăng 50k hoặc lương 5tr
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-1.5">
+              {QUICK_TRY_SAMPLES.map((sample) => (
+                <button
+                  key={sample}
+                  type="button"
+                  onClick={() => handleRawChange(sample)}
+                  className="inline-flex min-h-7 items-center rounded-full border border-border/80 bg-card px-2.5 py-1 text-[11px] font-semibold text-foreground/85 transition-colors hover:border-emerald-400 hover:bg-emerald-50/50 hover:text-emerald-700 active:scale-95 cursor-pointer dark:hover:border-emerald-700 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-300"
+                >
+                  {sample}
+                </button>
+              ))}
+            </div>
           </div>
         ) : (
           <div className="space-y-2">
@@ -420,21 +473,25 @@ export function SmartInputPanel({
       </div>
 
       {/* Nút Lưu X khoản cố định dưới đáy */}
-      <div className="sticky bottom-0 z-10 border-t-2 border-border bg-popover/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-sm md:px-5">
-        <Button
+      <div className="sticky bottom-0 z-10 border-t border-border/80 bg-popover/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-sm md:px-5">
+        <button
           type="button"
-          size="lg"
           disabled={saving || validItems.length === 0}
           onClick={() => void handleSaveBatch()}
-          className="w-full"
+          className={cn(
+            "inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition-all tabular-nums",
+            validItems.length > 0
+              ? "bg-emerald-600 text-white shadow-xs hover:bg-emerald-700 active:scale-[0.99] cursor-pointer disabled:opacity-70 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+              : "border border-slate-200/80 bg-slate-100 text-slate-400 cursor-not-allowed dark:border-slate-700/80 dark:bg-slate-800 dark:text-slate-500"
+          )}
         >
           {saving && <Loader2 className="size-4 animate-spin" />}
           <span>
             {validItems.length > 0
-              ? `Lưu ${validItems.length} khoản (Tổng ${formatVND(totalAmount)})`
+              ? `Lưu ${validItems.length} khoản · ${formatVND(totalAmount)}`
               : "Nhập hoặc nói để tách khoản"}
           </span>
-        </Button>
+        </button>
       </div>
     </div>
   );

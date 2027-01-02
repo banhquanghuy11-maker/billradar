@@ -608,13 +608,13 @@ export function RadarDashboard() {
       {/* Khối 2: Hàng Ghim nhanh 1 chạm theo đối tượng */}
       <QuickPinsBar />
 
-      {/* Khối 3: Danh sách 2 chế độ (Hôm nay | Hóa đơn) + icon tìm kiếm cùng hàng */}
+      {/* Khối 3: Danh sách 2 chế độ (Giao dịch | Hóa đơn định kỳ) + icon tìm kiếm cùng hàng */}
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div
             role="tablist"
             aria-label="Chế độ xem danh sách"
-            className="inline-flex rounded-2xl border-2 border-border bg-muted/45 p-1"
+            className="inline-flex rounded-xl border border-border/80 bg-muted/60 p-1"
           >
             <button
               type="button"
@@ -622,13 +622,13 @@ export function RadarDashboard() {
               aria-selected={mainTab === "journal"}
               onClick={() => setMainTab("journal")}
               className={cn(
-                "min-h-8 rounded-xl px-3.5 text-xs font-black transition-all cursor-pointer",
+                "min-h-8 rounded-lg px-3 text-xs font-bold whitespace-nowrap transition-all cursor-pointer",
                 mainTab === "journal"
                   ? "bg-card text-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
-              Hôm nay
+              Giao dịch
             </button>
             <button
               type="button"
@@ -636,15 +636,15 @@ export function RadarDashboard() {
               aria-selected={mainTab === "bills"}
               onClick={() => setMainTab("bills")}
               className={cn(
-                "inline-flex min-h-8 items-center gap-1.5 rounded-xl px-3.5 text-xs font-black transition-all cursor-pointer",
+                "inline-flex min-h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-bold whitespace-nowrap transition-all cursor-pointer",
                 mainTab === "bills"
                   ? "bg-card text-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
-              <span>Hóa đơn</span>
+              <span>Hóa đơn định kỳ</span>
               {items.length > 0 && (
-                <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-black text-emerald-700 tabular-nums dark:bg-emerald-950/70 dark:text-emerald-300">
+                <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 tabular-nums dark:bg-emerald-400/15 dark:text-emerald-300">
                   {items.length}
                 </span>
               )}
@@ -656,10 +656,10 @@ export function RadarDashboard() {
             onClick={() => setSearchOpen((prev) => !prev)}
             aria-label="Tìm kiếm"
             className={cn(
-              "flex size-9 items-center justify-center rounded-full border-2 transition-all active:scale-95 cursor-pointer",
+              "flex size-9 shrink-0 items-center justify-center rounded-xl border transition-all active:scale-95 cursor-pointer",
               searchOpen
-                ? "border-emerald-500 bg-[#E8FBF3] text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
-                : "border-border bg-card text-muted-foreground hover:text-foreground"
+                ? "border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300"
+                : "border-border/80 bg-card text-muted-foreground hover:text-foreground"
             )}
           >
             <Search className="size-4" />

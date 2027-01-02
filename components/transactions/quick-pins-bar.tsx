@@ -1,7 +1,24 @@
 "use client";
 
 import * as React from "react";
-import { Check, Loader2, Pin, Plus, RotateCcw, Trash2 } from "lucide-react";
+import {
+  BookOpen,
+  Bus,
+  Check,
+  Coffee,
+  Film,
+  Fuel,
+  HeartPulse,
+  Loader2,
+  Pin,
+  Plus,
+  Receipt,
+  RotateCcw,
+  ShoppingBag,
+  Tag,
+  Trash2,
+  Utensils,
+} from "lucide-react";
 import { cn } from "cn";
 import { formatVND } from "@/src/lib/billing-date";
 import { playCoinTing } from "@/src/lib/chibi-sound";
@@ -57,6 +74,56 @@ function formatWalletSuffix(walletName: string | null | undefined): string {
   const trimmed = walletName?.trim();
   if (!trimmed) return "";
   return /^ví\b/i.test(trimmed) ? `(${trimmed})` : `(Ví ${trimmed})`;
+}
+
+function QuickPinIcon({
+  category,
+  title,
+}: {
+  category: string;
+  title: string;
+}) {
+  const normalized = title.toLowerCase();
+  const iconClass = "size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400";
+
+  if (/(cà phê|cafe|coffee|trà sữa|nước|boba|sinh tố|trà)/.test(normalized)) {
+    return <Coffee className={iconClass} strokeWidth={1.9} />;
+  }
+  if (/(xăng|gửi xe|rửa xe)/.test(normalized)) {
+    return <Fuel className={iconClass} strokeWidth={1.9} />;
+  }
+  if (
+    category === "transport" ||
+    /(xe|grab|be|bus|buýt|taxi|di chuyển|đi lại)/.test(normalized)
+  ) {
+    return <Bus className={iconClass} strokeWidth={1.9} />;
+  }
+  if (
+    category === "food" ||
+    category === "snack" ||
+    /(cơm|phở|bún|bánh|ăn|trưa|sáng|tối)/.test(normalized)
+  ) {
+    return <Utensils className={iconClass} strokeWidth={1.9} />;
+  }
+  if (
+    category === "shopping" ||
+    /(siêu thị|mua|chợ|shopping|áo|quần)/.test(normalized)
+  ) {
+    return <ShoppingBag className={iconClass} strokeWidth={1.9} />;
+  }
+  if (category === "entertainment" || /(phim|giải trí|game|nhạc)/.test(normalized)) {
+    return <Film className={iconClass} strokeWidth={1.9} />;
+  }
+  if (category === "health" || /(thuốc|khám|y tế|gym)/.test(normalized)) {
+    return <HeartPulse className={iconClass} strokeWidth={1.9} />;
+  }
+  if (category === "education" || /(học|sách|tài liệu|in ấn)/.test(normalized)) {
+    return <BookOpen className={iconClass} strokeWidth={1.9} />;
+  }
+  if (category === "home" || /(điện|nước|nhà|phòng|hóa đơn|mạng)/.test(normalized)) {
+    return <Receipt className={iconClass} strokeWidth={1.9} />;
+  }
+  return <Tag className={iconClass} strokeWidth={1.9} />;
 }
 
 export function QuickPinsBar() {
@@ -373,11 +440,11 @@ export function QuickPinsBar() {
   return (
     <div data-tour="quick-add" className="space-y-1.5">
       <div className="flex items-center justify-between gap-2 px-0.5">
-        <span className="inline-flex items-center gap-1 text-[11px] font-black uppercase tracking-wider text-muted-foreground">
-          <Pin className="size-3 text-rose-500" />
+        <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+          <Pin className="size-3 text-emerald-600 dark:text-emerald-400" strokeWidth={2} />
           Ghi 1 chạm
         </span>
-        <span className="text-[11px] font-bold text-muted-foreground">
+        <span className="text-[11px] font-medium text-muted-foreground">
           Chạm để ghi ngay
         </span>
       </div>
@@ -392,16 +459,16 @@ export function QuickPinsBar() {
               disabled={Boolean(busyKey)}
               onClick={() => void handleTapPin(pin)}
               className={cn(
-                "inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-2xl border-2 border-[#EAE4DA] border-b-4 border-b-[#DCD3C4] bg-card px-3 py-1.5 text-xs font-extrabold text-foreground whitespace-nowrap transition-all hover:bg-[#FFF8EE] active:border-b-0 active:translate-y-[3px] disabled:opacity-60 cursor-pointer dark:border-[#2C3547] dark:border-b-[#151A24] dark:hover:bg-[#222938]"
+                "inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl border border-border/80 bg-card px-3 py-1.5 text-xs font-bold text-foreground shadow-2xs whitespace-nowrap transition-all hover:border-emerald-300/80 hover:bg-emerald-50/40 active:scale-[0.98] disabled:opacity-60 cursor-pointer dark:hover:border-emerald-800 dark:hover:bg-emerald-950/30"
               )}
             >
               {isBusy ? (
-                <Loader2 className="size-3.5 animate-spin text-emerald-500" />
+                <Loader2 className="size-3.5 animate-spin text-emerald-600 dark:text-emerald-400" />
               ) : (
-                <span className="text-sm leading-none">{pin.emoji}</span>
+                <QuickPinIcon category={pin.category} title={pin.title} />
               )}
               <span>{pin.title}</span>
-              <span className="rounded-full bg-[#FFE4EC] px-1.5 py-0.5 text-[10px] font-black text-rose-700 tabular-nums dark:bg-rose-950/70 dark:text-rose-200">
+              <span className="rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 tabular-nums dark:bg-emerald-400/15 dark:text-emerald-300">
                 {formatShortCompactVnd(pin.amount)}
               </span>
             </button>
@@ -411,7 +478,7 @@ export function QuickPinsBar() {
         <button
           type="button"
           onClick={() => setManageOpen(true)}
-          className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-2xl border-2 border-dashed border-emerald-300 bg-[#E8FBF3]/60 px-3 py-1.5 text-xs font-black text-emerald-700 whitespace-nowrap transition-all hover:bg-[#E8FBF3] active:scale-95 cursor-pointer dark:border-emerald-800 dark:bg-emerald-950/35 dark:text-emerald-300"
+          className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-xl border border-dashed border-emerald-400/70 bg-emerald-50/50 px-3 py-1.5 text-xs font-bold text-emerald-700 whitespace-nowrap transition-all hover:bg-emerald-50 active:scale-95 cursor-pointer dark:border-emerald-700/70 dark:bg-emerald-950/30 dark:text-emerald-300"
         >
           <Plus className="size-3.5" />
           <span>Ghim</span>
@@ -480,7 +547,7 @@ export function QuickPinsBar() {
           <div className="shrink-0 px-4 pt-2 pb-2 pr-12 md:px-5 md:pt-5">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-base font-black">
-                <Pin className="size-4.5 text-rose-500" />
+                <Pin className="size-4.5 text-emerald-600 dark:text-emerald-400" />
                 <span>Tùy chỉnh nút Ghi 1 chạm</span>
               </DialogTitle>
             </DialogHeader>

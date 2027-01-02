@@ -24,6 +24,7 @@ import { formatShortCompactVnd } from "@/src/lib/piggy";
 import {
   calculateDailyAllowance,
   getTxCategoryMeta,
+  getVnDateKey,
   isBalanceAdjustmentCategory,
   type TransactionDTO,
 } from "@/src/lib/wallets";
@@ -155,6 +156,34 @@ export function HomeHeroCard({
     [todayKey]
   );
 
+  const todayExpense = React.useMemo(() => {
+    let sum = 0;
+    for (const tx of transactions) {
+      if (
+        tx.type === "expense" &&
+        !isBalanceAdjustmentCategory(tx.category) &&
+        getVnDateKey(tx.occurred_at) === todayKey
+      ) {
+        sum += tx.amount;
+      }
+    }
+    return sum;
+  }, [transactions, todayKey]);
+
+  const isDynamic = budgetMode === "wallet_dynamic";
+  const dailyValue = isDynamic
+    ? dynamicAllowance.dailyAmount
+    : fixedAllowance.dailyAmount;
+  const remainingLabel = isDynamic
+    ? formatCycleRemainingLabel({
+        remainingDays: dynamicAllowance.remainingDays,
+        cycleEndISO: dynamicAllowance.cycleEndISO,
+      })
+    : formatCycleRemainingLabel({
+        remainingDays: fixedAllowance.daysRemaining,
+        cycleEndISO: fixedMonthWindow.cycleEndISO,
+      });
+
   const cardTone =
     heroMood === "alarm" && financialGoal === "control_spending"
       ? "border-rose-200 bg-gradient-to-br from-[#FFE4EC]/85 via-card to-[#FEF3C7]/35 dark:border-rose-900/70 dark:from-rose-950/35 dark:via-card dark:to-card"
@@ -175,7 +204,7 @@ export function HomeHeroCard({
         </button>
       ) : (
         <span className="truncate text-[11px] font-bold text-muted-foreground tabular-nums">
-          Tổng số dư: {hideAmounts ? "••••••" : formatShortCompactVnd(totalWalletBalance)}
+          Đã chi hôm nay: {hideAmounts ? "••••••" : formatVND(todayExpense)}
         </span>
       )}
       <button
@@ -193,10 +222,6 @@ export function HomeHeroCard({
   // CHẾ ĐỘ 1: CONTROL_SPENDING (Mặc định) — Hôm nay được tiêu
   // =========================================================================
   if (financialGoal === "control_spending") {
-    const isDynamic = budgetMode === "wallet_dynamic";
-    const dailyValue = isDynamic
-      ? dynamicAllowance.dailyAmount
-      : fixedAllowance.dailyAmount;
     const progressPct = isDynamic
       ? totalWalletBalance > 0
         ? Math.min(
@@ -220,15 +245,7 @@ export function HomeHeroCard({
           ? "bg-amber-400"
           : "bg-emerald-500";
 
-    const remainingLabel = isDynamic
-      ? formatCycleRemainingLabel({
-          remainingDays: dynamicAllowance.remainingDays,
-          cycleEndISO: dynamicAllowance.cycleEndISO,
-        })
-      : formatCycleRemainingLabel({
-          remainingDays: fixedAllowance.daysRemaining,
-          cycleEndISO: fixedMonthWindow.cycleEndISO,
-        });
+    const needsBudgetSetup = dailyValue <= 0 && totalWalletBalance <= 0;
 
     return (
       <section
@@ -258,7 +275,11 @@ export function HomeHeroCard({
                     : "text-emerald-600 dark:text-emerald-400"
               )}
             >
-              {hideAmounts ? "••••••" : <AnimatedNumber value={dailyValue} />}
+              {hideAmounts ? (
+                "••••••"
+              ) : (
+                <AnimatedNumber value={dailyValue} formatter={formatVND} />
+              )}
             </p>
           </div>
         </div>
@@ -271,37 +292,51 @@ export function HomeHeroCard({
           />
         </div>
 
-        {/* Đúng 2 số phụ: Đã chi · Hóa đơn và trả góp sắp tới */}
-        <div className="mt-3 flex items-center justify-between gap-3 text-xs">
-          <div>
-            <span className="font-bold text-muted-foreground">Đã chi: </span>
-            <strong className="font-black text-foreground tabular-nums">
-              {hideAmounts ? "••••" : formatShortCompactVnd(monthlyExpense)}
-            </strong>
-          </div>
-          <div>
-            <span className="font-bold text-muted-foreground">
-              Sắp đến hạn:{" "}
+        {needsBudgetSetup ? (
+          <div className="mt-3 flex items-center justify-between gap-2 text-xs">
+            <span className="truncate font-semibold text-muted-foreground">
+              Chưa có hạn mức chi tháng
             </span>
-            <strong className="font-black text-foreground tabular-nums">
-              {hideAmounts
-                ? "••••"
-                : `${hasVariableUpcoming ? "~" : ""}${formatShortCompactVnd(upcomingCycleBills)}`}
-            </strong>
+            <Link
+              href="/settings"
+              className="inline-flex shrink-0 items-center gap-1 font-bold text-emerald-700 hover:underline whitespace-nowrap dark:text-emerald-400"
+            >
+              <span>Đặt ngân sách tháng</span>
+              <ArrowRight className="size-3.5" />
+            </Link>
           </div>
-        </div>
+        ) : (
+          <div className="mt-3 flex items-center justify-between gap-3 text-xs">
+            <div>
+              <span className="font-bold text-muted-foreground">Đã chi: </span>
+              <strong className="font-black text-foreground tabular-nums">
+                {hideAmounts ? "••••" : formatShortCompactVnd(monthlyExpense)}
+              </strong>
+            </div>
+            <div>
+              <span className="font-bold text-muted-foreground">
+                Sắp đến hạn:{" "}
+              </span>
+              <strong className="font-black text-foreground tabular-nums">
+                {hideAmounts
+                  ? "••••"
+                  : `${hasVariableUpcoming ? "~" : ""}${formatShortCompactVnd(upcomingCycleBills)}`}
+              </strong>
+            </div>
+          </div>
+        )}
         {reconcileFooter}
       </section>
     );
   }
 
   // =========================================================================
-  // CHẾ ĐỘ 2: SAVE_GOAL — Số dư Ví và nghĩa vụ trả góp
+  // CHẾ ĐỘ 2: SAVE_GOAL — Số dư Ví & Hôm nay được tiêu (hoặc trả góp đến hạn)
   // =========================================================================
   if (financialGoal === "save_goal") {
     const monthlyInstallments = sumInstallmentsDueInMonth(
       installments,
-      getTodayInHoChiMinh().slice(0, 7)
+      todayKey.slice(0, 7)
     );
 
     return (
@@ -321,20 +356,49 @@ export function HomeHeroCard({
               {hideAmounts ? (
                 "••••••"
               ) : (
-                <AnimatedNumber value={totalWalletBalance} />
+                <AnimatedNumber value={totalWalletBalance} formatter={formatVND} />
               )}
             </p>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card/80 p-3">
-          <p className="text-xs font-semibold text-muted-foreground">
-            Khoản trả góp đến hạn tháng này
-          </p>
-          <p className="mt-1 text-base font-black tabular-nums">
-            {hideAmounts ? "••••••" : formatVND(monthlyInstallments)}
-          </p>
-        </div>
+        {monthlyInstallments > 0 ? (
+          <div className="rounded-2xl border border-border bg-card/85 px-3 py-2.5">
+            <p className="text-xs font-semibold text-muted-foreground">
+              Khoản trả góp đến hạn tháng này
+            </p>
+            <p className="mt-0.5 text-base font-black tabular-nums">
+              {hideAmounts ? "••••••" : formatVND(monthlyInstallments)}
+            </p>
+          </div>
+        ) : dailyValue > 0 ? (
+          <div className="rounded-2xl border border-border/80 bg-card/85 px-3 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+              <span className="text-xs font-bold text-muted-foreground">
+                Hôm nay được tiêu
+              </span>
+              <span className="inline-flex items-center rounded-full border border-border/60 bg-background/85 px-2 py-0.5 text-[10px] font-bold text-foreground/80 whitespace-nowrap">
+                {remainingLabel}
+              </span>
+            </div>
+            <p className="mt-0.5 text-lg font-black tracking-tight text-emerald-600 tabular-nums dark:text-emerald-400">
+              {hideAmounts ? "••••••" : formatVND(dailyValue)}
+            </p>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-2 rounded-2xl border border-border/80 bg-card/85 px-3 py-2.5">
+            <span className="min-w-0 truncate text-xs font-semibold text-muted-foreground">
+              Hôm nay được tiêu
+            </span>
+            <Link
+              href="/settings"
+              className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-emerald-700 hover:underline whitespace-nowrap dark:text-emerald-400"
+            >
+              <span>Đặt ngân sách tháng</span>
+              <ArrowRight className="size-3.5" />
+            </Link>
+          </div>
+        )}
         {reconcileFooter}
       </section>
     );
@@ -443,7 +507,7 @@ export function HomeHeroCard({
             {hideAmounts ? (
               "••••••"
             ) : (
-              <AnimatedNumber value={monthlyExpense} />
+              <AnimatedNumber value={monthlyExpense} formatter={formatVND} />
             )}
           </p>
         </div>

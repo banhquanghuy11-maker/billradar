@@ -8,6 +8,7 @@ import {
   Copy,
   Loader2,
   Mic,
+  SlidersHorizontal,
   Sparkles,
   Square,
   Trash2,
@@ -24,7 +25,6 @@ import { getPersonaConfig } from "@/src/lib/persona-config";
 import { parseQuickTransaction } from "@/src/lib/tx-quick-parse";
 import {
   EXPENSE_CATEGORIES,
-  getWalletVisual,
   INCOME_CATEGORIES,
   type TransactionDTO,
   type WalletDTO,
@@ -43,7 +43,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { MoneyInput } from "@/components/ui/money-input";
-import { SmartInputPanel } from "./smart-input-panel";
+import { SmartInputPanel, WalletSourceIcon } from "./smart-input-panel";
 
 const QUICK_AMOUNT_PICKS = [
   { value: 20_000, label: "20k" },
@@ -513,66 +513,68 @@ export function QuickAddSheet({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="p-0 pb-0 md:p-0 md:max-w-md overflow-hidden">
-        {/* Đầu Bottom Sheet + 2 tab chuyển nhanh (ẩn tab 2 khi đang sửa giao dịch) */}
-        <div className="shrink-0 space-y-2.5 px-4 pt-2 pb-2 pr-12 md:px-5 md:pt-5">
-          <DialogHeader>
+        {/* Đầu Bottom Sheet + thanh chọn chế độ 3 ô đều nhau */}
+        <div className="shrink-0 space-y-2.5 px-4 pt-2 pb-2 md:px-5 md:pt-5">
+          <DialogHeader className="pr-10">
             <DialogTitle className="flex items-center gap-2 text-base font-black">
-              <span className="flex size-8 items-center justify-center rounded-2xl bg-[#E8FBF3] text-emerald-600 dark:bg-emerald-950/70 dark:text-emerald-300">
-                <Zap className="size-4.5" />
+              <span className="flex size-8 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:bg-emerald-400/15 dark:text-emerald-300">
+                <Zap className="size-4" />
               </span>
               <span>{editingTx ? "Sửa giao dịch" : "Ghi nhanh 3 giây"}</span>
             </DialogTitle>
           </DialogHeader>
 
           {!editingTx && (
-            <div className="flex items-center justify-between gap-2">
-              <div
-                role="tablist"
-                aria-label="Chế độ nhập nhanh"
-                className="grid flex-1 grid-cols-2 gap-1 rounded-2xl border-2 border-border bg-muted/50 p-1"
+            <div
+              role="tablist"
+              aria-label="Chế độ ghi giao dịch"
+              className={cn(
+                "grid gap-1 rounded-xl border border-border/80 bg-muted/60 p-1",
+                onSwitchToRecurring ? "grid-cols-3" : "grid-cols-2"
+              )}
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={inputMode === "smart"}
+                onClick={() => setInputMode("smart")}
+                className={cn(
+                  "inline-flex min-h-9 items-center justify-center gap-1 rounded-lg px-1.5 text-xs font-bold whitespace-nowrap transition-all cursor-pointer",
+                  inputMode === "smart"
+                    ? "bg-emerald-600 text-white shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
               >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={inputMode === "smart"}
-                  onClick={() => setInputMode("smart")}
-                  className={cn(
-                    "inline-flex min-h-8 items-center justify-center gap-1 rounded-xl px-2 text-xs font-black transition-all cursor-pointer",
-                    inputMode === "smart"
-                      ? "bg-emerald-500 text-white shadow-xs"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  <Sparkles className="size-3.5" />
-                  <span>Ghi 1 dòng</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={inputMode === "manual"}
-                  onClick={() => setInputMode("manual")}
-                  className={cn(
-                    "inline-flex min-h-8 items-center justify-center gap-1 rounded-xl px-2 text-xs font-black transition-all cursor-pointer",
-                    inputMode === "manual"
-                      ? "bg-card text-foreground shadow-xs"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  <Zap className="size-3.5" />
-                  <span>Thủ công</span>
-                </button>
-              </div>
-
+                <Sparkles className="size-3.5 shrink-0" />
+                <span>Ghi nhanh</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={inputMode === "manual"}
+                onClick={() => setInputMode("manual")}
+                className={cn(
+                  "inline-flex min-h-9 items-center justify-center gap-1 rounded-lg px-1.5 text-xs font-bold whitespace-nowrap transition-all cursor-pointer",
+                  inputMode === "manual"
+                    ? "bg-card text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <SlidersHorizontal className="size-3.5 shrink-0" />
+                <span>Thủ công</span>
+              </button>
               {onSwitchToRecurring && (
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={false}
                   onClick={() => {
                     onOpenChange(false);
                     onSwitchToRecurring();
                   }}
-                  className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-2xl border-2 border-border bg-card px-2.5 text-[11px] font-black text-muted-foreground hover:text-foreground cursor-pointer"
+                  className="inline-flex min-h-9 items-center justify-center gap-1 rounded-lg px-1.5 text-xs font-bold text-muted-foreground whitespace-nowrap transition-all hover:bg-card/60 hover:text-foreground cursor-pointer"
                 >
-                  <CalendarClock className="size-3.5 text-emerald-600" />
+                  <CalendarClock className="size-3.5 shrink-0" />
                   <span>Định kỳ</span>
                 </button>
               )}
@@ -608,18 +610,18 @@ export function QuickAddSheet({
             {/* Ô nhập nhanh 1 dòng thông minh + Nút Micro giọng nói 1 chạm */}
             {!editingTx && (
               <div className="space-y-1.5">
-                <div className="relative flex items-center gap-1.5">
+                <div className="relative flex items-center gap-2">
                   <div className="relative flex-1 min-w-0">
-                    <Sparkles className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-amber-500" />
+                    <Sparkles className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-emerald-600 dark:text-emerald-400" />
                     <Input
                       value={quickInput}
                       onChange={(e) => handleQuickInputChange(e.target.value)}
-                      placeholder='Gõ hoặc nói: "trà sữa 35 nghìn"'
+                      placeholder="VD: cơm 35k, cà phê 25k, lương 5tr"
                       className={cn(
-                        "h-11 rounded-2xl border-2 bg-[#FFFDF7] pl-9 text-base font-bold placeholder:font-semibold dark:bg-[#171C2A]",
+                        "h-11 rounded-xl border bg-card pl-9 text-sm font-semibold placeholder:font-normal focus-visible:border-emerald-500",
                         voice.listening
-                          ? "border-rose-400 ring-2 ring-rose-300/40 dark:border-rose-500"
-                          : "border-amber-200 dark:border-amber-900/70"
+                          ? "border-rose-400 ring-2 ring-rose-400/25"
+                          : "border-border/90"
                       )}
                     />
                   </div>
@@ -641,16 +643,16 @@ export function QuickAddSheet({
                     }
                     title="Nói là ghi"
                     className={cn(
-                      "relative inline-flex size-11 shrink-0 items-center justify-center rounded-2xl border-2 border-b-4 transition-all active:border-b-0 active:translate-y-[3px] cursor-pointer",
+                      "relative inline-flex size-11 shrink-0 items-center justify-center rounded-xl border transition-all active:scale-95 cursor-pointer",
                       voice.listening
-                        ? "border-rose-600 border-b-rose-700 bg-rose-500 text-white animate-pulse ring-4 ring-rose-300/50"
-                        : "border-rose-200 border-b-rose-300 bg-[#FFE4EC] text-rose-600 hover:bg-[#FFD6E3] dark:border-rose-800 dark:border-b-rose-950 dark:bg-rose-950/60 dark:text-rose-300"
+                        ? "border-rose-600 bg-rose-500 text-white animate-pulse ring-4 ring-rose-500/25"
+                        : "border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200/80 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700/80"
                     )}
                   >
                     {voice.listening ? (
                       <Square className="size-4 fill-current" />
                     ) : (
-                      <Mic className="size-5" />
+                      <Mic className="size-5" strokeWidth={1.9} />
                     )}
                   </button>
                 </div>
@@ -858,28 +860,37 @@ export function QuickAddSheet({
             {/* Dải chọn Ví 1 chạm */}
             {wallets.length > 0 && (
               <div className="space-y-1.5">
-                <p className="text-[11px] font-black uppercase tracking-wider text-muted-foreground">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                   Chọn ví
                 </p>
                 <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                   {wallets.map((w) => {
                     const active = walletId === w.id;
-                    const vis = getWalletVisual(w.color, w.type);
                     return (
                       <button
                         key={w.id}
                         type="button"
                         onClick={() => setWalletId(w.id)}
                         className={cn(
-                          "inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-extrabold whitespace-nowrap transition-all active:scale-95 cursor-pointer",
+                          "inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold whitespace-nowrap transition-colors active:scale-95 cursor-pointer",
                           active
-                            ? "border-emerald-500 bg-[#E8FBF3] text-emerald-800 dark:border-emerald-500 dark:bg-emerald-950/70 dark:text-emerald-200"
-                            : "border-border bg-card text-foreground hover:bg-muted/50"
+                            ? "border-emerald-500 bg-emerald-500/10 text-emerald-800 dark:border-emerald-500/80 dark:bg-emerald-500/15 dark:text-emerald-200"
+                            : "border-border/80 bg-card text-foreground hover:bg-muted/50"
                         )}
                       >
-                        <span>{vis.emoji}</span>
+                        <WalletSourceIcon
+                          type={w.type}
+                          className={cn(
+                            "size-3.5 shrink-0",
+                            active
+                              ? "text-emerald-600 dark:text-emerald-400"
+                              : "text-muted-foreground"
+                          )}
+                        />
                         <span>{w.name}</span>
-                        {active && <Check className="size-3.5 text-emerald-600" />}
+                        {active && (
+                          <Check className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                        )}
                       </button>
                     );
                   })}
@@ -907,7 +918,7 @@ export function QuickAddSheet({
           </div>
 
           {/* Nút Lưu ngay (kèm Nhân bản & Xóa khi đang sửa) cố định dưới đáy */}
-          <div className="sticky bottom-0 z-10 space-y-2 border-t-2 border-border bg-popover/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-sm md:px-5">
+          <div className="sticky bottom-0 z-10 space-y-2 border-t border-border/80 bg-popover/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-sm md:px-5">
             {editingTx && (
               <div className="grid grid-cols-2 gap-2">
                 <Button
@@ -932,22 +943,25 @@ export function QuickAddSheet({
                 </Button>
               </div>
             )}
-            <Button
+            <button
               type="submit"
-              size="lg"
-              variant={txType === "income" ? "default" : "accent"}
               disabled={saving || !hasValidAmount}
-              className="w-full"
+              className={cn(
+                "inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition-all tabular-nums",
+                hasValidAmount
+                  ? "bg-emerald-600 text-white shadow-xs hover:bg-emerald-700 active:scale-[0.99] cursor-pointer disabled:opacity-70 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+                  : "border border-slate-200/80 bg-slate-100 text-slate-400 cursor-not-allowed dark:border-slate-700/80 dark:bg-slate-800 dark:text-slate-500"
+              )}
             >
               {saving && <Loader2 className="size-4 animate-spin" />}
               <span>
                 {editingTx
                   ? "Lưu thay đổi"
                   : hasValidAmount
-                    ? `Lưu ngay · ${txType === "income" ? "+" : "-"}${formatVND(numericAmount)}`
-                    : "Lưu ngay"}
+                    ? `Lưu khoản · ${txType === "income" ? "+" : "-"}${formatVND(numericAmount)}`
+                    : "Nhập số tiền để lưu"}
               </span>
-            </Button>
+            </button>
           </div>
         </form>
         )}
