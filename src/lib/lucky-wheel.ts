@@ -7,7 +7,7 @@ export const WHEEL_REAL_PRIZE_MIN_ACTIVE_DAYS_30D = 7;
 export const WHEEL_REAL_PRIZE_MAX_PER_MONTH = 1;
 export const WHEEL_SLICE_COUNT = 8;
 export const WHEEL_PAYOUT_SCHEDULE_TEXT =
-  "Quà tiền mặt & thẻ cào được đối chiếu và trao định kỳ lúc 20h Chủ Nhật hằng tuần";
+  "Lì xì tiền mặt được đối chiếu và chuyển khoản định kỳ lúc 20h Chủ Nhật hằng tuần";
 
 export const TELCO_OPTIONS = [
   "Viettel",
@@ -37,13 +37,27 @@ export interface WheelPrizeDTO {
   is_active: boolean;
 }
 
+export const CANONICAL_WHEEL_PRIZE_CODES = [
+  "miss_1",
+  "points_15",
+  "shield_1x",
+  "pro_7d",
+  "miss_2",
+  "points_30",
+  "pro_30d",
+  "cash_20k",
+] as const;
+
+export type CanonicalWheelPrizeCode =
+  (typeof CANONICAL_WHEEL_PRIZE_CODES)[number];
+
 export const DEFAULT_MISS_WHEEL_PRIZES: [WheelPrizeDTO, WheelPrizeDTO] = [
   {
     id: "builtin-miss-1",
     code: "miss_1",
-    name: "Chúc may mắn lần sau",
-    short_label: "May mắn sau",
-    emoji: "😅",
+    name: "Chúc may mắn",
+    short_label: "May mắn",
+    emoji: "🍀",
     color: "#E2E8F0",
     reward_type: "miss",
     prize_type: "miss",
@@ -53,61 +67,48 @@ export const DEFAULT_MISS_WHEEL_PRIZES: [WheelPrizeDTO, WheelPrizeDTO] = [
     remaining_stock: null,
     stock_month: null,
     min_active_days: 0,
-    sort_order: 3,
+    sort_order: 1,
     is_active: true,
   },
   {
     id: "builtin-miss-2",
     code: "miss_2",
-    name: "Chúc may mắn lần sau",
-    short_label: "Hụt mất rồi",
-    emoji: "🍀",
-    color: "#E5E7EB",
+    name: "Lần sau nhé",
+    short_label: "Lần sau",
+    emoji: "✨",
+    color: "#CBD5E1",
     reward_type: "miss",
     prize_type: "miss",
     reward_value: 0,
-    weight: 24,
+    weight: 20,
     monthly_limit: null,
     remaining_stock: null,
     stock_month: null,
     min_active_days: 0,
-    sort_order: 7,
+    sort_order: 5,
     is_active: true,
   },
 ];
 
 /**
- * Danh sách mặc định 8 ô cân đối (2 quà thật viền vàng đối xứng, 2 ô trượt xám dịu đối xứng, 4 quà 0đ tươi sáng).
+ * Danh sách mặc định 8 ô vòng quay fintech tối giản:
+ * - 2 ô trượt xám dịu đối xứng (miss_1, miss_2)
+ * - 3 ô điểm & khiên xanh ngọc / xanh dương (points_15, shield_1x, points_30)
+ * - 2 ô TingVí Pro tím đậm (pro_7d, pro_30d)
+ * - 1 ô Lì xì 20.000đ vàng ánh kim (cash_20k)
  */
 export const FALLBACK_WHEEL_PRIZES: WheelPrizeDTO[] = [
+  DEFAULT_MISS_WHEEL_PRIZES[0],
   {
-    id: "fallback-coffee-20k",
-    code: "coffee_20k",
-    name: "Mời Cà phê 20k",
-    short_label: "Cà phê 20k",
-    emoji: "☕",
-    color: "#FBBF24",
-    reward_type: "cash_bank",
-    prize_type: "cash_bank",
-    reward_value: 20_000,
-    weight: 4,
-    monthly_limit: 5,
-    remaining_stock: 5,
-    stock_month: null,
-    min_active_days: 7,
-    sort_order: 1,
-    is_active: true,
-  },
-  {
-    id: "fallback-points-20",
-    code: "points_20",
-    name: "+20 Điểm Ting",
-    short_label: "+20 Điểm",
+    id: "fallback-points-15",
+    code: "points_15",
+    name: "+15 Điểm Ting",
+    short_label: "+15 điểm",
     emoji: "🪙",
-    color: "#2DD4BF",
+    color: "#10B981",
     reward_type: "points",
     prize_type: "points",
-    reward_value: 20,
+    reward_value: 15,
     weight: 22,
     monthly_limit: null,
     remaining_stock: null,
@@ -116,50 +117,13 @@ export const FALLBACK_WHEEL_PRIZES: WheelPrizeDTO[] = [
     sort_order: 2,
     is_active: true,
   },
-  DEFAULT_MISS_WHEEL_PRIZES[0],
   {
-    id: "fallback-pro-1d",
-    code: "pro_1d",
-    name: "TingVí Pro 1 ngày",
-    short_label: "Pro 1 ngày",
-    emoji: "👑",
-    color: "#FDBA74",
-    reward_type: "pro_days",
-    prize_type: "pro_days",
-    reward_value: 1,
-    weight: 16,
-    monthly_limit: null,
-    remaining_stock: null,
-    stock_month: null,
-    min_active_days: 0,
-    sort_order: 4,
-    is_active: true,
-  },
-  {
-    id: "fallback-card-10k",
-    code: "card_10k",
-    name: "Thẻ cào / Data 10k",
-    short_label: "Card 10k",
-    emoji: "📱",
-    color: "#FB7185",
-    reward_type: "phone_card",
-    prize_type: "phone_card",
-    reward_value: 10_000,
-    weight: 8,
-    monthly_limit: 10,
-    remaining_stock: 10,
-    stock_month: null,
-    min_active_days: 7,
-    sort_order: 5,
-    is_active: true,
-  },
-  {
-    id: "fallback-shield-1",
+    id: "fallback-shield-1x",
     code: "shield_1x",
     name: "Khiên giữ chuỗi",
-    short_label: "+1 Khiên",
+    short_label: "Khiên x1",
     emoji: "🛡️",
-    color: "#7DD3FC",
+    color: "#0284C7",
     reward_type: "shield",
     prize_type: "shield",
     reward_value: 1,
@@ -168,34 +132,89 @@ export const FALLBACK_WHEEL_PRIZES: WheelPrizeDTO[] = [
     remaining_stock: null,
     stock_month: null,
     min_active_days: 0,
-    sort_order: 6,
+    sort_order: 3,
     is_active: true,
   },
-  DEFAULT_MISS_WHEEL_PRIZES[1],
   {
-    id: "fallback-pro-3d",
-    code: "pro_3d",
-    name: "TingVí Pro 3 ngày",
-    short_label: "Pro 3 ngày",
-    emoji: "✨",
-    color: "#C4B5FD",
+    id: "fallback-pro-7d",
+    code: "pro_7d",
+    name: "TingVí Pro 7 ngày",
+    short_label: "Pro 7 ngày",
+    emoji: "👑",
+    color: "#6D28D9",
     reward_type: "pro_days",
     prize_type: "pro_days",
-    reward_value: 3,
+    reward_value: 7,
     weight: 10,
     monthly_limit: null,
     remaining_stock: null,
     stock_month: null,
     min_active_days: 0,
+    sort_order: 4,
+    is_active: true,
+  },
+  DEFAULT_MISS_WHEEL_PRIZES[1],
+  {
+    id: "fallback-points-30",
+    code: "points_30",
+    name: "+30 Điểm Ting",
+    short_label: "+30 điểm",
+    emoji: "💎",
+    color: "#0D9488",
+    reward_type: "points",
+    prize_type: "points",
+    reward_value: 30,
+    weight: 12,
+    monthly_limit: null,
+    remaining_stock: null,
+    stock_month: null,
+    min_active_days: 0,
+    sort_order: 6,
+    is_active: true,
+  },
+  {
+    id: "fallback-pro-30d",
+    code: "pro_30d",
+    name: "TingVí Pro 1 tháng",
+    short_label: "Pro 1 tháng",
+    emoji: "🌟",
+    color: "#4C1D95",
+    reward_type: "pro_days",
+    prize_type: "pro_days",
+    reward_value: 30,
+    weight: 4,
+    monthly_limit: null,
+    remaining_stock: null,
+    stock_month: null,
+    min_active_days: 0,
+    sort_order: 7,
+    is_active: true,
+  },
+  {
+    id: "fallback-cash-20k",
+    code: "cash_20k",
+    name: "Lì xì 20.000đ",
+    short_label: "Lì xì 20K",
+    emoji: "🧧",
+    color: "#D97706",
+    reward_type: "cash_bank",
+    prize_type: "cash_bank",
+    reward_value: 20_000,
+    weight: 2,
+    monthly_limit: 2,
+    remaining_stock: 2,
+    stock_month: null,
+    min_active_days: WHEEL_REAL_PRIZE_MIN_ACTIVE_DAYS_30D,
     sort_order: 8,
     is_active: true,
   },
 ];
 
 /**
- * Chuẩn hóa danh sách đĩa quay luôn đủ 8 ô cân đối có 2 ô trượt (`miss_1` / `miss_2`).
- * - Dùng chung ở cả `GET /api/rewards/wheel` và `POST /api/rewards/wheel/spin`
- *   nên `prizeIndex` luôn khớp tuyệt đối 1-1 giữa server và đĩa SVG.
+ * Chuẩn hóa danh sách đĩa quay luôn khớp đúng 8 mã mới cân đối:
+ * `miss_1`, `points_15`, `shield_1x`, `pro_7d`, `miss_2`, `points_30`, `pro_30d`, `cash_20k`.
+ * - Ưu tiên giữ nguyên UUID, trọng số, tồn kho tháng & trạng thái `is_active` từ DB nếu mã đã có trong `wheel_prizes`.
+ * - Tự loại bỏ các mã thưởng cũ khỏi đĩa quay để giao diện và `prizeIndex` luôn khớp tuyệt đối 1-1 giữa server và client.
  */
 export function buildEightSliceWheelPrizes(
   prizes: WheelPrizeDTO[]
@@ -204,80 +223,52 @@ export function buildEightSliceWheelPrizes(
     return FALLBACK_WHEEL_PRIZES;
   }
 
-  const normalized: WheelPrizeDTO[] = prizes.map((prize) => {
-    const rewardType = normalizeWheelRewardType(
-      prize.prize_type ?? prize.reward_type
-    );
+  const byCode = new Map<string, WheelPrizeDTO>();
+  for (const prize of prizes) {
+    if (!prize?.code) continue;
+    byCode.set(prize.code, prize);
+  }
+
+  return FALLBACK_WHEEL_PRIZES.map((canonical) => {
+    const dbRow = byCode.get(canonical.code);
+    if (!dbRow) {
+      return canonical;
+    }
+
+    const dbValue = Math.max(0, Math.trunc(Number(dbRow.reward_value ?? 0)));
+    const resolvedValue =
+      canonical.reward_type === "miss"
+        ? 0
+        : dbValue > 0
+          ? dbValue
+          : canonical.reward_value;
+
     return {
-      ...prize,
-      reward_type: rewardType,
-      prize_type: rewardType,
+      ...canonical,
+      id: dbRow.id || canonical.id,
+      reward_type: canonical.reward_type,
+      prize_type: canonical.reward_type,
+      reward_value: resolvedValue,
+      weight:
+        Number.isFinite(dbRow.weight) && dbRow.weight >= 0
+          ? dbRow.weight
+          : canonical.weight,
+      monthly_limit:
+        dbRow.monthly_limit !== undefined
+          ? dbRow.monthly_limit
+          : canonical.monthly_limit,
+      remaining_stock:
+        dbRow.remaining_stock !== undefined
+          ? dbRow.remaining_stock
+          : canonical.remaining_stock,
+      stock_month: dbRow.stock_month ?? canonical.stock_month,
+      min_active_days:
+        Number.isFinite(dbRow.min_active_days) && dbRow.min_active_days >= 0
+          ? dbRow.min_active_days
+          : canonical.min_active_days,
+      is_active: Boolean(dbRow.is_active),
     };
   });
-
-  const existingMissCount = normalized.filter((p) =>
-    isMissPrizeType(p.reward_type)
-  ).length;
-
-  // Nếu DB đã cấu hình đủ 8 ô và có sẵn ô trượt -> giữ nguyên thứ tự DB
-  if (normalized.length >= WHEEL_SLICE_COUNT && existingMissCount >= 2) {
-    return normalized.slice(0, WHEEL_SLICE_COUNT);
-  }
-
-  // Nếu DB đang có 6 ô truyền thống (2 quà thật + 4 quà ảo, chưa có miss) -> xếp đối xứng 8 ô đẹp mắt
-  const realPrizes = normalized.filter((p) => isRealPrizeType(p.reward_type));
-  const missPrizes = normalized.filter((p) => isMissPrizeType(p.reward_type));
-  const virtualPrizes = normalized.filter(
-    (p) => !isRealPrizeType(p.reward_type) && !isMissPrizeType(p.reward_type)
-  );
-
-  const usedCodes = new Set(normalized.map((p) => p.code));
-  for (const miss of DEFAULT_MISS_WHEEL_PRIZES) {
-    if (missPrizes.length >= 2) break;
-    if (!usedCodes.has(miss.code)) {
-      missPrizes.push(miss);
-      usedCodes.add(miss.code);
-    }
-  }
-
-  if (realPrizes.length === 2 && virtualPrizes.length === 4 && missPrizes.length >= 2) {
-    return [
-      realPrizes[0],
-      virtualPrizes[0],
-      missPrizes[0],
-      virtualPrizes[1],
-      realPrizes[1],
-      virtualPrizes[2],
-      missPrizes[1],
-      virtualPrizes[3],
-    ];
-  }
-
-  // Tổng quát cho mọi số lượng ô: xen kẽ ô trượt vào vị trí 2 và 6, bù từ fallback nếu thiếu 8 ô
-  const nonMiss = [...normalized.filter((p) => !isMissPrizeType(p.reward_type))];
-  for (const fb of FALLBACK_WHEEL_PRIZES) {
-    if (nonMiss.length >= WHEEL_SLICE_COUNT - 2) break;
-    if (!isMissPrizeType(fb.reward_type) && !usedCodes.has(fb.code)) {
-      nonMiss.push(fb);
-      usedCodes.add(fb.code);
-    }
-  }
-
-  const slots = nonMiss.slice(0, WHEEL_SLICE_COUNT - 2);
-  const result: WheelPrizeDTO[] = [];
-  let nonMissIdx = 0;
-  for (let i = 0; i < WHEEL_SLICE_COUNT; i += 1) {
-    if (i === 2 && missPrizes[0]) {
-      result.push(missPrizes[0]);
-    } else if (i === 6 && missPrizes[1]) {
-      result.push(missPrizes[1]);
-    } else if (nonMissIdx < slots.length) {
-      result.push(slots[nonMissIdx]);
-      nonMissIdx += 1;
-    }
-  }
-
-  return result.length === WHEEL_SLICE_COUNT ? result : FALLBACK_WHEEL_PRIZES;
 }
 
 export function getWheelDisplayPrizes(prizes: WheelPrizeDTO[]): WheelPrizeDTO[] {
@@ -381,10 +372,10 @@ export function shouldResetPrizeMonthStock(
 }
 
 /**
- * Bộ lọc chống thợ săn quà cho các ô quà tiền thật (`cash_bank` / `phone_card`):
+ * Bộ lọc chống thợ săn quà cho ô quà tiền mặt (`cash_bank` / `phone_card`):
  * - Yêu cầu tối thiểu 7 ngày có giao dịch thật (không tính `balance_adjustment`) trong 30 ngày gần nhất.
- * - Giới hạn tối đa 1 suất quà tiền mặt/thẻ cào mỗi tháng cho mỗi người dùng.
- * Khi chưa đạt -> chuyển 100% xác suất sang các ô còn lại (Pro / Khiên / Điểm / Chúc may mắn lần sau).
+ * - Giới hạn tối đa 1 suất quà tiền mặt mỗi tháng cho mỗi người dùng.
+ * Khi chưa đạt -> chuyển 100% xác suất sang các ô còn lại (Pro / Khiên / Điểm / Chúc may mắn).
  */
 export function filterRealPrizesForUserEligibility<
   T extends Pick<WheelPrizeDTO, "reward_type">,
@@ -487,12 +478,9 @@ export function formatRealStockSummary(prizes: WheelPrizeDTO[]): string {
     (p) => p.is_active && isRealPrizeType(p.reward_type)
   );
   if (realPrizes.length === 0) return "";
-  const parts = realPrizes.map((p) => {
-    const left = Math.max(0, Number(p.remaining_stock ?? 0));
-    if (p.reward_type === "cash_bank") {
-      return `${left} ly Cà phê`;
-    }
-    return `${left} thẻ 10k`;
-  });
-  return `Còn ${parts.join(" · ")} tháng này`;
+  const totalLeft = realPrizes.reduce(
+    (sum, p) => sum + Math.max(0, Number(p.remaining_stock ?? 0)),
+    0
+  );
+  return `Còn ${totalLeft} suất Lì xì 20K tháng này`;
 }

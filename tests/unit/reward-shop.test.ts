@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  computePro3dProgress,
+  computeProRewardProgress,
+  evaluateCashRewardAvailability,
   evaluateRewardRedemption,
   isLifetimeProProfile,
   REWARD_SHOP_ITEMS,
@@ -9,33 +10,33 @@ import {
 const NOW = new Date("2027-01-10T00:00:00.000Z");
 
 describe("reward-shop", () => {
-  it("định nghĩa đúng 4 phần thưởng giá trị thực tế và mốc điểm chính xác", () => {
-    expect(REWARD_SHOP_ITEMS.map((i) => [i.code, i.points])).toEqual([
-      ["pro_3d", 150],
-      ["pro_7d", 300],
-      ["excel_export_1x", 100],
-      ["streak_freeze_1x", 80],
+  it("chỉ giữ đúng 4 món đổi quà gọn, lịch sự với mốc điểm chính xác", () => {
+    expect(REWARD_SHOP_ITEMS.map((i) => [i.code, i.title, i.points])).toEqual([
+      ["streak_freeze_1x", "Khiên giữ chuỗi", 80],
+      ["pro_7d", "TingVí Pro 7 ngày", 300],
+      ["pro_30d", "TingVí Pro 1 tháng", 900],
+      ["cash_20k", "Lì xì 20.000đ", 1000],
     ]);
   });
 
-  it("tính đúng tiến độ tới mốc Thẻ Pro 3 ngày (150 điểm)", () => {
-    expect(computePro3dProgress(0)).toEqual({
+  it("tính đúng tiến độ tới mốc TingVí Pro 7 ngày (300 điểm)", () => {
+    expect(computeProRewardProgress(0)).toEqual({
       current: 0,
-      target: 150,
-      remaining: 150,
+      target: 300,
+      remaining: 300,
       percent: 0,
       canRedeem: false,
     });
-    expect(computePro3dProgress(90)).toEqual({
-      current: 90,
-      target: 150,
-      remaining: 60,
+    expect(computeProRewardProgress(180)).toEqual({
+      current: 180,
+      target: 300,
+      remaining: 120,
       percent: 60,
       canRedeem: false,
     });
-    expect(computePro3dProgress(210)).toEqual({
-      current: 210,
-      target: 150,
+    expect(computeProRewardProgress(420)).toEqual({
+      current: 420,
+      target: 300,
       remaining: 0,
       percent: 100,
       canRedeem: true,
@@ -44,8 +45,8 @@ describe("reward-shop", () => {
 
   it("từ chối đổi quà khi thiếu Điểm Ting và báo rõ số điểm còn thiếu", () => {
     const res = evaluateRewardRedemption({
-      rewardCode: "pro_3d",
-      currentPoints: 110,
+      rewardCode: "pro_7d",
+      currentPoints: 260,
       plan: "free",
       proExpiresAt: null,
       now: NOW,
@@ -59,10 +60,10 @@ describe("reward-shop", () => {
     }
   });
 
-  it("đổi Thẻ Pro 3 ngày cho tài khoản Free hoặc đã hết hạn Pro → cộng từ now()", () => {
+  it("đổi TingVí Pro 7 ngày và Pro 1 tháng cho tài khoản Free hoặc đã hết hạn Pro → cộng từ now()", () => {
     const freeRes = evaluateRewardRedemption({
-      rewardCode: "pro_3d",
-      currentPoints: 200,
+      rewardCode: "pro_7d",
+      currentPoints: 350,
       plan: "free",
       proExpiresAt: null,
       now: NOW,
@@ -71,12 +72,12 @@ describe("reward-shop", () => {
     if (freeRes.ok) {
       expect(freeRes.nextPoints).toBe(50);
       expect(freeRes.nextPlan).toBe("pro");
-      expect(freeRes.nextProExpiresAt).toBe("2027-01-13T00:00:00.000Z");
+      expect(freeRes.nextProExpiresAt).toBe("2027-01-17T00:00:00.000Z");
     }
 
     const expiredRes = evaluateRewardRedemption({
-      rewardCode: "pro_7d",
-      currentPoints: 350,
+      rewardCode: "pro_30d",
+      currentPoints: 950,
       plan: "pro",
       proExpiresAt: "2026-12-01T00:00:00.000Z", // đã hết hạn
       now: NOW,
@@ -85,7 +86,7 @@ describe("reward-shop", () => {
     if (expiredRes.ok) {
       expect(expiredRes.nextPoints).toBe(50);
       expect(expiredRes.nextPlan).toBe("pro");
-      expect(expiredRes.nextProExpiresAt).toBe("2027-01-17T00:00:00.000Z");
+      expect(expiredRes.nextProExpiresAt).toBe("2027-02-09T00:00:00.000Z");
     }
   });
 
@@ -107,8 +108,7 @@ describe("reward-shop", () => {
     }
   });
 
-  it("chặn đổi Thẻ Pro 3 ngày / 7 ngày với tài khoản Pro Trọn đời và không trừ điểm", () => {
-    // Dạng 1: pro_expires_at > 20 năm (36500 ngày)
+  it("chặn đổi TingVí Pro 7 ngày / 1 tháng với tài khoản Pro Trọn đời và không trừ điểm", () => {
     const lifetimeDate = "2126-01-10T00:00:00.000Z";
     expect(
       isLifetimeProProfile({
@@ -118,33 +118,32 @@ describe("reward-shop", () => {
       })
     ).toBe(true);
 
-    const res3d = evaluateRewardRedemption({
-      rewardCode: "pro_3d",
-      currentPoints: 500,
-      plan: "pro",
-      proExpiresAt: lifetimeDate,
-      now: NOW,
-    });
-    expect(res3d.ok).toBe(false);
-    if (!res3d.ok) {
-      expect(res3d.reason).toBe("ALREADY_LIFETIME");
-      expect(res3d.error).toBe("Bạn đang sở hữu TingVí Pro Trọn đời rồi");
-    }
-
-    // Dạng 2: plan = 'pro' và pro_expires_at = null (không thời hạn)
     const res7d = evaluateRewardRedemption({
       rewardCode: "pro_7d",
-      currentPoints: 500,
+      currentPoints: 1000,
       plan: "pro",
-      proExpiresAt: null,
+      proExpiresAt: lifetimeDate,
       now: NOW,
     });
     expect(res7d.ok).toBe(false);
     if (!res7d.ok) {
       expect(res7d.reason).toBe("ALREADY_LIFETIME");
+      expect(res7d.error).toBe("Bạn đang sở hữu TingVí Pro Trọn đời rồi");
     }
 
-    // Tài khoản Trọn đời vẫn đổi được Khiên bảo vệ chuỗi bình thường
+    const res30d = evaluateRewardRedemption({
+      rewardCode: "pro_30d",
+      currentPoints: 1000,
+      plan: "pro",
+      proExpiresAt: null,
+      now: NOW,
+    });
+    expect(res30d.ok).toBe(false);
+    if (!res30d.ok) {
+      expect(res30d.reason).toBe("ALREADY_LIFETIME");
+    }
+
+    // Tài khoản Trọn đời vẫn đổi được Khiên giữ chuỗi bình thường
     const shieldRes = evaluateRewardRedemption({
       rewardCode: "streak_freeze_1x",
       currentPoints: 500,
@@ -160,34 +159,58 @@ describe("reward-shop", () => {
     }
   });
 
-  it("đổi +1 lượt Xuất Excel và +1 Khiên bảo vệ chuỗi cộng đúng số lượt", () => {
-    const excelRes = evaluateRewardRedemption({
-      rewardCode: "excel_export_1x",
-      currentPoints: 120,
+  it("đổi Lì xì 20.000đ chỉ mở khi quỹ thưởng tháng/tuần & điều kiện hoạt động đủ", () => {
+    const lockedBudget = evaluateCashRewardAvailability({
+      effectiveMonthlyBudgetVnd: 10_000,
+      spentVnd: 0,
+      pendingVnd: 0,
+      weeklyCapVnd: 20_000,
+      weeklySpentVnd: 0,
+      weeklyPendingVnd: 0,
+      emergencyPauseCashPrizes: false,
+      activeDays30d: 10,
+      realWinsThisMonth: 0,
+    });
+    expect(lockedBudget.available).toBe(false);
+    expect(lockedBudget.lockedByBudget).toBe(true);
+
+    const lockedRedeem = evaluateRewardRedemption({
+      rewardCode: "cash_20k",
+      currentPoints: 1500,
       plan: "free",
-      currentExcelCredits: 1,
-      currentStreakFreezes: 1,
+      cashRewardAvailable: lockedBudget.available,
+      cashUnavailableReason: lockedBudget.reason,
       now: NOW,
     });
-    expect(excelRes.ok).toBe(true);
-    if (excelRes.ok) {
-      expect(excelRes.nextPoints).toBe(20);
-      expect(excelRes.nextExcelCredits).toBe(2);
-      expect(excelRes.nextPlan).toBe("free");
+    expect(lockedRedeem.ok).toBe(false);
+    if (!lockedRedeem.ok) {
+      expect(lockedRedeem.reason).toBe("CASH_BUDGET_LOCKED");
     }
 
-    const freezeRes = evaluateRewardRedemption({
-      rewardCode: "streak_freeze_1x",
-      currentPoints: 80,
+    const unlocked = evaluateCashRewardAvailability({
+      effectiveMonthlyBudgetVnd: 40_000,
+      spentVnd: 0,
+      pendingVnd: 0,
+      weeklyCapVnd: 20_000,
+      weeklySpentVnd: 0,
+      weeklyPendingVnd: 0,
+      emergencyPauseCashPrizes: false,
+      activeDays30d: 7,
+      realWinsThisMonth: 0,
+    });
+    expect(unlocked.available).toBe(true);
+
+    const okRedeem = evaluateRewardRedemption({
+      rewardCode: "cash_20k",
+      currentPoints: 1200,
       plan: "free",
-      currentExcelCredits: 0,
-      currentStreakFreezes: 2,
+      cashRewardAvailable: unlocked.available,
       now: NOW,
     });
-    expect(freezeRes.ok).toBe(true);
-    if (freezeRes.ok) {
-      expect(freezeRes.nextPoints).toBe(0);
-      expect(freezeRes.nextStreakFreezes).toBe(3);
+    expect(okRedeem.ok).toBe(true);
+    if (okRedeem.ok) {
+      expect(okRedeem.nextPoints).toBe(200);
+      expect(okRedeem.requiresPayout).toBe(true);
     }
   });
 });

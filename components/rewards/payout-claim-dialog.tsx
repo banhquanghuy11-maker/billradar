@@ -257,7 +257,7 @@ export function PayoutClaimDialog({
 
                 <div className="space-y-1">
                   <Label htmlFor="payout-phone" className="text-xs font-extrabold">
-                    Số điện thoại nhận thẻ / nạp trực tiếp
+                    Số điện thoại nhận thưởng
                   </Label>
                   <Input
                     id="payout-phone"

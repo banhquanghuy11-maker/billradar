@@ -226,7 +226,7 @@ export function PayoutsPanel({
                 : "Chưa có yêu cầu trả thưởng nào."}
             </p>
             <p className="text-xs font-semibold text-muted-foreground">
-              Khi người dùng quay trúng Cà phê 20k hoặc Thẻ cào 10k và gửi thông tin sẽ hiện ngay tại đây.
+              Khi người dùng trúng hoặc đổi Lì xì 20.000đ và gửi thông tin chuyển khoản sẽ hiện ngay tại đây.
             </p>
           </CardContent>
         </Card>
@@ -244,7 +244,7 @@ export function PayoutsPanel({
                     bankAccountNo: req.bank_account_no,
                     bankAccountName: req.bank_account_name || "",
                     amount: req.amount,
-                    note: "TingVi moi ca phe",
+                    note: "TingVi li xi 20K",
                   })
                 : null;
 
@@ -358,7 +358,7 @@ export function PayoutsPanel({
                           {req.bank_account_name}
                         </p>
                         <p className="text-[11px] font-semibold text-muted-foreground">
-                          Nội dung gợi ý: <strong>TingVi moi ca phe</strong>
+                          Nội dung gợi ý: <strong>TingVi li xi 20K</strong>
                         </p>
                       </div>
                     </div>
@@ -406,7 +406,7 @@ export function PayoutsPanel({
                             [req.id]: e.target.value,
                           }))
                         }
-                        placeholder="Ghi chú / Mã thẻ cào gửi khách (tùy chọn)..."
+                        placeholder="Ghi chú / Mã giao dịch chuyển khoản gửi khách (tùy chọn)..."
                         className="h-10 text-xs font-bold"
                       />
 

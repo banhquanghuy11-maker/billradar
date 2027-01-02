@@ -103,7 +103,7 @@ export function ProCelebrationOverlay({
         </p>
 
         <p className="mt-1.5 text-xs font-bold text-muted-foreground">
-          Tủ đồ Chibi VIP và các tính năng Pro đã được mở khóa.
+          Toàn bộ tính năng TingVí Pro đã được mở khóa.
         </p>
 
         {onStartTour ? (

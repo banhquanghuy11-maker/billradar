@@ -5,7 +5,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { loadAndSyncWheelPrizes } from "@/lib/mascot/xp-server";
 import { createInAppNotification } from "@/lib/notifications/in-app";
 import { computeGamification } from "@/src/lib/gamification";
-import { WHEEL_SPIN_COST } from "@/src/lib/lucky-wheel";
+import {
+  CANONICAL_WHEEL_PRIZE_CODES,
+  WHEEL_SPIN_COST,
+} from "@/src/lib/lucky-wheel";
 import { uuidSchema } from "@/src/lib/validators";
 import type { Database } from "@/types/database";
 
@@ -183,10 +186,15 @@ export async function GET() {
       (p) => p.status === "pending"
     ).length;
 
+    const canonicalSet = new Set<string>(CANONICAL_WHEEL_PRIZE_CODES);
+    const activeOrCanonicalPrizes = prizes.filter(
+      (p) => canonicalSet.has(p.code) || p.is_active
+    );
+
     return NextResponse.json({
       payout_requests: enrichedPayouts,
       pending_count: pendingCount,
-      wheel_prizes: prizes,
+      wheel_prizes: activeOrCanonicalPrizes,
     });
   } catch (err) {
     console.error("[GET /api/admin/payouts] Error:", err);

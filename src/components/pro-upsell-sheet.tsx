@@ -87,7 +87,7 @@ const DEFAULT_UPSELL_COPY = {
 const TOP_PRO_PERKS = [
   "Không giới hạn Ví, khoản Trả góp & Sổ nợ",
   "Đồng bộ Lịch 1 chạm & Xuất Excel chuẩn tiếng Việt",
-  "Nhân đôi Điểm Ting + Tặng 2 Khiên giữ chuỗi/tháng + Tủ đồ VIP",
+  "Nhân đôi Điểm Ting + Tặng 2 Khiên giữ chuỗi mỗi tháng",
 ];
 
 interface ProUpsellSheetProps {

@@ -1,12 +1,22 @@
 import { NextResponse } from "next/server";
+import { countUserActiveTxDays } from "@/lib/mascot/xp-server";
+import {
+  getMonthlyEconomyStats,
+  getRewardEconomySettings,
+} from "@/lib/rewards/economy-server";
+import { checkUserAndIpRateLimit } from "@/lib/security/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { getTodayInHoChiMinh } from "@/src/lib/billing-date";
 import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import {
-  computePro3dProgress,
+  CASH_20K_VALUE_VND,
+  computeProRewardProgress,
+  evaluateCashRewardAvailability,
   evaluateRewardRedemption,
 } from "@/src/lib/reward-shop";
 import { isUserPro } from "@/src/lib/subscription";
+import { getVnMonthKey } from "@/src/lib/wallets";
 import type { Database } from "@/types/database";
 
 export const runtime = "nodejs";
@@ -22,6 +32,20 @@ export async function POST(request: Request) {
 
     if (authError || !user) {
       return NextResponse.json({ error: "Chưa đăng nhập." }, { status: 401 });
+    }
+
+    const rl = checkUserAndIpRateLimit({
+      namespace: "reward-redeem",
+      userId: user.id,
+      request,
+      limit: 6,
+      windowMs: 60 * 1000,
+    });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Bạn thao tác nhanh quá, chờ chút xíu rồi thử lại nhé!" },
+        { status: 429 }
+      );
     }
 
     const body = (await request.json().catch(() => null)) as {
@@ -54,6 +78,44 @@ export async function POST(request: Request) {
       Number(profile.streak_freezes ?? 1)
     );
 
+    let cashRewardAvailable = true;
+    let cashUnavailableReason: string | null = null;
+    let economySettingsCache: Awaited<
+      ReturnType<typeof getRewardEconomySettings>
+    > | null = null;
+
+    if (body?.reward_code === "cash_20k") {
+      const currentMonthStartDate = `${getVnMonthKey()}-01`;
+      const [economySettings, activityStats30d, monthRealWinsRes] =
+        await Promise.all([
+          getRewardEconomySettings(admin),
+          countUserActiveTxDays(admin, user.id, { windowDays: 30 }),
+          admin
+            .from("wheel_spins")
+            .select("id", { count: "exact", head: true })
+            .eq("user_id", user.id)
+            .eq("requires_payout", true)
+            .gte("spin_date", currentMonthStartDate),
+        ]);
+      economySettingsCache = economySettings;
+
+      const monthlyStats = await getMonthlyEconomyStats(admin, economySettings);
+      const cashStatus = evaluateCashRewardAvailability({
+        cashValueVnd: CASH_20K_VALUE_VND,
+        effectiveMonthlyBudgetVnd: monthlyStats.effectiveMonthlyBudgetVnd,
+        spentVnd: monthlyStats.spentVnd,
+        pendingVnd: monthlyStats.pendingVnd,
+        weeklyCapVnd: economySettings.weekly_cap_vnd,
+        weeklySpentVnd: monthlyStats.weeklySpentVnd,
+        weeklyPendingVnd: monthlyStats.weeklyPendingVnd,
+        emergencyPauseCashPrizes: economySettings.emergency_pause_cash_prizes,
+        activeDays30d: activityStats30d.activeDays,
+        realWinsThisMonth: Number(monthRealWinsRes.count ?? 0),
+      });
+      cashRewardAvailable = cashStatus.available;
+      cashUnavailableReason = cashStatus.reason;
+    }
+
     const evaluation = evaluateRewardRedemption({
       rewardCode: body?.reward_code,
       currentPoints,
@@ -61,6 +123,8 @@ export async function POST(request: Request) {
       proExpiresAt: profile.pro_expires_at,
       currentExcelCredits,
       currentStreakFreezes,
+      cashRewardAvailable,
+      cashUnavailableReason,
     });
 
     if (!evaluation.ok) {
@@ -112,6 +176,80 @@ export async function POST(request: Request) {
       );
     }
 
+    let cashSpinId: string | null = null;
+    if (evaluation.requiresPayout) {
+      const cashValue = evaluation.item.cashValueVnd ?? CASH_20K_VALUE_VND;
+      const { data: spinRow, error: spinErr } = await admin
+        .from("wheel_spins")
+        .insert({
+          user_id: user.id,
+          prize_id: null,
+          prize_code: evaluation.item.code,
+          prize_name: evaluation.item.title,
+          reward_type: "cash_bank",
+          reward_value: cashValue,
+          cost_points: evaluation.pointsSpent,
+          spin_date: getTodayInHoChiMinh(),
+          requires_payout: true,
+        })
+        .select("id")
+        .single();
+
+      if (spinErr || !spinRow) {
+        console.error("[POST /api/rewards/redeem] spin insert error:", spinErr);
+        await admin
+          .from("profiles")
+          .update({ ting_coins: currentPoints, updated_at: new Date().toISOString() })
+          .eq("id", user.id);
+        return NextResponse.json(
+          { error: "Chưa khởi tạo được đơn Lì xì, Điểm Ting đã được hoàn nguyên." },
+          { status: 500 }
+        );
+      }
+
+      // Kiểm tra lại trần quỹ sau khi giữ chỗ để chống vượt trần khi nhiều người đổi cùng lúc
+      const verifySettings =
+        economySettingsCache ?? (await getRewardEconomySettings(admin));
+      const postStats = await getMonthlyEconomyStats(admin, verifySettings);
+      const postMonthlyUsed = postStats.spentVnd + postStats.pendingVnd;
+      const postWeeklyUsed =
+        postStats.weeklySpentVnd + postStats.weeklyPendingVnd;
+      const exceededMonthly =
+        postMonthlyUsed > postStats.effectiveMonthlyBudgetVnd;
+      const exceededWeekly =
+        verifySettings.weekly_cap_vnd > 0 &&
+        postWeeklyUsed > verifySettings.weekly_cap_vnd;
+
+      if (
+        verifySettings.emergency_pause_cash_prizes ||
+        exceededMonthly ||
+        exceededWeekly
+      ) {
+        await admin.from("wheel_spins").delete().eq("id", spinRow.id);
+        await admin
+          .from("profiles")
+          .update({ ting_coins: currentPoints, updated_at: new Date().toISOString() })
+          .eq("id", user.id);
+        return NextResponse.json(
+          {
+            error:
+              "Quỹ Lì xì vừa chạm hạn mức giới hạn. Điểm Ting của bạn đã được hoàn nguyên.",
+          },
+          { status: 409 }
+        );
+      }
+
+      cashSpinId = spinRow.id;
+    }
+
+    const redemptionMetadata = cashSpinId
+      ? {
+          cash_value_vnd: evaluation.item.cashValueVnd ?? CASH_20K_VALUE_VND,
+          payout_type: "bank",
+          spin_id: cashSpinId,
+        }
+      : evaluation.metadata;
+
     const { data: redemptionRow } = await admin
       .from("reward_redemptions")
       .insert({
@@ -119,7 +257,7 @@ export async function POST(request: Request) {
         reward_code: evaluation.item.code,
         points_spent: evaluation.pointsSpent,
         reward_label: evaluation.item.title,
-        metadata: evaluation.metadata,
+        metadata: redemptionMetadata,
         created_at: nowIso,
       })
       .select("id, reward_code, points_spent, reward_label, metadata, created_at")
@@ -149,7 +287,17 @@ export async function POST(request: Request) {
         Number(updatedProfile.excel_export_credits ?? 0)
       ),
       streak_freezes: Math.max(0, Number(updatedProfile.streak_freezes ?? 0)),
-      pro3d_progress: computePro3dProgress(finalCoins),
+      pro_progress: computeProRewardProgress(finalCoins),
+      requires_payout: evaluation.requiresPayout,
+      spin_id: cashSpinId,
+      payout_target: cashSpinId
+        ? {
+            spinId: cashSpinId,
+            prizeName: evaluation.item.title,
+            rewardType: "cash_bank",
+            amount: evaluation.item.cashValueVnd ?? CASH_20K_VALUE_VND,
+          }
+        : null,
       redemption: redemptionRow ?? null,
     });
   } catch (err) {

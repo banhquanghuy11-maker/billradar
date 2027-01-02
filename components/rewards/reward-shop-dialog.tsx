@@ -3,26 +3,26 @@
 import * as React from "react";
 import {
   AlertCircle,
-  ArrowRight,
   ChevronDown,
   Crown,
   Gift,
   HelpCircle,
   History,
   Loader2,
+  Lock,
   Sparkles,
 } from "lucide-react";
 import { cn } from "cn";
 import { playPiggyComplete } from "@/src/lib/chibi-sound";
 import {
-  computePro3dProgress,
+  computeProRewardProgress,
   EARN_POINTS_TIPS,
   REWARD_SHOP_ITEMS,
+  type CashRewardAvailabilityStatus,
   type RewardCode,
   type RewardShopItem,
 } from "@/src/lib/reward-shop";
 import { triggerSparkleBurst } from "@/components/brand/sparkle-burst";
-import { MascotEvolutionCard } from "@/components/mascot/mascot-evolution-card";
 import {
   useMascot,
   type RewardShopTabKey,
@@ -38,7 +38,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { LuckyWheel } from "./lucky-wheel";
-import { RewardShopMascotTab } from "./reward-shop-mascot-tab";
+import {
+  PayoutClaimDialog,
+  type PayoutClaimTarget,
+} from "./payout-claim-dialog";
 import { TingCoinIcon, TingPointBadge } from "./ting-coin-badge";
 
 interface RedemptionHistoryRow {
@@ -63,11 +66,18 @@ function formatShortDate(iso: string): string {
   }
 }
 
+const DEFAULT_CASH_STATUS: CashRewardAvailabilityStatus = {
+  available: false,
+  lockedByBudget: true,
+  reason: "Quỹ thưởng tháng này chưa đủ hạn mức để mở Lì xì 20.000đ.",
+  remainingBudgetVnd: 0,
+  remainingWeeklyVnd: 0,
+};
+
 export function RewardShopDialog() {
   const { refreshProStatus, isPro } = usePro();
   const {
     tingCoins,
-    excelExportCredits,
     streakFreezes,
     claimableQuestsCount,
     rewardShopTab,
@@ -80,6 +90,19 @@ export function RewardShopDialog() {
 
   const [tab, setTab] = React.useState<RewardShopTabKey>(rewardShopTab);
   const [isLifetime, setIsLifetime] = React.useState(false);
+  const [cashStatus, setCashStatus] =
+    React.useState<CashRewardAvailabilityStatus>(DEFAULT_CASH_STATUS);
+  const [savedBank, setSavedBank] = React.useState<{
+    bank_bin: string | null;
+    bank_account_no: string | null;
+    bank_account_name: string | null;
+  }>({
+    bank_bin: null,
+    bank_account_no: null,
+    bank_account_name: null,
+  });
+  const [claimTarget, setClaimTarget] =
+    React.useState<PayoutClaimTarget | null>(null);
   const [history, setHistory] = React.useState<RedemptionHistoryRow[]>([]);
   const [redeemingCode, setRedeemingCode] = React.useState<RewardCode | null>(
     null
@@ -103,6 +126,12 @@ export function RewardShopDialog() {
         streakFreezes: Number(json.streak_freezes ?? streakFreezes),
       });
       setIsLifetime(Boolean(json.is_lifetime));
+      if (json.cash_reward_status) {
+        setCashStatus(json.cash_reward_status as CashRewardAvailabilityStatus);
+      }
+      if (json.saved_bank) {
+        setSavedBank(json.saved_bank);
+      }
       setHistory((json.history ?? []) as RedemptionHistoryRow[]);
     } catch {
       // Giữ trạng thái hiện tại
@@ -160,8 +189,12 @@ export function RewardShopDialog() {
         text: json.message || `Đã đổi thành công ${item.title}!`,
       });
 
-      if (item.code === "pro_3d" || item.code === "pro_7d") {
+      if (item.code === "pro_7d" || item.code === "pro_30d") {
         await refreshProStatus();
+      }
+      if (json.requires_payout && json.payout_target) {
+        setClaimTarget(json.payout_target as PayoutClaimTarget);
+        void loadShop();
       }
       window.dispatchEvent(new CustomEvent("tingvi:data-updated"));
     } catch {
@@ -171,7 +204,7 @@ export function RewardShopDialog() {
     }
   }
 
-  const pro3d = computePro3dProgress(tingCoins);
+  const proProgress = computeProRewardProgress(tingCoins);
 
   return (
     <Dialog
@@ -190,8 +223,8 @@ export function RewardShopDialog() {
                 <span className="truncate">Cửa hàng Điểm Ting</span>
               </DialogTitle>
               <DialogDescription className="pl-10 text-[11px] font-semibold leading-snug">
-                Ghi chi tiêu nhận Điểm Ting → Quay quà thật hoặc Đổi quà Pro
-                &amp; Excel
+                Ghi chi tiêu nhận Điểm Ting → Quay thưởng hoặc Đổi quà Pro
+                &amp; Lì xì
               </DialogDescription>
             </DialogHeader>
           </div>
@@ -249,7 +282,7 @@ export function RewardShopDialog() {
             <button
               type="button"
               role="tab"
-              aria-selected={tab === "pro" || tab === "mascot"}
+              aria-selected={tab === "pro"}
               onClick={() => {
                 setTab("pro");
                 setRewardShopTab("pro");
@@ -257,7 +290,7 @@ export function RewardShopDialog() {
               }}
               className={cn(
                 "min-h-9 rounded-xl text-xs font-black transition-all cursor-pointer",
-                tab === "pro" || tab === "mascot"
+                tab === "pro"
                   ? "bg-card text-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
               )}
@@ -297,31 +330,8 @@ export function RewardShopDialog() {
                 setRewardShopTab("pro");
               }}
             />
-          ) : tab === "mascot" ? (
-            <div className="space-y-3">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  setTab("pro");
-                  setRewardShopTab("pro");
-                }}
-              >
-                <ArrowRight className="size-3.5 rotate-180" />
-                Quay lại Đổi quà
-              </Button>
-              <RewardShopMascotTab
-                onCloseShop={() => setRewardShopOpen(false)}
-                onFeedback={setFeedback}
-              />
-            </div>
           ) : (
             <>
-              <MascotEvolutionCard
-                compact
-                onOpenWheel={() => setTab("wheel")}
-              />
               {/* Lối tắt nhận điểm nhiệm vụ nếu đang có quà chờ */}
               {claimableQuestsCount > 0 && (
                 <button
@@ -344,90 +354,101 @@ export function RewardShopDialog() {
                 </button>
               )}
 
-              {/* Thanh tiến độ tới mốc Pro 3 ngày */}
+              {/* Thanh tiến độ tới mốc TingVí Pro 7 ngày */}
               <div className="rounded-2xl border-2 border-amber-200 bg-gradient-to-r from-[#FEF3C7]/75 via-card to-[#E8FBF3]/60 p-3 space-y-2 dark:border-amber-900/60 dark:from-amber-950/35">
                 <div className="flex items-center justify-between gap-2 text-xs font-black">
                   <span className="text-foreground">
-                    {pro3d.canRedeem
-                      ? "🎉 Đã đủ xu đổi Thẻ Pro 3 ngày!"
+                    {proProgress.canRedeem
+                      ? "🎉 Đã đủ điểm đổi TingVí Pro 7 ngày!"
                       : (
                         <>
                           Còn thiếu{" "}
-                          <TingPointBadge points={pro3d.remaining} size="sm" />{" "}
-                          để đổi Pro 3 ngày
+                          <TingPointBadge points={proProgress.remaining} size="sm" />{" "}
+                          để đổi Pro 7 ngày
                         </>
                       )}
                   </span>
                   <span className="inline-flex items-center gap-1">
-                    <TingPointBadge points={pro3d.current} size="sm" />
+                    <TingPointBadge points={proProgress.current} size="sm" />
                     <span className="text-muted-foreground">/</span>
-                    <TingPointBadge points={pro3d.target} size="sm" />
+                    <TingPointBadge points={proProgress.target} size="sm" />
                   </span>
                 </div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-black/8 dark:bg-white/10">
                   <div
                     className="h-full rounded-full bg-gradient-to-r from-amber-400 to-emerald-500 transition-all duration-500"
-                    style={{ width: `${pro3d.percent}%` }}
+                    style={{ width: `${proProgress.percent}%` }}
                   />
                 </div>
                 <div className="flex items-center justify-between text-[11px] font-bold text-muted-foreground">
-                  <span>📊 Lượt Excel: {excelExportCredits}</span>
                   <span>🛡️ Khiên giữ chuỗi: {streakFreezes}</span>
+                  <span>
+                    🧧 Lì xì 20K:{" "}
+                    <strong
+                      className={cn(
+                        cashStatus.available
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : "text-muted-foreground"
+                      )}
+                    >
+                      {cashStatus.available ? "Đang mở" : "Tạm khóa"}
+                    </strong>
+                  </span>
                 </div>
               </div>
 
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setTab("mascot");
-                  setRewardShopTab("mascot");
-                }}
-                className="w-full rounded-2xl font-black"
-              >
-                🎀 Mở Tủ đồ
-              </Button>
-
-              {/* 4 Thẻ quyền lợi thực tế */}
+              {/* 4 Món Đổi quà gọn, lịch sự */}
               <div className="space-y-2">
                 {REWARD_SHOP_ITEMS.map((item) => {
                   const isProDay =
-                    item.code === "pro_3d" || item.code === "pro_7d";
+                    item.code === "pro_7d" || item.code === "pro_30d";
+                  const isCash = item.code === "cash_20k";
                   const blockedLifetime = isProDay && isLifetime;
+                  const blockedCash = isCash && !cashStatus.available;
                   const enough = tingCoins >= item.points;
                   const busy = redeemingCode === item.code;
 
                   return (
                     <div
                       key={item.code}
-                      className="flex flex-col gap-2 rounded-2xl border-2 border-border bg-card p-3"
+                      className={cn(
+                        "flex flex-col gap-2 rounded-2xl border-2 bg-card p-3",
+                        blockedCash
+                          ? "border-border/80 bg-muted/20"
+                          : "border-border"
+                      )}
                     >
                       <div className="flex items-start justify-between gap-2.5">
                         <div className="flex min-w-0 items-start gap-2.5">
                           <span
                             className={cn(
                               "flex size-10 shrink-0 items-center justify-center rounded-2xl text-xl",
-                              item.code === "excel_export_1x"
-                                ? "bg-emerald-100 dark:bg-emerald-950/70"
-                                : item.code === "streak_freeze_1x"
-                                  ? "bg-sky-100 dark:bg-sky-950/70"
-                                  : item.code === "pro_3d" || item.code === "pro_7d"
-                                    ? "bg-amber-100 dark:bg-amber-950/70"
-                                    : "bg-violet-100 dark:bg-violet-950/70"
+                              item.code === "streak_freeze_1x"
+                                ? "bg-sky-100 dark:bg-sky-950/70"
+                                : item.code === "pro_7d" || item.code === "pro_30d"
+                                  ? "bg-violet-100 dark:bg-violet-950/70"
+                                  : "bg-amber-100 dark:bg-amber-950/70"
                             )}
                           >
                             {item.emoji}
                           </span>
                           <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
                               <p className="truncate text-sm font-black text-foreground">
                                 {item.title}
                               </p>
-                              {item.badge && (
+                              {blockedCash ? (
+                                <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-slate-200/90 px-1.5 py-0.5 text-[9px] font-black text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                  <Lock className="size-2.5" />
+                                  {cashStatus.lockedByBudget
+                                    ? "Quỹ đang khóa"
+                                    : "Chưa mở khóa"}
+                                </span>
+                              ) : item.badge ? (
                                 <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-black text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
                                   {item.badge}
                                 </span>
-                              )}
+                              ) : null}
                             </div>
                             <p className="mt-0.5 line-clamp-2 text-[11px] font-semibold leading-snug text-muted-foreground">
                               {item.description}
@@ -437,19 +458,26 @@ export function RewardShopDialog() {
                         <Button
                           type="button"
                           size="xs"
-                          variant={enough && !blockedLifetime ? "default" : "outline"}
+                          variant={
+                            enough && !blockedLifetime && !blockedCash
+                              ? "default"
+                              : "outline"
+                          }
                           disabled={
                             Boolean(redeemingCode) ||
                             blockedLifetime ||
+                            blockedCash ||
                             !enough
                           }
                           onClick={() => void handleRedeem(item)}
                           aria-label={
                             blockedLifetime
                               ? `${item.title}: Trọn đời`
-                              : enough
-                                ? `Đổi ${item.title} bằng ${item.points} Điểm Ting`
-                                : `Thiếu ${item.points - tingCoins} Điểm Ting để đổi ${item.title}`
+                              : blockedCash
+                                ? `${item.title}: Tạm khóa`
+                                : enough
+                                  ? `Đổi ${item.title} bằng ${item.points} Điểm Ting`
+                                  : `Thiếu ${item.points - tingCoins} Điểm Ting để đổi ${item.title}`
                           }
                           className="shrink-0 gap-1.5 rounded-full px-2.5 tabular-nums"
                         >
@@ -457,6 +485,11 @@ export function RewardShopDialog() {
                             <Loader2 className="size-3.5 animate-spin" />
                           ) : blockedLifetime ? (
                             "Trọn đời"
+                          ) : blockedCash ? (
+                            <>
+                              <Lock className="size-3" />
+                              <span>Đang khóa</span>
+                            </>
                           ) : enough ? (
                             <>
                               <span>Đổi</span>
@@ -472,7 +505,12 @@ export function RewardShopDialog() {
                           )}
                         </Button>
                       </div>
-                      {!enough && !blockedLifetime && (
+                      {blockedCash && cashStatus.reason && (
+                        <p className="rounded-xl bg-muted/60 px-2.5 py-1.5 text-[10px] font-bold text-muted-foreground">
+                          🔒 {cashStatus.reason}
+                        </p>
+                      )}
+                      {!enough && !blockedLifetime && !blockedCash && (
                         <div className="space-y-1">
                           <div className="flex items-center justify-between text-[10px] font-bold text-muted-foreground">
                             <span className="inline-flex items-center gap-1">
@@ -633,10 +671,10 @@ export function RewardShopDialog() {
                 Ghi chi tiêu mỗi ngày để nhận Điểm Ting.
               </li>
               <li className="rounded-2xl bg-muted/50 p-3">
-                Dùng điểm quay quà thật hoặc đổi Pro và lượt Xuất Excel.
+                Dùng điểm quay thưởng hoặc đổi TingVí Pro, Khiên giữ chuỗi và Lì xì 20.000đ.
               </li>
               <li className="rounded-2xl bg-muted/50 p-3">
-                Yêu cầu nhận quà sẽ hiện trạng thái ngay trong ứng dụng.
+                Yêu cầu nhận Lì xì chuyển khoản sẽ hiện trạng thái ngay trong ứng dụng.
               </li>
             </ul>
             <Button
@@ -648,6 +686,20 @@ export function RewardShopDialog() {
             </Button>
           </DialogContent>
         </Dialog>
+
+        <PayoutClaimDialog
+          open={Boolean(claimTarget)}
+          onOpenChange={(open) => {
+            if (!open) setClaimTarget(null);
+          }}
+          target={claimTarget}
+          savedBank={savedBank}
+          onSubmitted={(_created, msg) => {
+            setFeedback({ type: "success", text: msg });
+            void loadShop();
+            window.dispatchEvent(new CustomEvent("tingvi:data-updated"));
+          }}
+        />
       </DialogContent>
     </Dialog>
   );

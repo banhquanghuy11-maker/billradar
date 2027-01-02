@@ -1,14 +1,22 @@
 import { NextResponse } from "next/server";
+import { countUserActiveTxDays } from "@/lib/mascot/xp-server";
+import {
+  getMonthlyEconomyStats,
+  getRewardEconomySettings,
+} from "@/lib/rewards/economy-server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 import {
-  computePro3dProgress,
+  CASH_20K_VALUE_VND,
+  computeProRewardProgress,
   EARN_POINTS_TIPS,
+  evaluateCashRewardAvailability,
   isLifetimeProProfile,
   REWARD_SHOP_ITEMS,
 } from "@/src/lib/reward-shop";
 import { isUserPro } from "@/src/lib/subscription";
-import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
+import { getVnMonthKey } from "@/src/lib/wallets";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,11 +34,19 @@ export async function GET() {
     }
 
     const admin = createAdminClient();
-    const [profileRes, historyRes] = await Promise.all([
+    const currentMonthStartDate = `${getVnMonthKey()}-01`;
+
+    const [
+      profileRes,
+      historyRes,
+      economySettings,
+      activityStats30d,
+      monthRealWinsRes,
+    ] = await Promise.all([
       admin
         .from("profiles")
         .select(
-          "ting_coins, plan, pro_expires_at, excel_export_credits, streak_freezes"
+          "ting_coins, plan, pro_expires_at, excel_export_credits, streak_freezes, bank_bin, bank_account_no, bank_account_name"
         )
         .eq("id", user.id)
         .maybeSingle(),
@@ -40,7 +56,29 @@ export async function GET() {
         .eq("user_id", user.id)
         .order("created_at", { ascending: false })
         .limit(20),
+      getRewardEconomySettings(admin),
+      countUserActiveTxDays(admin, user.id, { windowDays: 30 }),
+      admin
+        .from("wheel_spins")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", user.id)
+        .eq("requires_payout", true)
+        .gte("spin_date", currentMonthStartDate),
     ]);
+
+    const monthlyStats = await getMonthlyEconomyStats(admin, economySettings);
+    const cashRewardStatus = evaluateCashRewardAvailability({
+      cashValueVnd: CASH_20K_VALUE_VND,
+      effectiveMonthlyBudgetVnd: monthlyStats.effectiveMonthlyBudgetVnd,
+      spentVnd: monthlyStats.spentVnd,
+      pendingVnd: monthlyStats.pendingVnd,
+      weeklyCapVnd: economySettings.weekly_cap_vnd,
+      weeklySpentVnd: monthlyStats.weeklySpentVnd,
+      weeklyPendingVnd: monthlyStats.weeklyPendingVnd,
+      emergencyPauseCashPrizes: economySettings.emergency_pause_cash_prizes,
+      activeDays30d: activityStats30d.activeDays,
+      realWinsThisMonth: Number(monthRealWinsRes.count ?? 0),
+    });
 
     const p = profileRes.data;
     const tingCoins = Math.max(0, Number(p?.ting_coins ?? 50));
@@ -65,7 +103,13 @@ export async function GET() {
       pro_expires_at: proExpiresAt,
       excel_export_credits: excelExportCredits,
       streak_freezes: streakFreezes,
-      pro3d_progress: computePro3dProgress(tingCoins),
+      pro_progress: computeProRewardProgress(tingCoins),
+      cash_reward_status: cashRewardStatus,
+      saved_bank: {
+        bank_bin: p?.bank_bin ?? null,
+        bank_account_no: p?.bank_account_no ?? null,
+        bank_account_name: p?.bank_account_name ?? null,
+      },
       items: REWARD_SHOP_ITEMS,
       earn_tips: EARN_POINTS_TIPS,
       history: historyRes.data ?? [],

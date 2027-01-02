@@ -31,8 +31,6 @@ import {
   type ProOrderDTO,
 } from "@/src/lib/subscription";
 import type { ProPlanType } from "@/types/database";
-import { ChibiAvatar } from "@/components/avatar/chibi-avatar";
-import { DEFAULT_CHIBI_AVATAR_CONFIG } from "@/src/lib/chibi-avatar-config";
 import { useMascot } from "@/components/mascot/mascot-context";
 import { usePro } from "@/components/pro/pro-context";
 import { useProTour } from "@/components/tour/pro-tour-context";
@@ -84,11 +82,6 @@ const PRO_FEATURES = [
     title: "Không giới hạn Ví",
     description:
       "Bản thường tối đa 3 Ví; quản lý Trả góp và Vay & Nợ cùng chỗ.",
-  },
-  {
-    icon: "👕",
-    title: "Mở sẵn Tủ đồ VIP",
-    description: "Kính râm ngầu, kiểu tóc đặc biệt và màu nền VIP.",
   },
   {
     icon: "✨",
@@ -668,21 +661,12 @@ export function ProPageView({ initialDisplayName }: ProPageViewProps) {
               </span>
             </h1>
             <p className="mt-2 text-[11px] font-semibold leading-relaxed text-muted-foreground sm:text-sm">
-              Xuất Excel · Không giới hạn Ví · Trả góp &amp; Sổ vay nợ · Tủ
-              đồ VIP.
+              Xuất Excel · Không giới hạn Ví · Trả góp &amp; Sổ vay nợ · Đồng bộ
+              Lịch.
             </p>
           </div>
-          <div className="flex size-[4.5rem] shrink-0 items-center justify-center rounded-2xl border border-amber-200 bg-white/80 p-1 dark:border-amber-800 dark:bg-card/70 sm:size-24">
-            <ChibiAvatar
-              config={{
-                ...DEFAULT_CHIBI_AVATAR_CONFIG,
-                hair: "short15",
-                glasses: "variant01",
-                backgroundColor: "fde68a",
-              }}
-              isPro
-              className="size-full"
-            />
+          <div className="flex size-16 shrink-0 items-center justify-center rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-100 to-emerald-100 text-amber-600 shadow-xs dark:border-amber-800 dark:from-amber-950/60 dark:to-emerald-950/50 dark:text-amber-300 sm:size-20">
+            <Crown className="size-8 sm:size-10" />
           </div>
         </div>
       </section>

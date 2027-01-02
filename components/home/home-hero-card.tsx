@@ -20,21 +20,16 @@ import {
   type InstallmentLike,
 } from "@/src/lib/installments";
 import type { GroupDTO } from "@/src/lib/groups";
-import { resolveMascotEmotion } from "@/src/lib/mascot-evolution";
 import { formatShortCompactVnd } from "@/src/lib/piggy";
 import {
   calculateDailyAllowance,
   getTxCategoryMeta,
-  getVnDateKey,
   isBalanceAdjustmentCategory,
   type TransactionDTO,
 } from "@/src/lib/wallets";
-import { ChibiAvatar } from "@/components/avatar/chibi-avatar";
 import type { RecurringItemDTO } from "@/components/items/types";
 import { useUserPrefs } from "@/components/layout/user-prefs-context";
-import { useMascot } from "@/components/mascot/mascot-context";
 import { usePrivacy } from "@/components/privacy/privacy-context";
-import { usePro } from "@/components/pro/pro-context";
 import { AnimatedNumber } from "@/components/shared/animated-number";
 
 interface HomeHeroCardProps {
@@ -56,7 +51,6 @@ export function HomeHeroCard({
   monthlyExpense,
   monthlyRecurringBurn,
   monthlyBudgetLimit,
-  streakCount = 0,
   items,
   transactions,
   installments,
@@ -74,8 +68,6 @@ export function HomeHeroCard({
   const effectiveMonthlyBudgetLimit =
     prefsBudgetLimit > 0 ? prefsBudgetLimit : monthlyBudgetLimit;
   const { hideAmounts } = usePrivacy();
-  const { openWardrobe, avatarConfig, isMascotExcited } = useMascot();
-  const { isPro } = usePro();
 
   const cycleWindow = React.useMemo(
     () => getCycleWindow(cycleType, cycleStartDay),
@@ -162,41 +154,6 @@ export function HomeHeroCard({
     () => getCycleWindow("monthly", 1, todayKey),
     [todayKey]
   );
-  const { todayTxCount, todayExpense } = React.useMemo(() => {
-    let count = 0;
-    let spent = 0;
-    for (const tx of transactions) {
-      if (isBalanceAdjustmentCategory(tx.category)) continue;
-      if (getVnDateKey(tx.occurred_at) === todayKey) {
-        count += 1;
-        if (tx.type === "expense") spent += tx.amount;
-      }
-    }
-    return { todayTxCount: count, todayExpense: spent };
-  }, [transactions, todayKey]);
-
-  const dailyLimitForEmotion =
-    budgetMode === "wallet_dynamic"
-      ? dynamicAllowance.dailyAmount
-      : fixedAllowance.dailyAmount;
-  const dailyBudgetUsedPercent =
-    dailyLimitForEmotion > 0
-      ? Math.round((todayExpense / dailyLimitForEmotion) * 100)
-      : todayExpense > 0
-        ? 100
-        : 0;
-
-  const emotionState = React.useMemo(
-    () =>
-      resolveMascotEmotion({
-        isExcited: isMascotExcited,
-        todayTxCount,
-        dailyBudgetUsedPercent,
-        streakCount,
-        heroMood,
-      }),
-    [isMascotExcited, todayTxCount, dailyBudgetUsedPercent, streakCount, heroMood]
-  );
 
   const cardTone =
     heroMood === "alarm" && financialGoal === "control_spending"
@@ -204,34 +161,6 @@ export function HomeHeroCard({
       : heroMood === "worried" && financialGoal === "control_spending"
         ? "border-amber-200 bg-gradient-to-br from-[#FEF3C7]/85 via-card to-card dark:border-amber-900/70 dark:from-amber-950/30 dark:via-card dark:to-card"
         : "border-emerald-200 bg-gradient-to-br from-[#E8FBF3]/95 via-card to-[#E0F2FE]/40 dark:border-emerald-900/70 dark:from-emerald-950/35 dark:via-card dark:to-card";
-
-  const avatarMood =
-    emotionState.emotion === "sleepy"
-      ? "sleepy"
-      : emotionState.emotion === "sweating"
-        ? "worried"
-        : ["excited", "sparkling", "proud"].includes(emotionState.emotion)
-          ? "radiant"
-          : "happy";
-
-  const miniMascotBadge = (
-    <div className="relative shrink-0">
-      <button
-        type="button"
-        onClick={openWardrobe}
-        aria-label="Mở Tủ đồ"
-        title="Mở Tủ đồ"
-        className="flex size-12 shrink-0 items-center justify-center rounded-2xl border-2 border-white/80 bg-card/90 shadow-xs transition-transform active:scale-90 cursor-pointer dark:border-border"
-      >
-        <ChibiAvatar
-          config={avatarConfig}
-          mood={avatarMood}
-          isPro={isPro}
-          className="size-10"
-        />
-      </button>
-    </div>
-  );
 
   // Nút sửa tiền thật nhỏ gọn & 1 dòng nhắc nhẹ nếu > 48h chưa ghi giao dịch
   const reconcileFooter = onOpenReconcile ? (
@@ -331,7 +260,6 @@ export function HomeHeroCard({
               {hideAmounts ? "••••••" : <AnimatedNumber value={dailyValue} />}
             </p>
           </div>
-          {miniMascotBadge}
         </div>
 
         {/* Thanh tiến độ mảnh */}
@@ -395,7 +323,6 @@ export function HomeHeroCard({
               )}
             </p>
           </div>
-          {miniMascotBadge}
         </div>
 
         <div className="rounded-2xl border border-border bg-card/80 p-3">
@@ -464,7 +391,6 @@ export function HomeHeroCard({
               {hideAmounts ? "••••••" : groupStatusText}
             </p>
           </div>
-          {miniMascotBadge}
         </div>
 
         <Link
@@ -517,7 +443,6 @@ export function HomeHeroCard({
             )}
           </p>
         </div>
-        {miniMascotBadge}
       </div>
 
       {top3Categories.length > 0 ? (

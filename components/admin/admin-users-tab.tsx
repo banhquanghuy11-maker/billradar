@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { cn } from "cn";
 import { formatProExpiryDateVn } from "@/src/lib/subscription";
-import { UserAvatar } from "@/components/profile/user-avatar";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -185,9 +185,8 @@ export function AdminUsersTab({
             >
               <div className="flex min-w-0 flex-1 items-center gap-2.5">
                 <UserAvatar
+                  name={user.full_name || user.email}
                   avatarUrl={user.avatar_url}
-                  displayName={user.full_name || user.email}
-                  seed={user.id}
                   size="md"
                 />
                 <div className="min-w-0 flex-1">
@@ -239,9 +238,8 @@ export function AdminUsersTab({
                 <DialogHeader>
                   <DialogTitle className="flex items-center gap-2.5 text-base font-black">
                     <UserAvatar
+                      name={selectedUser.full_name || selectedUser.email}
                       avatarUrl={selectedUser.avatar_url}
-                      displayName={selectedUser.full_name || selectedUser.email}
-                      seed={selectedUser.id}
                       size="md"
                     />
                     <div className="min-w-0 text-left">

@@ -78,7 +78,7 @@ export interface BudgetCircuitBreakerParams {
 
 /**
  * Cầu dao khóa trần Quỹ thưởng tuyệt đối (chạy 100% server-side trước khi bốc thăm):
- * - Nếu `emergencyPauseCashPrizes === true` -> loại toàn bộ quà tiền mặt / thẻ cào.
+ * - Nếu `emergencyPauseCashPrizes === true` -> loại toàn bộ quà tiền mặt.
  * - Với từng ô quà thật (`cash_bank` / `phone_card`): chỉ giữ ô khi còn đủ quỹ tháng và hạn mức tuần.
  */
 export function applyRewardBudgetCircuitBreaker<

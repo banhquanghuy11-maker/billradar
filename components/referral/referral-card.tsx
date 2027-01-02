@@ -133,7 +133,7 @@ export function ReferralCard() {
       try {
         await navigator.share({
           title: "Dùng TingVí cùng mình nhé!",
-          text: `Mình đang dùng TingVí ghi chi tiêu 3 giây & quay quà cà phê/thẻ cào. Vào link của mình để nhận +${info.referred_welcome_points} Điểm Ting nhé!`,
+          text: `Mình đang dùng TingVí ghi chi tiêu 3 giây & tích Điểm Ting nhận Lì xì 20K. Vào link của mình để nhận +${info.referred_welcome_points} Điểm Ting nhé!`,
           url: info.share_url,
         });
         playCoinTing();

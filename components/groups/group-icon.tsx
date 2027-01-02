@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { cn } from "cn";
 import { getGroupIconOption, type GroupIconKey } from "@/src/lib/groups";
-import { UserAvatar } from "@/components/profile/user-avatar";
+import { UserAvatar } from "@/components/ui/user-avatar";
 
 const ICON_COMPONENTS: Record<
   GroupIconKey,
@@ -77,14 +77,12 @@ export function GroupIconBadge({
  * (hỗ trợ ảnh Supabase Storage, Google OAuth, 6 linh vật TingVí và chữ cái đầu).
  */
 export function GroupMemberAvatar({
-  userId,
   fullName,
   avatarUrl,
   size = "md",
-  streakCount = 0,
   className,
 }: {
-  userId: string;
+  userId?: string;
   fullName: string;
   avatarUrl: string | null;
   size?: "xs" | "sm" | "md";
@@ -93,12 +91,9 @@ export function GroupMemberAvatar({
 }) {
   return (
     <UserAvatar
+      name={fullName}
       avatarUrl={avatarUrl}
-      displayName={fullName}
-      seed={userId}
       size={size}
-      streakCount={streakCount}
-      showStreakBadge={size !== "xs"}
       className={className}
     />
   );

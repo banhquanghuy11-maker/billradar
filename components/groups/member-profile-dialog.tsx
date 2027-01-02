@@ -21,7 +21,7 @@ import type { GamificationBadge } from "@/src/lib/gamification";
 import { getBankShortName } from "@/src/lib/presets";
 import { ProCrownBadge } from "@/components/pro/pro-badge";
 import { TrophyCabinet } from "@/components/profile/trophy-cabinet";
-import { UserAvatar } from "@/components/profile/user-avatar";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -235,11 +235,9 @@ export function MemberProfileDialog({
                 {/* Avatar đè ranh giới bìa */}
                 <div className="flex items-end justify-between gap-2 -mt-11">
                   <UserAvatar
+                    name={profile.displayName}
                     avatarUrl={profile.avatarUrl}
-                    displayName={profile.displayName}
-                    seed={profile.userId}
                     size="xl"
-                    streakCount={profile.streak.current}
                     className="ring-4 ring-popover"
                   />
 

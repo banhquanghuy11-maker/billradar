@@ -213,13 +213,22 @@ export async function POST(request: Request) {
       ? PRO_LIMITS.maxStreakFreezes
       : FREE_LIMITS.maxStreakFreezes;
     const spinUserId = user.id;
+    const rawPrizeByCode = new Map(rawPrizes.map((row) => [row.code, row]));
 
     async function commitChosenPrize(prize: WheelPrizeDTO) {
+      const dbRow = rawPrizeByCode.get(prize.code);
+      const canUseDbRow = Boolean(
+        dbRow &&
+          dbRow.is_active &&
+          UUID_REGEX.test(dbRow.id) &&
+          dbRow.reward_type === prize.reward_type &&
+          dbRow.reward_value === prize.reward_value
+      );
       return admin.rpc("spin_wheel_atomic", {
         p_user_id: spinUserId,
-        p_prize_id: UUID_REGEX.test(prize.id) ? prize.id : null,
+        p_prize_id: canUseDbRow ? dbRow!.id : null,
         p_prize_code: prize.code,
-        p_prize_name: prize.name,
+        p_prize_name: canUseDbRow ? dbRow!.name : prize.name,
         p_reward_type: prize.reward_type,
         p_reward_value: prize.reward_value,
         p_streak_freeze_cap: freezeCap,
@@ -348,7 +357,7 @@ export async function POST(request: Request) {
     const xpResult = await grantMascotXp(admin, user.id, isMiss ? 0 : WHEEL_SPIN_XP);
     const prizeIndex = Math.max(
       0,
-      prizes.findIndex((p) => p.id === chosen!.id)
+      prizes.findIndex((p) => p.code === chosen!.code)
     );
 
     return NextResponse.json({

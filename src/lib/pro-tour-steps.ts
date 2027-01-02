@@ -96,14 +96,14 @@ export const PRO_TOUR_DEFINITIONS: Record<ProTourKey, ProTourDefinition> = {
         route: "/profile",
         rewardShopAction: "close",
         targetTourId: "pro-profile-streak",
-        title: "x2 Điểm Ting, Khiên giữ chuỗi & Tủ đồ VIP",
+        title: "x2 Điểm Ting & Khiên giữ chuỗi mỗi tháng",
         badge: "Đặc quyền VIP",
         stepsAZ: [
           "Thành viên Pro tự động nhận x2 Điểm Ting mỗi ngày và +2 Khiên giữ chuỗi đầu mỗi tháng.",
           "Khiên tự động bật lên bảo vệ Chuỗi ngày nếu bạn lỡ quên ghi chi tiêu 1 ngày.",
-          "Mở Tủ đồ trong Đổi quà để thử Vương miện và trang phục VIP.",
+          "Dùng Điểm Ting để quay thưởng hoặc đổi ngày Pro & lượt Xuất Excel.",
         ],
-        tip: "Thử Tủ đồ VIP và giữ Chuỗi ngày ghi chép đều tay mỗi ngày!",
+        tip: "Giữ Chuỗi ngày ghi chép đều tay mỗi ngày để tích Điểm Ting nhanh gấp đôi!",
       },
     ],
   },
@@ -167,8 +167,8 @@ export const PRO_TOUR_DEFINITIONS: Record<ProTourKey, ProTourDefinition> = {
         badge: "Tiến độ đơn",
         stepsAZ: [
           "Yêu cầu nhận thưởng vừa tạo đã hiển thị ngay tại đây với nhãn “Đang chờ phê duyệt”.",
-          "Admin đã nhận đủ thông tin STK / SĐT và sẽ kiểm tra chuyển khoản hoặc nạp thẻ sớm.",
-          "Khi duyệt xong, xác nhận bank hoặc mã thẻ cào sẽ hiện kèm nút Copy ngay trên thẻ này.",
+          "Admin đã nhận đủ thông tin tài khoản ngân hàng và sẽ đối soát chuyển khoản sớm.",
+          "Khi duyệt xong, xác nhận chuyển khoản sẽ hiện kèm nút Copy ngay trên thẻ này.",
         ],
         tip: "Bạn có thể mở lại Vòng quay để kiểm tra trạng thái đơn bất cứ lúc nào nhé!",
       },
@@ -183,7 +183,7 @@ export const PRO_TOUR_DEFINITIONS: Record<ProTourKey, ProTourDefinition> = {
         stepsAZ: [
           "Chạm biểu tượng Chuông ở đầu trang để xem các thông báo mới nhất từ TingVí.",
           "Ngay khi Admin bấm Hoàn tất trao thưởng, chuông sẽ báo ngay kèm thông báo đẩy.",
-          "Bấm vào thông báo là mở thẳng thẻ nhận mã thẻ cào hoặc xác nhận chuyển khoản.",
+          "Bấm vào thông báo là mở thẳng thẻ xác nhận chuyển khoản Lì xì.",
         ],
         tip: "Bật thông báo trong Cài đặt để tiền vừa ting là biết liền nha!",
       },
@@ -220,8 +220,8 @@ export const PRO_WELCOME_HIGHLIGHTS: Array<{
   },
   {
     emoji: "👑",
-    title: "x2 Điểm Ting, +2 Khiên giữ chuỗi/tháng & Tủ đồ VIP",
-    desc: "Mở sẵn trang phục, mũ và phụ kiện đặc biệt",
+    title: "x2 Điểm Ting & +2 Khiên giữ chuỗi/tháng",
+    desc: "Tích điểm nhanh hơn và tự bảo vệ Chuỗi ngày ghi chi tiêu",
   },
 ];
 

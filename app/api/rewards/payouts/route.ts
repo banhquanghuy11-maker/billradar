@@ -37,7 +37,7 @@ function schedulePayoutAdminAlert(params: {
       event: "payout_requested",
       title: `🎁 Đơn nhận quà thật mới (${params.prizeName})`,
       body: `Email: ${params.userEmail ?? "Không có email"}\nPhương thức nhận: ${
-        params.payoutType === "bank" ? "Chuyển khoản ngân hàng" : "Thẻ cào điện thoại"
+        params.payoutType === "bank" ? "Chuyển khoản ngân hàng" : "Nhận thưởng qua SĐT"
       }\nSố ngày hoạt động thật (30 ngày): ${activity.activeDays}`,
       adminPath: "/admin",
     };
@@ -238,7 +238,7 @@ export async function POST(request: Request) {
 
     if (insertErr || !created) {
       return NextResponse.json(
-        { error: "Không thể gửi yêu cầu nhận thẻ cào. Bạn thử lại nhé!" },
+        { error: "Không thể gửi yêu cầu nhận thưởng. Bạn thử lại nhé!" },
         { status: 500 }
       );
     }
@@ -256,7 +256,7 @@ export async function POST(request: Request) {
         ok: true,
         payout_request: created,
         message:
-          "Đã gửi yêu cầu nhận thẻ cào! Admin đang kiểm tra và sẽ nạp/gửi mã thẻ sớm cho bạn.",
+          "Đã gửi yêu cầu nhận thưởng! Admin đang kiểm tra và sẽ xử lý sớm cho bạn.",
       },
       { status: 201 }
     );

@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   CalendarSync,
-  Camera,
   ChevronRight,
   Compass,
   Crown,
@@ -29,13 +28,11 @@ import {
   getPersonaConfig,
 } from "@/src/lib/persona-config";
 import { getLowestProPriceShortLabel } from "@/src/lib/pro-plans";
-import { computePro3dProgress } from "@/src/lib/reward-shop";
-import { ChibiAvatar } from "@/components/avatar/chibi-avatar";
+import { computeProRewardProgress } from "@/src/lib/reward-shop";
 import { TingPointBadge } from "@/components/rewards/ting-coin-badge";
 import { WeeklyWrappedDialog } from "@/components/insights/weekly-wrapped-dialog";
 import { useUserPrefs } from "@/components/layout/user-prefs-context";
 import { useMascot } from "@/components/mascot/mascot-context";
-import { MascotEvolutionCard } from "@/components/mascot/mascot-evolution-card";
 import { ProCrownBadge } from "@/components/pro/pro-badge";
 import { usePro } from "@/components/pro/pro-context";
 import { ReferralCard } from "@/components/referral/referral-card";
@@ -49,9 +46,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AvatarPickerDialog } from "./avatar-picker-dialog";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import { ProfileEditDialog } from "./profile-edit-dialog";
-import { UserAvatar } from "./user-avatar";
 
 interface ProfilePageResponse {
   profile: {
@@ -78,15 +74,12 @@ export function ProfileView() {
     streakFreezes,
     openRewardShop,
     openLuckyWheel,
-    openWardrobe,
-    avatarConfig,
   } = useMascot();
 
   const [data, setData] = React.useState<ProfilePageResponse | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
 
-  const [avatarPickerOpen, setAvatarPickerOpen] = React.useState(false);
   const [editMode, setEditMode] = React.useState<"profile" | "persona" | null>(
     null
   );
@@ -178,31 +171,19 @@ export function ProfileView() {
   const displayName = profile.resolved_display_name;
   const personaCfg = getPersonaConfig(userPersona);
   const goalCfg = getFinancialGoalConfig(financialGoal);
-  const pro3d = computePro3dProgress(tingCoins);
+  const proProgress = computeProRewardProgress(tingCoins);
 
   return (
     <div className="space-y-4 max-w-2xl">
       {/* 1. THẺ HỒ SƠ GỌN ĐẦU TRANG */}
       <section className="rounded-3xl border-2 border-border bg-card p-4 shadow-[0_4px_0_0_rgba(15,23,42,0.04)] space-y-3">
         <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setAvatarPickerOpen(true)}
-            aria-label="Đổi ảnh đại diện"
-            className="relative shrink-0 cursor-pointer"
-          >
-            <UserAvatar
-              avatarUrl={profile.avatar_url}
-              fallbackGoogleAvatar={google_avatar_url}
-              displayName={displayName}
-              seed={profile.id}
-              size="lg"
-              streakCount={gamification.currentStreak}
-            />
-            <span className="absolute -bottom-0.5 -right-0.5 flex size-6 items-center justify-center rounded-full border-2 border-card bg-emerald-500 text-white">
-              <Camera className="size-3" />
-            </span>
-          </button>
+          <UserAvatar
+            name={displayName}
+            avatarUrl={profile.avatar_url}
+            fallbackUrl={google_avatar_url}
+            size="lg"
+          />
 
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex items-center gap-1.5">
@@ -253,29 +234,9 @@ export function ProfileView() {
             Đổi
           </button>
         </div>
-
-        <div className="flex items-center gap-3 rounded-2xl border-2 border-emerald-100 bg-gradient-to-r from-emerald-50/80 to-amber-50/70 px-3 py-2 dark:border-emerald-900/60 dark:from-emerald-950/30 dark:to-amber-950/20">
-          <div className="size-[72px] shrink-0">
-            <ChibiAvatar config={avatarConfig} isPro={effectiveIsPro} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-black text-foreground">Tủ đồ</p>
-            <p className="mb-1.5 text-[10px] font-semibold text-muted-foreground">
-              Chọn tóc, đồ và phụ kiện yêu thích
-            </p>
-            <Button
-              type="button"
-              size="sm"
-              onClick={openWardrobe}
-              className="h-8 px-3 text-[11px]"
-            >
-              👕 Mở Tủ đồ
-            </Button>
-          </div>
-        </div>
       </section>
 
-      {/* 2. KHU VỰC ĐIỂM & QUÀ GỌN SẠCH (Bé Ví · Vòng quay · Bản tin Chủ Nhật · Mời bạn) */}
+      {/* 2. KHU VỰC ĐIỂM & QUÀ GỌN SẠCH (Vòng quay · Đổi quà · Bản tin Chủ Nhật · Mời bạn) */}
       <div className="space-y-3">
         <div className="flex items-center justify-between px-1">
           <h2 className="text-xs font-black uppercase tracking-wider text-muted-foreground">
@@ -285,11 +246,6 @@ export function ProfileView() {
             <TingPointBadge points={tingCoins} size="sm" /> · 🛡️ {streakFreezes} Khiên giữ chuỗi
           </span>
         </div>
-
-        <MascotEvolutionCard
-          onOpenWheel={openLuckyWheel}
-          onOpenReferral={() => setReferralOpen(true)}
-        />
 
         <section
           data-tour-id="pro-profile-streak"
@@ -320,38 +276,34 @@ export function ProfileView() {
               type="button"
               onClick={openRewardShop}
               aria-label="Mở Cửa hàng Điểm Ting"
-              className="flex size-13 shrink-0 items-center justify-center rounded-2xl border-2 border-white/80 bg-card/90 shadow-xs active:scale-95 cursor-pointer dark:border-border"
+              className="flex size-11 shrink-0 items-center justify-center rounded-2xl border-2 border-amber-200 bg-card/90 text-amber-600 shadow-xs active:scale-95 cursor-pointer dark:border-amber-800 dark:text-amber-300"
             >
-              <ChibiAvatar
-                config={avatarConfig}
-                isPro={effectiveIsPro}
-                className="size-11"
-              />
+              <Gift className="size-5" />
             </button>
           </div>
 
-          {/* Thanh tiến độ tới mốc Pro 3 ngày */}
+          {/* Thanh tiến độ tới mốc TingVí Pro 7 ngày */}
           <div className="space-y-1">
             <div className="flex items-center justify-between text-[11px] font-extrabold">
               <span className="inline-flex items-center gap-1 text-foreground">
-                {pro3d.canRedeem ? (
-                  "Đủ xu đổi Thẻ Pro 3 ngày miễn phí!"
+                {proProgress.canRedeem ? (
+                  "Đủ điểm đổi TingVí Pro 7 ngày miễn phí!"
                 ) : (
                   <>
-                    Còn thiếu <TingPointBadge points={pro3d.remaining} size="sm" /> để đổi Pro
+                    Còn thiếu <TingPointBadge points={proProgress.remaining} size="sm" /> để đổi Pro 7 ngày
                   </>
                 )}
               </span>
               <span className="inline-flex items-center gap-1">
-                <TingPointBadge points={pro3d.current} size="sm" />
+                <TingPointBadge points={proProgress.current} size="sm" />
                 <span className="text-muted-foreground">/</span>
-                <TingPointBadge points={pro3d.target} size="sm" />
+                <TingPointBadge points={proProgress.target} size="sm" />
               </span>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-black/8 dark:bg-white/10">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-amber-400 to-emerald-500 transition-all duration-500"
-                style={{ width: `${pro3d.percent}%` }}
+                style={{ width: `${proProgress.percent}%` }}
               />
             </div>
           </div>
@@ -491,31 +443,6 @@ export function ProfileView() {
           <ChevronRight className="size-4 opacity-50" />
         </button>
       </nav>
-
-      {/* Dialog Đổi ảnh đại diện */}
-      <AvatarPickerDialog
-        open={avatarPickerOpen}
-        onOpenChange={setAvatarPickerOpen}
-        currentAvatarUrl={profile.avatar_url}
-        googleAvatarUrl={google_avatar_url}
-        displayName={displayName}
-        userId={profile.id}
-        onAvatarChanged={(nextUrl, message) => {
-          setData((prev) =>
-            prev
-              ? { ...prev, profile: { ...prev.profile, avatar_url: nextUrl } }
-              : prev
-          );
-          window.dispatchEvent(
-            new CustomEvent("tingvi:profile-updated", {
-              detail: { avatarUrl: nextUrl },
-            })
-          );
-          window.dispatchEvent(
-            new CustomEvent("tingvi:toast", { detail: { text: message } })
-          );
-        }}
-      />
 
       {/* Dialog Đổi tên hoặc Đổi Đối tượng & Mục tiêu */}
       <ProfileEditDialog

@@ -41,7 +41,7 @@ import {
 import { PrivacyProvider } from "@/components/privacy/privacy-context";
 import { ProCrownBadge } from "@/components/pro/pro-badge";
 import { ProProvider, usePro } from "@/components/pro/pro-context";
-import { UserAvatar } from "@/components/profile/user-avatar";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import { InAppBrowserBanner } from "@/components/pwa/in-app-browser-banner";
 import { ReferralAutoClaim } from "@/components/referral/referral-auto-claim";
 import { ThemeQuickToggle } from "@/components/theme/theme-toggle";
@@ -334,7 +334,6 @@ function AppShellInner({ user, children }: AppShellProps) {
   const displayName =
     liveFullName?.trim() || safeEmail.split("@")[0] || "Bạn";
   const shortName = getShortGreetingName(liveFullName, safeEmail);
-  const safeStreak = Number(user?.streakCount ?? 0) || 0;
   const isAdmin = Boolean(user?.isAdmin || proIsAdmin);
   const onboardingCompleted = user?.onboardingCompleted !== false;
 
@@ -448,12 +447,10 @@ function AppShellInner({ user, children }: AppShellProps) {
         )}
       >
         <UserAvatar
+          name={displayName}
           avatarUrl={liveAvatarUrl}
-          fallbackGoogleAvatar={user?.googleAvatarUrl ?? null}
-          displayName={displayName}
-          seed={safeUserId || displayName}
+          fallbackUrl={user?.googleAvatarUrl ?? null}
           size="sm"
-          streakCount={safeStreak}
           className="size-9 sm:size-7.5"
         />
         <span className="hidden max-w-[110px] truncate text-xs font-extrabold text-foreground sm:inline">
@@ -476,12 +473,10 @@ function AppShellInner({ user, children }: AppShellProps) {
           {/* Đầu menu: Avatar + Tên + Email + Trạng thái gói */}
           <div className="flex items-center gap-2.5 rounded-xl px-2.5 py-2">
             <UserAvatar
+              name={displayName}
               avatarUrl={liveAvatarUrl}
-              fallbackGoogleAvatar={user?.googleAvatarUrl ?? null}
-              displayName={displayName}
-              seed={safeUserId || displayName}
+              fallbackUrl={user?.googleAvatarUrl ?? null}
               size="md"
-              streakCount={safeStreak}
             />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">

@@ -90,14 +90,13 @@ describe("pro-grace (Mở tạm TingVí Pro 24h & thu hồi ngay khi bị từ c
 
 describe("filterRealPrizesForUserEligibility (Khóa lọc thợ săn quà & lịch 20h Chủ Nhật)", () => {
   const prizes = [
-    { code: "coffee_20k", reward_type: "cash_bank" as const },
-    { code: "card_10k", reward_type: "phone_card" as const },
-    { code: "pro_3d", reward_type: "pro_days" as const },
-    { code: "shield_1", reward_type: "shield" as const },
-    { code: "pts_20", reward_type: "points" as const },
+    { code: "cash_20k", reward_type: "cash_bank" as const },
+    { code: "pro_7d", reward_type: "pro_days" as const },
+    { code: "shield_1x", reward_type: "shield" as const },
+    { code: "points_15", reward_type: "points" as const },
   ];
 
-  it("chặn quà tiền mặt/thẻ cào khi user chưa đủ 7 ngày giao dịch thật trong 30 ngày gần nhất", () => {
+  it("chặn quà tiền mặt khi user chưa đủ 7 ngày giao dịch thật trong 30 ngày gần nhất", () => {
     expect(WHEEL_REAL_PRIZE_MIN_ACTIVE_DAYS_30D).toBe(7);
     expect(WHEEL_REAL_PRIZE_MAX_PER_MONTH).toBe(1);
     expect(WHEEL_PAYOUT_SCHEDULE_TEXT).toContain("20h Chủ Nhật");
@@ -119,7 +118,7 @@ describe("filterRealPrizesForUserEligibility (Khóa lọc thợ săn quà & lị
       realWinsThisMonth: 0,
     });
     expect(allowed.realPrizeAllowed).toBe(true);
-    expect(allowed.eligiblePrizes).toHaveLength(5);
+    expect(allowed.eligiblePrizes).toHaveLength(4);
 
     const capped = filterRealPrizesForUserEligibility(prizes, {
       activeDays30d: 25,

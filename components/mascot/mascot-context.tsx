@@ -15,12 +15,6 @@ import {
 import { getMascotStageForXp, type MascotStageLevel } from "@/src/lib/mascot-evolution";
 import { formatShortCompactVnd } from "@/src/lib/piggy";
 import { TingPointBadge } from "@/components/rewards/ting-coin-badge";
-import {
-  DEFAULT_CHIBI_AVATAR_CONFIG,
-  normalizeChibiAvatarConfig,
-  type ChibiAvatarConfig,
-} from "@/src/lib/chibi-avatar-config";
-import { WardrobeDialog } from "@/components/avatar/wardrobe-dialog";
 
 export interface BudgetAlertPayload {
   category: string;
@@ -50,7 +44,7 @@ export function notifyCoinReward(payload: CoinToastPayload | null | undefined) {
   );
 }
 
-export type RewardShopTabKey = "wheel" | "pro" | "mascot";
+export type RewardShopTabKey = "wheel" | "pro";
 
 interface MascotContextValue {
   userId: string;
@@ -68,20 +62,9 @@ interface MascotContextValue {
   allQuestsClaimed: boolean;
   equipped: MascotEquipped;
   inventory: string[];
-  avatarConfig: ChibiAvatarConfig;
-  unlockedAvatarItems: string[];
-  wardrobeOpen: boolean;
-  setWardrobeOpen: (open: boolean) => void;
-  syncAvatarState: (patch: {
-    avatarConfig?: ChibiAvatarConfig;
-    unlockedAvatarItems?: string[];
-    tingCoins?: number;
-  }) => void;
-  refreshAvatar: () => Promise<boolean>;
   soundEnabled: boolean;
   rewardShopTab: RewardShopTabKey;
   setRewardShopTab: (tab: RewardShopTabKey) => void;
-  openWardrobe: () => void;
   openLuckyWheel: () => void;
   openDirectRewards: () => void;
   rewardShopOpen: boolean;
@@ -177,11 +160,6 @@ export function MascotProvider({
     initialEquipped ?? { hat: null, eyewear: null, accessory: null }
   );
   const [inventory, setInventory] = React.useState<string[]>(initialInventory);
-  const [avatarConfig, setAvatarConfig] = React.useState<ChibiAvatarConfig>(
-    DEFAULT_CHIBI_AVATAR_CONFIG
-  );
-  const [unlockedAvatarItems, setUnlockedAvatarItems] = React.useState<string[]>([]);
-  const [wardrobeOpen, setWardrobeOpen] = React.useState(false);
   const [soundEnabled, setSoundEnabled] = React.useState(initialSoundEnabled);
   const [rewardShopTab, setRewardShopTab] = React.useState<RewardShopTabKey>(
     "wheel"
@@ -309,54 +287,6 @@ export function MascotProvider({
     }
   }, []);
 
-  const refreshAvatar = React.useCallback(async () => {
-    if (!userId) return false;
-    try {
-      const res = await fetch("/api/profile/avatar", { cache: "no-store" });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        console.error("[MascotProvider] Avatar load error:", json.error);
-        return false;
-      }
-      setAvatarConfig(normalizeChibiAvatarConfig(json.avatar_config));
-      setUnlockedAvatarItems(
-        Array.isArray(json.unlocked_avatar_items)
-          ? json.unlocked_avatar_items.filter(
-              (item: unknown): item is string => typeof item === "string"
-            )
-          : []
-      );
-      if (typeof json.ting_coins === "number") {
-        setTingCoins(Math.max(0, json.ting_coins));
-      }
-      return true;
-    } catch (error) {
-      console.error("[MascotProvider] Avatar load failed:", error);
-      return false;
-    }
-  }, [userId]);
-
-  React.useEffect(() => {
-    void refreshAvatar();
-  }, [refreshAvatar]);
-
-  const syncAvatarState = React.useCallback(
-    (patch: {
-      avatarConfig?: ChibiAvatarConfig;
-      unlockedAvatarItems?: string[];
-      tingCoins?: number;
-    }) => {
-      if (patch.avatarConfig) setAvatarConfig(patch.avatarConfig);
-      if (patch.unlockedAvatarItems) {
-        setUnlockedAvatarItems(patch.unlockedAvatarItems);
-      }
-      if (typeof patch.tingCoins === "number") {
-        setTingCoins(Math.max(0, patch.tingCoins));
-      }
-    },
-    []
-  );
-
   React.useEffect(() => {
     if (userId) {
       void refreshQuests();
@@ -439,9 +369,6 @@ export function MascotProvider({
       showCoinToast(detail.granted, detail.label);
     };
 
-    const onOpenWardrobe = () => {
-      setWardrobeOpen(true);
-    };
     const onOpenRewardShop = () => {
       setRewardShopTab("pro");
       setRewardShopOpen(true);
@@ -478,7 +405,6 @@ export function MascotProvider({
     };
 
     window.addEventListener("tingvi:coin-reward", onCoinReward);
-    window.addEventListener("tingvi:open-wardrobe", onOpenWardrobe);
     window.addEventListener("tingvi:open-reward-shop", onOpenRewardShop);
     window.addEventListener("tingvi:open-wheel", onOpenLuckyWheel);
     window.addEventListener("tingvi:tx-optimistic", onTxOptimistic);
@@ -487,7 +413,6 @@ export function MascotProvider({
     window.addEventListener("tingvi:budget-alert", onBudgetAlert);
     return () => {
       window.removeEventListener("tingvi:coin-reward", onCoinReward);
-      window.removeEventListener("tingvi:open-wardrobe", onOpenWardrobe);
       window.removeEventListener("tingvi:open-reward-shop", onOpenRewardShop);
       window.removeEventListener("tingvi:open-wheel", onOpenLuckyWheel);
       window.removeEventListener("tingvi:tx-optimistic", onTxOptimistic);
@@ -658,18 +583,9 @@ export function MascotProvider({
       allQuestsClaimed,
       equipped,
       inventory,
-      avatarConfig,
-      unlockedAvatarItems,
-      wardrobeOpen,
-      setWardrobeOpen,
-      syncAvatarState,
-      refreshAvatar,
       soundEnabled,
       rewardShopTab,
       setRewardShopTab,
-      openWardrobe: () => {
-        setWardrobeOpen(true);
-      },
       openLuckyWheel: () => {
         setRewardShopTab("wheel");
         setRewardShopOpen(true);
@@ -710,11 +626,6 @@ export function MascotProvider({
       allQuestsClaimed,
       equipped,
       inventory,
-      avatarConfig,
-      unlockedAvatarItems,
-      wardrobeOpen,
-      syncAvatarState,
-      refreshAvatar,
       soundEnabled,
       rewardShopTab,
       rewardShopOpen,
@@ -731,14 +642,6 @@ export function MascotProvider({
   return (
     <MascotContext.Provider value={value}>
       {children}
-      <WardrobeDialog
-        open={wardrobeOpen}
-        onOpenChange={setWardrobeOpen}
-        avatarConfig={avatarConfig}
-        unlockedAvatarItems={unlockedAvatarItems}
-        tingCoins={tingCoins}
-        syncAvatarState={syncAvatarState}
-      />
 
       {/* Thông báo nổi nhỏ xinh mỗi khi Bé Ví nhận được Xu */}
       {coinToast && (

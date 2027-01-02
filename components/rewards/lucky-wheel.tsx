@@ -80,14 +80,7 @@ const EMPTY_WHEEL_STATE: WheelStateDTO = {
   },
 };
 
-const VIRTUAL_SLICE_COLORS = [
-  "#34D399",
-  "#FDBA74",
-  "#7DD3FC",
-  "#C4B5FD",
-];
-
-function getSliceVisual(prize: WheelPrizeDTO, idx: number): {
+function getSliceVisual(prize: WheelPrizeDTO): {
   fill: string;
   textColor: string;
   isMiss: boolean;
@@ -96,7 +89,7 @@ function getSliceVisual(prize: WheelPrizeDTO, idx: number): {
   const prizeType = prize.prize_type ?? prize.reward_type;
   if (isMissPrizeType(prizeType)) {
     return {
-      fill: idx % 2 === 0 ? "#E2E8F0" : "#EDF2F7",
+      fill: prize.code === "miss_2" ? "#CBD5E1" : "#E2E8F0",
       textColor: "#475569",
       isMiss: true,
       isReal: false,
@@ -104,15 +97,31 @@ function getSliceVisual(prize: WheelPrizeDTO, idx: number): {
   }
   if (isRealPrizeType(prizeType)) {
     return {
-      fill: prizeType === "cash_bank" ? "#F59E0B" : "#EC4899",
+      fill: "url(#tingvi-wheel-gold)",
       textColor: "#FFFFFF",
       isMiss: false,
       isReal: true,
     };
   }
+  if (prizeType === "pro_days") {
+    return {
+      fill: prize.code === "pro_30d" ? "#4C1D95" : "#6D28D9",
+      textColor: "#FFFFFF",
+      isMiss: false,
+      isReal: false,
+    };
+  }
+  if (prizeType === "shield") {
+    return {
+      fill: "#0284C7",
+      textColor: "#FFFFFF",
+      isMiss: false,
+      isReal: false,
+    };
+  }
   return {
-    fill: VIRTUAL_SLICE_COLORS[idx % VIRTUAL_SLICE_COLORS.length],
-    textColor: "#0F172A",
+    fill: prize.code === "points_30" ? "#0D9488" : "#10B981",
+    textColor: "#FFFFFF",
     isMiss: false,
     isReal: false,
   };
@@ -432,7 +441,7 @@ export function LuckyWheel({
         </Alert>
       )}
 
-      {/* Đĩa Vòng quay 8 ô cân đối (290×290px): 2 ô miss xám dịu + 4 ô quà 0đ tươi + 2 ô quà thật viền vàng */}
+      {/* Đĩa Vòng quay 8 ô cân đối (290×290px): 2 ô miss xám dịu + điểm & khiên xanh + Pro tím đậm + Lì xì 20K vàng ánh kim */}
       <div className="space-y-3">
         <div className="relative mx-auto flex w-full flex-col items-center pt-1.5">
           <div
@@ -442,7 +451,7 @@ export function LuckyWheel({
             <svg width="30" height="32" viewBox="0 0 30 32" fill="none">
               <path
                 d="M15 30L3.5 9.5C1.5 5.8 4.2 1.5 8.4 1.5H21.6C25.8 1.5 28.5 5.8 26.5 9.5L15 30Z"
-                fill="#F43F5E"
+                fill="#D97706"
                 stroke="#FFFFFF"
                 strokeWidth="3"
                 strokeLinejoin="round"
@@ -451,7 +460,7 @@ export function LuckyWheel({
             </svg>
           </div>
 
-          <div className="relative rounded-full border-4 border-amber-400 bg-amber-100/90 p-2 shadow-[0_8px_22px_rgba(245,158,11,0.22)] dark:border-amber-500/80 dark:bg-amber-950/50">
+          <div className="relative rounded-full border-4 border-amber-400/90 bg-gradient-to-b from-amber-50 to-slate-100 p-2 shadow-[0_8px_22px_rgba(217,119,6,0.18)] dark:border-amber-500/75 dark:from-slate-900 dark:to-amber-950/40">
             <div className="relative">
               <div
                 style={{
@@ -468,6 +477,19 @@ export function LuckyWheel({
                   role="img"
                   aria-label="Vòng quay may mắn 8 ô TingVí"
                 >
+                  <defs>
+                    <linearGradient
+                      id="tingvi-wheel-gold"
+                      x1="0%"
+                      y1="0%"
+                      x2="100%"
+                      y2="100%"
+                    >
+                      <stop offset="0%" stopColor="#F59E0B" />
+                      <stop offset="52%" stopColor="#D97706" />
+                      <stop offset="100%" stopColor="#B45309" />
+                    </linearGradient>
+                  </defs>
                   {prizes.map((prize, idx) => {
                     const centerAngle = idx * sliceAngle;
                     const startAngle = centerAngle - sliceAngle / 2;
@@ -479,7 +501,7 @@ export function LuckyWheel({
                       startAngle,
                       endAngle
                     );
-                    const visual = getSliceVisual(prize, idx);
+                    const visual = getSliceVisual(prize);
                     const emojiPos = polarToCartesian(160, 160, 121, centerAngle);
                     const textPos = polarToCartesian(160, 160, 88, centerAngle);
                     const labelRotation =
@@ -519,9 +541,9 @@ export function LuckyWheel({
                       </g>
                     );
                   })}
-                  {/* Lớp viền vàng nổi bật vẽ đè sau cùng để 2 ô quà thật không bị viền trắng láng giềng che */}
+                  {/* Lớp viền vàng ánh kim vẽ đè sau cùng để ô Lì xì 20K nổi bật sắc nét */}
                   {prizes.map((prize, idx) => {
-                    const visual = getSliceVisual(prize, idx);
+                    const visual = getSliceVisual(prize);
                     if (!visual.isReal) return null;
                     const centerAngle = idx * sliceAngle;
                     const startAngle = centerAngle - sliceAngle / 2;
@@ -659,7 +681,7 @@ export function LuckyWheel({
         </p>
         {state.payout_requests.length === 0 ? (
           <div className="rounded-2xl border-2 border-dashed border-border bg-muted/25 px-3 py-2.5 text-[11px] font-bold text-muted-foreground">
-            🎁 Khi trúng Cà phê 20k hoặc Thẻ cào 10k, đơn gửi nhận thưởng và trạng thái Admin duyệt sẽ hiển thị ngay tại đây.
+            🎁 Khi trúng hoặc đổi Lì xì 20.000đ, đơn nhận chuyển khoản và trạng thái duyệt sẽ hiển thị ngay tại đây.
           </div>
         ) : (
           state.payout_requests.map((req: WheelPayoutRequestDTO) => {
