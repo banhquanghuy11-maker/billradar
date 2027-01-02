@@ -1879,6 +1879,18 @@ export interface Database {
         };
         Returns: string;
       };
+      spin_wheel_atomic: {
+        Args: {
+          p_user_id: string;
+          p_prize_id: string | null;
+          p_prize_code: string;
+          p_prize_name: string;
+          p_reward_type: string;
+          p_reward_value: number;
+          p_streak_freeze_cap: number;
+        };
+        Returns: Json;
+      };
     };
     Enums: {
       item_type: ItemType;

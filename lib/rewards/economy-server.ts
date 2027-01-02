@@ -3,6 +3,7 @@ import {
   computeEffectiveMonthlyBudgetVnd,
   DEFAULT_REWARD_ECONOMY_SETTINGS,
   REWARD_MONTHLY_HARD_CAP_VND,
+  sumUnclaimedPayoutPrizes,
   type RewardEconomySettingsDTO,
 } from "@/src/lib/reward-economy";
 import { formatISODate, parseISODate } from "@/src/lib/billing-date";
@@ -112,16 +113,37 @@ export async function getMonthlyEconomyStats(
   const currentVnDateKey = getVnDateKey(new Date());
   const weekStartKey = getVnWeekStartKey(currentVnDateKey);
   const nextWeekStartKey = getNextWeekStartKey(weekStartKey);
+  const monthStartKey = `${monthKey}-01`;
+  const monthParts = parseISODate(monthStartKey);
+  const nextMonthDate = new Date(
+    Date.UTC(monthParts.year, monthParts.month, 1)
+  );
+  const nextMonthStartKey = formatISODate(
+    nextMonthDate.getUTCFullYear(),
+    nextMonthDate.getUTCMonth() + 1,
+    nextMonthDate.getUTCDate()
+  );
+  const spinCommitmentStartKey =
+    weekStartKey < monthStartKey ? weekStartKey : monthStartKey;
+  const spinCommitmentEndKey =
+    nextWeekStartKey > nextMonthStartKey
+      ? nextWeekStartKey
+      : nextMonthStartKey;
 
-  const [payoutsRes, ordersRes] = await Promise.all([
+  const [payoutsRes, ordersRes, realSpinsRes] = await Promise.all([
     admin
       .from("reward_payout_requests")
-      .select("amount, status, created_at, processed_at")
-      .in("status", ["pending", "completed"]),
+      .select("spin_id, amount, status, created_at, processed_at"),
     admin
       .from("pro_orders")
       .select("amount, status, approved_at, updated_at, created_at")
       .in("status", ["approved", "completed"]),
+    admin
+      .from("wheel_spins")
+      .select("id, reward_value, spin_date")
+      .eq("requires_payout", true)
+      .gte("spin_date", spinCommitmentStartKey)
+      .lt("spin_date", spinCommitmentEndKey),
   ]);
   if (payoutsRes.error) {
     throw new Error(`Không đọc được yêu cầu nhận quà: ${payoutsRes.error.message}`);
@@ -129,12 +151,16 @@ export async function getMonthlyEconomyStats(
   if (ordersRes.error) {
     throw new Error(`Không đọc được đơn Pro đã duyệt: ${ordersRes.error.message}`);
   }
+  if (realSpinsRes.error) {
+    throw new Error(`Không đọc được lượt trúng quà thật: ${realSpinsRes.error.message}`);
+  }
 
   let spentVnd = 0;
   let pendingVnd = 0;
   let weeklySpentVnd = 0;
   let weeklyPendingVnd = 0;
   for (const row of payoutsRes.data ?? []) {
+    if (row.status !== "pending" && row.status !== "completed") continue;
     const refIso =
       row.status === "completed"
         ? row.processed_at || row.created_at
@@ -150,6 +176,18 @@ export async function getMonthlyEconomyStats(
       else if (row.status === "pending") weeklyPendingVnd += amt;
     }
   }
+
+  const unclaimed = sumUnclaimedPayoutPrizes(
+    (realSpinsRes.data ?? []).map((spin) => ({
+      id: spin.id,
+      reward_value: Number(spin.reward_value ?? 0),
+      spin_date: spin.spin_date,
+    })),
+    new Set((payoutsRes.data ?? []).map((payout) => payout.spin_id)),
+    { monthKey, weekStartKey, nextWeekStartKey }
+  );
+  pendingVnd += unclaimed.monthlyVnd;
+  weeklyPendingVnd += unclaimed.weeklyVnd;
 
   let proRevenueMonthVnd = 0;
   for (const ord of ordersRes.data ?? []) {

@@ -15,7 +15,7 @@ import {
   getRewardEconomySettings,
 } from "@/lib/rewards/economy-server";
 import { checkUserAndIpRateLimit } from "@/lib/security/rate-limit";
-import { formatVND, getTodayInHoChiMinh } from "@/src/lib/billing-date";
+import { formatVND } from "@/src/lib/billing-date";
 import {
   buildEightSliceWheelPrizes,
   filterRealPrizesForUserEligibility,
@@ -28,7 +28,7 @@ import {
 } from "@/src/lib/lucky-wheel";
 import { applyRewardBudgetCircuitBreaker } from "@/src/lib/reward-economy";
 import { FREE_LIMITS, PRO_LIMITS } from "@/src/lib/pro-entitlements";
-import { computeNextProExpiry, isUserPro } from "@/src/lib/subscription";
+import { isUserPro } from "@/src/lib/subscription";
 import { getVnMonthKey } from "@/src/lib/wallets";
 import { toFriendlyErrorMessage } from "@/src/lib/friendly-error";
 
@@ -37,6 +37,55 @@ export const dynamic = "force-dynamic";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+type AtomicSpinResult =
+  | {
+      ok: true;
+      spin_id: string;
+      created_at: string;
+      ting_coins: number;
+      streak_freezes: number;
+      pro_expires_at: string | null;
+      remaining_stock: number | null;
+      spins_today: number;
+    }
+  | { ok: false; reason?: string };
+
+function parseAtomicSpinResult(value: unknown): AtomicSpinResult | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const result = value as Record<string, unknown>;
+  if (typeof result.ok !== "boolean") return null;
+  if (!result.ok) {
+    return typeof result.reason === "string"
+      ? { ok: false, reason: result.reason }
+      : { ok: false };
+  }
+
+  if (
+    typeof result.spin_id !== "string" ||
+    typeof result.created_at !== "string" ||
+    typeof result.ting_coins !== "number" ||
+    typeof result.streak_freezes !== "number" ||
+    typeof result.spins_today !== "number" ||
+    (result.pro_expires_at !== null &&
+      typeof result.pro_expires_at !== "string") ||
+    (result.remaining_stock !== null &&
+      typeof result.remaining_stock !== "number")
+  ) {
+    return null;
+  }
+
+  return {
+    ok: true,
+    spin_id: result.spin_id,
+    created_at: result.created_at,
+    ting_coins: result.ting_coins,
+    streak_freezes: result.streak_freezes,
+    pro_expires_at: result.pro_expires_at,
+    remaining_stock: result.remaining_stock,
+    spins_today: result.spins_today,
+  };
+}
 
 function pickVirtualFallback(
   prizes: WheelPrizeDTO[],
@@ -75,7 +124,6 @@ export async function POST(request: Request) {
     }
 
     const admin = createAdminClient();
-    const todayISO = getTodayInHoChiMinh();
 
     const currentMonthStartDate = `${getVnMonthKey()}-01`;
 
@@ -83,7 +131,6 @@ export async function POST(request: Request) {
       rawPrizes,
       economySettings,
       profileRes,
-      todaySpinsRes,
       activityStats30d,
       monthRealWinsRes,
     ] = await Promise.all([
@@ -96,11 +143,6 @@ export async function POST(request: Request) {
         )
         .eq("id", user.id)
         .maybeSingle(),
-      admin
-        .from("wheel_spins")
-        .select("id", { count: "exact", head: true })
-        .eq("user_id", user.id)
-        .eq("spin_date", todayISO),
       countUserActiveTxDays(admin, user.id, { windowDays: 30 }),
       admin
         .from("wheel_spins")
@@ -112,26 +154,7 @@ export async function POST(request: Request) {
 
     const maxDailySpins = economySettings.wheel_max_daily_spins;
     const spinCost = economySettings.wheel_spin_cost;
-
-    const spinsToday = Number(todaySpinsRes.count ?? 0);
-    if (spinsToday >= maxDailySpins) {
-      return NextResponse.json(
-        {
-          error: `Hôm nay bạn đã quay hết ${maxDailySpins} lượt rồi. Hẹn ngày mai quay tiếp nha!`,
-        },
-        { status: 400 }
-      );
-    }
-
     const currentCoins = Math.max(0, Number(profileRes.data?.ting_coins ?? 50));
-    if (currentCoins < spinCost) {
-      return NextResponse.json(
-        {
-          error: `Cần ${spinCost} Điểm Ting mỗi lượt quay (bạn còn thiếu ${spinCost - currentCoins} điểm).`,
-        },
-        { status: 400 }
-      );
-    }
 
     const prizes = buildEightSliceWheelPrizes(rawPrizes);
 
@@ -163,30 +186,6 @@ export async function POST(request: Request) {
         realWinsThisMonth: Number(monthRealWinsRes.count ?? 0),
       });
 
-    // 1. Trừ Điểm Ting nguyên tử theo phí cấu hình động (chống double-click âm điểm)
-    const now = new Date();
-    const nowIso = now.toISOString();
-    const coinsAfterCost = currentCoins - spinCost;
-
-    const { data: deducted, error: deductErr } = await admin
-      .from("profiles")
-      .update({
-        ting_coins: coinsAfterCost,
-        updated_at: nowIso,
-      })
-      .eq("id", user.id)
-      .gte("ting_coins", spinCost)
-      .select("id, ting_coins")
-      .maybeSingle();
-
-    if (deductErr || !deducted) {
-      return NextResponse.json(
-        { error: "Số dư Điểm Ting không đủ hoặc đang xử lý lượt quay trước." },
-        { status: 400 }
-      );
-    }
-
-    // 2. Bốc thăm 100% trên server từ danh sách ĐÃ QUA CẦU DAO QUỸ THƯỞNG & LỌC THỢ SĂN QUÀ
     let chosen: WheelPrizeDTO | null = pickWeightedWheelPrize(
       allowedPrizes,
       activityStats30d.activeDays
@@ -197,85 +196,103 @@ export async function POST(request: Request) {
     }
 
     if (!chosen) {
-      // Hoàn lại điểm nếu không có ô thưởng hợp lệ
-      await admin
-        .from("profiles")
-        .update({ ting_coins: currentCoins, updated_at: new Date().toISOString() })
-        .eq("id", user.id);
       return NextResponse.json(
         { error: "Hiện chưa có phần thưởng khả dụng để quay." },
         { status: 400 }
       );
     }
 
-    // 3. Nếu trúng quà thật -> trừ kho nguyên tử (`remaining_stock > 0`) để không bao giờ âm kho
-    let updatedRemainingStock = chosen.remaining_stock;
-    if (isRealPrizeType(chosen.reward_type) && chosen.remaining_stock !== null) {
-      const targetStock = Math.max(0, chosen.remaining_stock - 1);
-      const { data: stockClaimed } = await admin
-        .from("wheel_prizes")
-        .update({
-          remaining_stock: targetStock,
-          updated_at: nowIso,
-        })
-        .eq("id", chosen.id)
-        .eq("remaining_stock", chosen.remaining_stock)
-        .gt("remaining_stock", 0)
-        .select("id, remaining_stock")
-        .maybeSingle();
+    const profileIsPro = isUserPro(
+      {
+        plan: profileRes.data?.plan,
+        pro_expires_at: profileRes.data?.pro_expires_at,
+      },
+      user.email
+    );
+    const freezeCap = profileIsPro
+      ? PRO_LIMITS.maxStreakFreezes
+      : FREE_LIMITS.maxStreakFreezes;
+    const spinUserId = user.id;
 
-      if (stockClaimed) {
-        updatedRemainingStock = Number(stockClaimed.remaining_stock ?? targetStock);
-      } else {
-        // Bị người khác lấy mất suất cuối cùng đồng thời -> tự động bốc lại trong nhóm quà 0đ
-        const fallback = pickVirtualFallback(prizes, activityStats30d.activeDays);
-        if (!fallback) {
-          await admin
-            .from("profiles")
-            .update({ ting_coins: currentCoins, updated_at: new Date().toISOString() })
-            .eq("id", user.id);
-          return NextResponse.json(
-            { error: "Suất quà vừa hết, đã hoàn lại 50 Điểm Ting cho bạn." },
-            { status: 409 }
-          );
-        }
-        chosen = fallback;
-        updatedRemainingStock = chosen.remaining_stock;
-      }
+    async function commitChosenPrize(prize: WheelPrizeDTO) {
+      return admin.rpc("spin_wheel_atomic", {
+        p_user_id: spinUserId,
+        p_prize_id: UUID_REGEX.test(prize.id) ? prize.id : null,
+        p_prize_code: prize.code,
+        p_prize_name: prize.name,
+        p_reward_type: prize.reward_type,
+        p_reward_value: prize.reward_value,
+        p_streak_freeze_cap: freezeCap,
+      });
     }
 
-    const isMiss = isMissPrizeType(chosen.reward_type);
-    const requiresPayout = !isMiss && isRealPrizeType(chosen.reward_type);
-    const prizeUuid = UUID_REGEX.test(chosen.id) ? chosen.id : null;
-
-    // 4. Lưu lịch sử lượt quay `wheel_spins`
-    const { data: spinRow, error: spinErr } = await admin
-      .from("wheel_spins")
-      .insert({
-        user_id: user.id,
-        prize_id: prizeUuid,
-        prize_code: chosen.code,
-        prize_name: chosen.name,
-        reward_type: chosen.reward_type,
-        reward_value: isMiss ? 0 : chosen.reward_value,
-        cost_points: spinCost,
-        spin_date: todayISO,
-        requires_payout: requiresPayout,
-      })
-      .select("id, created_at")
-      .single();
-
-    if (spinErr || !spinRow) {
-      // Hoàn điểm nếu không ghi được lịch sử quay
-      await admin
-        .from("profiles")
-        .update({ ting_coins: currentCoins, updated_at: new Date().toISOString() })
-        .eq("id", user.id);
+    let commitResponse = await commitChosenPrize(chosen);
+    if (commitResponse.error) {
+      console.error("[POST /api/rewards/wheel/spin] Atomic spin error:", commitResponse.error);
       return NextResponse.json(
-        { error: "Không thể lưu kết quả vòng quay. Đã hoàn điểm cho bạn." },
+        { error: "Chưa quay thưởng được lúc này, bạn thử lại nhé." },
         { status: 500 }
       );
     }
+
+    let committedSpin = parseAtomicSpinResult(commitResponse.data);
+    if (!committedSpin) {
+      return NextResponse.json(
+        { error: "Máy chủ trả về kết quả vòng quay không hợp lệ." },
+        { status: 500 }
+      );
+    }
+
+    if (
+      !committedSpin.ok &&
+      isRealPrizeType(chosen.reward_type) &&
+      ["budget", "prize_unavailable", "real_prize_not_eligible"].includes(
+        committedSpin.reason ?? ""
+      )
+    ) {
+      const fallback = pickVirtualFallback(prizes, activityStats30d.activeDays);
+      if (fallback) {
+        chosen = fallback;
+        commitResponse = await commitChosenPrize(chosen);
+        if (commitResponse.error) {
+          console.error(
+            "[POST /api/rewards/wheel/spin] Atomic fallback spin error:",
+            commitResponse.error
+          );
+          return NextResponse.json(
+            { error: "Chưa quay thưởng được lúc này, bạn thử lại nhé." },
+            { status: 500 }
+          );
+        }
+        committedSpin = parseAtomicSpinResult(commitResponse.data);
+        if (!committedSpin) {
+          return NextResponse.json(
+            { error: "Máy chủ trả về kết quả vòng quay không hợp lệ." },
+            { status: 500 }
+          );
+        }
+      }
+    }
+
+    if (!committedSpin.ok) {
+      const isDailyLimit = committedSpin.reason === "daily_limit";
+      const isInsufficientPoints =
+        committedSpin.reason === "insufficient_points";
+      return NextResponse.json(
+        {
+          error: isDailyLimit
+            ? `Hôm nay bạn đã quay hết ${maxDailySpins} lượt rồi. Hẹn ngày mai quay tiếp nha!`
+            : isInsufficientPoints
+              ? `Cần ${spinCost} Điểm Ting mỗi lượt quay (bạn còn thiếu ${Math.max(0, spinCost - currentCoins)} điểm).`
+              : "Hiện chưa có phần thưởng khả dụng để quay.",
+        },
+        { status: isDailyLimit || isInsufficientPoints ? 400 : 409 }
+      );
+    }
+
+    const isMiss = isMissPrizeType(chosen.reward_type);
+    const requiresPayout = isRealPrizeType(chosen.reward_type);
+    const updatedRemainingStock = committedSpin.remaining_stock ?? null;
 
     const beforeCommittedVnd = monthlyStats.spentVnd + monthlyStats.pendingVnd;
     const afterCommittedVnd =
@@ -306,54 +323,22 @@ export async function POST(request: Request) {
       });
     }
 
-    // 5. Nếu trúng quà 0đ -> cộng quyền lợi ngay lập tức vào hồ sơ
-    let finalCoins = coinsAfterCost;
-    let finalFreezes = Math.max(0, Number(profileRes.data?.streak_freezes ?? 1));
-    let finalProExpiresAt = profileRes.data?.pro_expires_at ?? null;
+    const finalCoins = committedSpin.ting_coins ?? currentCoins;
+    const finalFreezes =
+      committedSpin.streak_freezes ??
+      Math.max(0, Number(profileRes.data?.streak_freezes ?? 1));
+    const finalProExpiresAt =
+      committedSpin.pro_expires_at ?? profileRes.data?.pro_expires_at ?? null;
     let rewardMessage = `Chúc mừng bạn quay trúng ${chosen.name}!`;
-
-    const isProNow = isUserPro(
-      {
-        plan: profileRes.data?.plan,
-        pro_expires_at: profileRes.data?.pro_expires_at,
-      },
-      user.email
-    );
 
     if (isMiss) {
       // Ô trượt: KHÔNG cộng điểm hay quà, chỉ trừ lượt quay & điểm quay
       rewardMessage = getMissWheelMessage(chosen.code);
     } else if (chosen.reward_type === "points" && chosen.reward_value > 0) {
-      finalCoins = coinsAfterCost + chosen.reward_value;
-      await admin
-        .from("profiles")
-        .update({ ting_coins: finalCoins, updated_at: nowIso })
-        .eq("id", user.id);
       rewardMessage = `Hoàn ngay +${chosen.reward_value} Điểm Ting vào ví điểm!`;
     } else if (chosen.reward_type === "pro_days" && chosen.reward_value > 0) {
-      finalProExpiresAt = computeNextProExpiry(
-        profileRes.data?.pro_expires_at,
-        chosen.reward_value,
-        now
-      );
-      await admin
-        .from("profiles")
-        .update({
-          plan: "pro",
-          pro_expires_at: finalProExpiresAt,
-          updated_at: nowIso,
-        })
-        .eq("id", user.id);
       rewardMessage = `Đã cộng ngay +${chosen.reward_value} ngày TingVí Pro vào tài khoản!`;
     } else if (chosen.reward_type === "shield" && chosen.reward_value > 0) {
-      const cap = isProNow
-        ? PRO_LIMITS.maxStreakFreezes
-        : FREE_LIMITS.maxStreakFreezes;
-      finalFreezes = Math.min(cap, finalFreezes + chosen.reward_value);
-      await admin
-        .from("profiles")
-        .update({ streak_freezes: finalFreezes, updated_at: nowIso })
-        .eq("id", user.id);
       rewardMessage = `Đã tặng ngay +${chosen.reward_value} Khiên giữ chuỗi!`;
     } else if (requiresPayout) {
       rewardMessage = `Tuyệt đỉnh! Bạn trúng ${chosen.name} — điền thông tin nhận quà ngay nhé!`;
@@ -368,7 +353,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       ok: true,
-      spinId: spinRow.id,
+      spinId: committedSpin.spin_id,
       prizeIndex,
       prize_type: chosen.reward_type,
       isMiss,
@@ -385,8 +370,11 @@ export async function POST(request: Request) {
       mascot_xp: xpResult.mascot_xp,
       mascot_stage: xpResult.mascot_stage,
       leveled_up: xpResult.leveled_up,
-      spins_today: spinsToday + 1,
-      remaining_spins_today: Math.max(0, maxDailySpins - (spinsToday + 1)),
+      spins_today: committedSpin.spins_today,
+      remaining_spins_today: Math.max(
+        0,
+        maxDailySpins - committedSpin.spins_today
+      ),
     });
   } catch (err) {
     console.error("[POST /api/rewards/wheel/spin] Error:", err);

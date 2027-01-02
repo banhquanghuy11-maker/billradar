@@ -8,6 +8,7 @@ import {
   applyRewardBudgetCircuitBreaker,
   computeEffectiveMonthlyBudgetVnd,
   computeMonthlyBudgetUsage,
+  sumUnclaimedPayoutPrizes,
 } from "@/src/lib/reward-economy";
 
 function makePrize(overrides: Partial<WheelPrizeDTO>): WheelPrizeDTO {
@@ -243,5 +244,58 @@ describe("computeMonthlyBudgetUsage (Trạng thái ngân sách quỹ thưởng)"
       usedPercent: 100,
       tone: "danger",
     });
+  });
+
+});
+
+describe("sumUnclaimedPayoutPrizes (dự trữ quà thật chưa gửi yêu cầu)", () => {
+  it("tính lượt trúng chưa claim vào quỹ tháng/tuần nhưng không đếm lại lượt đã claim", () => {
+    expect(
+      sumUnclaimedPayoutPrizes(
+        [
+          {
+            id: "unclaimed-this-week",
+            reward_value: 10_000,
+            spin_date: "2027-04-12",
+          },
+          {
+            id: "claimed-this-week",
+            reward_value: 20_000,
+            spin_date: "2027-04-13",
+          },
+          {
+            id: "unclaimed-last-week",
+            reward_value: 20_000,
+            spin_date: "2027-04-04",
+          },
+        ],
+        new Set(["claimed-this-week"]),
+        {
+          monthKey: "2027-04",
+          weekStartKey: "2027-04-12",
+          nextWeekStartKey: "2027-04-19",
+        }
+      )
+    ).toEqual({ monthlyVnd: 30_000, weeklyVnd: 10_000 });
+  });
+
+  it("tính lượt chưa claim từ tháng trước khi nó nằm trong tuần hiện tại", () => {
+    expect(
+      sumUnclaimedPayoutPrizes(
+        [
+          {
+            id: "week-carryover",
+            reward_value: 20_000,
+            spin_date: "2027-03-31",
+          },
+        ],
+        new Set(),
+        {
+          monthKey: "2027-04",
+          weekStartKey: "2027-03-29",
+          nextWeekStartKey: "2027-04-05",
+        }
+      )
+    ).toEqual({ monthlyVnd: 0, weeklyVnd: 20_000 });
   });
 });

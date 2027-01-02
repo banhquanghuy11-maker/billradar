@@ -161,3 +161,32 @@ export function computeMonthlyBudgetUsage(params: {
         : "safe";
   return { committedVnd, remainingVnd, usedPercent, tone };
 }
+
+export function sumUnclaimedPayoutPrizes(
+  prizes: Array<{ id: string; reward_value: number; spin_date: string }>,
+  claimedSpinIds: ReadonlySet<string>,
+  period: {
+    monthKey: string;
+    weekStartKey: string;
+    nextWeekStartKey: string;
+  }
+): { monthlyVnd: number; weeklyVnd: number } {
+  let monthlyVnd = 0;
+  let weeklyVnd = 0;
+
+  for (const prize of prizes) {
+    if (claimedSpinIds.has(prize.id)) continue;
+    const amount = Math.max(0, Math.round(Number(prize.reward_value) || 0));
+    if (prize.spin_date.startsWith(`${period.monthKey}-`)) {
+      monthlyVnd += amount;
+    }
+    if (
+      prize.spin_date >= period.weekStartKey &&
+      prize.spin_date < period.nextWeekStartKey
+    ) {
+      weeklyVnd += amount;
+    }
+  }
+
+  return { monthlyVnd, weeklyVnd };
+}
